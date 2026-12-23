@@ -41,7 +41,7 @@ void PieceShelf::drawMissing() {
     }
     for (const auto* pieces : {&library_.own(), &library_.builtIn()}) {
         for (const Piece& piece : *pieces) {
-            if (!picture(piece)) {
+            if (!picture(piece) && loader_.claim(pictureFile(piece).string())) {
                 loader_.drawPiece(piece, pictureFile(piece));
             }
         }

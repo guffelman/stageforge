@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include "assets/loader.hpp"
@@ -18,7 +19,7 @@ public:
     void press(const Pointer& pointer) override;
     void reset() override;
 
-    void setChosen(const PiecePicked& picked);
+    void show(const PiecePicked& picked);
     void keep(const std::string& title);
     [[nodiscard]] const Piece& chosen() const { return chosen_; }
 
@@ -27,6 +28,7 @@ private:
     const Document& document_;
     SceneView& view_;
     PieceShelf& shelf_;
+    std::shared_ptr<Piece> choice_ = std::make_shared<Piece>();
     Piece chosen_;
 };
 

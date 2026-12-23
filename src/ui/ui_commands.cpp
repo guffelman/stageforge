@@ -264,8 +264,8 @@ void UiCommands::followExit(const json& in) {
     if (leaves && !mayLeave(in)) {
         return;
     }
-    feed_.setLoading(leaves);
     editor_.follow(exit);
+    feed_.setLoading(leaves);
 }
 
 void UiCommands::addAnimationActions() {

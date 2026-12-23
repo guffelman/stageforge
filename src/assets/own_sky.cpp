@@ -67,6 +67,9 @@ std::shared_ptr<const OwnSky> SkyCache::load(const fs::path& project, const std:
 StageLight takeSky(stagekit::GameData& game, const std::string& stage, const fs::path& project) {
     const unsigned room = roomWithSky(openStage(game.disc(), stage));
     const stagekit::Environment environment = game.environment(stage, room);
+    if (!hasSky(pack(environment.files))) {
+        stagekit::fail("{} shows no sky to take", stage);
+    }
     const fs::path folder = safePath(project / kSkies, stage);
     for (const auto& [group, files] : environment.files) {
         fs::create_directories(safePath(folder, group));

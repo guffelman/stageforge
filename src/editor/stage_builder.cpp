@@ -16,8 +16,8 @@ void StageBuilder::setStage(const std::filesystem::path& folder, const StageBuil
     stage_ = built.stage;
     if (built.scene) {
         built_ = ownObjects();
+        times_ = built.stage->times;
     }
-    readTimes();
 }
 
 std::vector<Object> StageBuilder::ownObjects() const {
@@ -30,21 +30,10 @@ std::vector<Object> StageBuilder::ownObjects() const {
     return out;
 }
 
-void StageBuilder::readTimes() {
-    times_.clear();
-    for (const Object& object : ownObjects()) {
-        if (object.isModel()) {
-            const std::filesystem::path file =
-                folder_ / (object.land ? kPaintsFile : std::string_view(object.model));
-            times_[file] = fileTime(file);
-        }
-    }
-}
-
 void StageBuilder::rebuild() {
     built_ = ownObjects();
+    times_ = modelTimes(folder_, built_);
     loader_.rebuild(folder_, built_);
-    readTimes();
 }
 
 void StageBuilder::rebuildIfChanged() {

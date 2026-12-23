@@ -66,6 +66,9 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     ui_ = std::make_unique<Ui>(window_, device_, *editor_, *playtest_, program / "ui",
                                data / "pieces");
     input_ = std::make_unique<ViewInput>(window_, *editor_);
+    if (const std::string& problem = editor_->shelf().library().problem(); !problem.empty()) {
+        ui_->feed().say(problem, true);
+    }
 }
 
 Window::~Window() {
@@ -201,7 +204,11 @@ void Window::showCustomStage(const StageBuilt& built) {
     }
     if (built.stage->sky != sky_) {
         sky_ = built.stage->sky;
-        viewport_->setSky(sky_->data);
+        if (sky_ != nullptr) {
+            viewport_->setSky(sky_->data);
+        } else {
+            viewport_->clearSky();
+        }
     }
     viewport_->addSolid(0, built.stage->solid);
     for (const auto& [key, model] : built.stage->models) {
@@ -286,7 +293,7 @@ bool Window::update() {
         handle(event);
     }
     receive();
-    editor_->document().watchFiles();
+    attempt([&] { editor_->document().watchFiles(); });
     attempt([&] { playtest_->update(); });
     const Uint64 now = SDL_GetTicksNS();
     const auto passed = static_cast<float>(now - lastUpdate_);
@@ -298,7 +305,7 @@ bool Window::update() {
     Camera& camera = editor_->navigator().camera();
     const FlyInput fly = ui_->typing() ? FlyInput{} : input_->fly();
     camera.fly(fly, seconds);
-    ui_->tick(seconds);
+    attempt([&] { ui_->tick(seconds); });
     bool working = false;
     attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();

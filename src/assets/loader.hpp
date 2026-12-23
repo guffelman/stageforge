@@ -32,11 +32,12 @@ public:
     void importClip(const std::string& key, const GameFile& clip, const std::filesystem::path& file,
                     const std::filesystem::path& folder);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
-    void pickPiece(const Ray& ray, std::set<unsigned> rooms, Piece chosen);
+    void pickPiece(const Ray& ray, std::set<unsigned> rooms, std::shared_ptr<Piece> choice);
     void takeSky(const std::string& stage, const std::filesystem::path& folder);
     void makePiece(const Piece& piece, const std::filesystem::path& file);
     void drawPiece(const Piece& piece, const std::filesystem::path& picture);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
+    [[nodiscard]] bool claim(const std::string& key) { return queue_.claim(key, queue_.request()); }
     [[nodiscard]] bool hasGame() const { return hasGame_; }
     [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
     [[nodiscard]] bool busy() { return !actorsListed_ || queue_.busy(); }

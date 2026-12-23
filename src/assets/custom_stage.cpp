@@ -11,6 +11,7 @@
 #include "stagekit/stage/hidden_faces.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/json_numbers.hpp"
 #include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
@@ -45,11 +46,6 @@ Scene readLayouts(const std::string& name, const stagekit::Archive& common,
     return {name, std::move(files)};
 }
 
-stagekit::Vec3 readVec3(const json& in) {
-    const auto [x, y, z] = in.get<std::array<float, 3>>();
-    return {x, y, z};
-}
-
 Object readModel(const fs::path& folder, const json& in) {
     const json& file = in.is_string() ? in : in.at("file");
     Object out;
@@ -60,7 +56,7 @@ Object readModel(const fs::path& folder, const json& in) {
     if (in.is_object()) {
         out.name = in.value("name", out.name);
         out.position = readVec3(in.at("position"));
-        out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
+        out.angle = readAngle(in.at("angle"));
         out.scale = readVec3(in.at("scale"));
         out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
     }
@@ -162,11 +158,27 @@ void writeOwnObjects(const fs::path& folder, const std::vector<Object>& objects)
     writeSettings(folder, settings);
 }
 
+FileTimes modelTimes(const fs::path& folder, const std::vector<Object>& objects) {
+    FileTimes out;
+    for (const Object& object : objects) {
+        if (object.isModel()) {
+            const fs::path file =
+                folder / (object.land ? kPaintsFile : std::string_view(object.model));
+            out[file] = fileTime(file);
+        }
+    }
+    return out;
+}
+
 CustomStage buildStage(const fs::path& folder, const std::vector<Object>& objects,
                        StageCache& cache) {
     const std::string name = folder.filename().string();
-    CustomStage out{
-        stagekit::Stage(name, readSettings(folder).value("title", name)), {}, {}, {}, {}};
+    CustomStage out{stagekit::Stage(name, readSettings(folder).value("title", name)),
+                    {},
+                    {},
+                    {},
+                    {},
+                    modelTimes(folder, objects)};
     out.stage.setKind(stagekit::StageKind::Field);
     stagekit::Room& room = out.stage.room(0);
     for (const Object& object : objects) {
@@ -194,10 +206,11 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& object
 }
 
 Scene makeScene(const CustomStage& custom, const std::vector<Object>& objects) {
-    const auto files = custom.stage.build();
-    Scene out =
-        readLayouts(custom.stage.name(), stagekit::Archive::read(files.at(std::string(kCommon))),
-                    stagekit::Archive::read(files.at(std::string(kRoom))));
+    stagekit::Archive common;
+    common.add("dzs", "stage.dzs", custom.stage.stageLayout());
+    stagekit::Archive room;
+    room.add("dzr", std::string(kLayout), custom.stage.roomLayout(custom.stage.rooms().front()));
+    Scene out = readLayouts(custom.stage.name(), common, room);
     for (const Object& object : objects) {
         out.add(object);
     }

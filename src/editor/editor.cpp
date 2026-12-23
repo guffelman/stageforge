@@ -51,6 +51,7 @@ void Editor::setMode(Mode mode) {
 
 void Editor::open(const std::string& stage) {
     arriving_.reset();
+    pointerTool().reset();
     document_.open(stage);
     setScene({});
 }
@@ -80,7 +81,7 @@ void Editor::receive(LoadEvent event) {
         [&](ClipList& list) { document_.animations().setClipList(list); },
         [&](ClipLoaded& clip) { document_.animations().setClip(clip); },
         [&](ClipImported& clip) { document_.animations().useFile(clip); },
-        [&](PiecePicked& picked) { pieceTool_.setChosen(picked); },
+        [&](PiecePicked& picked) { pieceTool_.show(picked); },
         [&](PieceMade& piece) { tools_.addPiece(piece); },
         [&](ModelBuilt& built) { view_.addModel(built.model); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },

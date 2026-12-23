@@ -2,7 +2,7 @@
 
 #include "scene/game_stage.hpp"
 #include "stagekit/preview/renderer.hpp"
-#include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
 
 namespace stageforge {
 namespace {
@@ -53,7 +53,7 @@ PiecePicked PieceSource::pick(const std::string& stage, const Ray& ray,
         const auto& [number, part] = *nearest.value;
         toggle(chosen, stage, number, part);
     }
-    PiecePicked out{std::move(chosen), {}};
+    PiecePicked out{std::move(chosen), {}, {}};
     out.shown.key = kPieceKey;
     if (!out.piece.parts.empty()) {
         const RoomParts& source = room(stage, out.piece.room);
@@ -72,7 +72,7 @@ PieceData PieceSource::read(const Piece& piece) {
 PieceMade PieceSource::make(const Piece& piece, const std::filesystem::path& file) {
     const PieceData data = read(piece);
     std::filesystem::create_directories(file.parent_path());
-    stagekit::writeFile(file, writePiece(data));
+    replaceFile(file, writePiece(data));
     const stagekit::Vec3 size = room(piece.stage, piece.room).bounds(piece.parts).size();
     return {piece.title, file, stagekit::length(size), !data.collision.triangles.empty()};
 }

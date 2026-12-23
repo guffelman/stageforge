@@ -1,5 +1,5 @@
 import ColorField from "./ColorField";
-import {DAY_PARTS, partAt, SKIES} from "./daylight";
+import {DAY_PARTS, fogUntil, partAt, SKIES} from "./daylight";
 import Icon, {COLORS} from "./Icon";
 import {stageTitle} from "./names";
 import Picker from "./Picker";
@@ -109,7 +109,7 @@ export default function LightPanel({light, hour, stages, send, onChange}: Props)
           <Slider
             share={toShare(part.fogEnd)}
             width={SLIDER_WIDTH}
-            onChange={(share, live) => change({fogEnd: Math.round(toFogEnd(share))}, live)}
+            onChange={(share, live) => change(fogUntil(part, toFogEnd(share)), live)}
           />
           <span>{`${Math.round(part.fogEnd / UNITS_PER_METER)} m`}</span>
         </div>

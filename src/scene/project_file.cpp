@@ -1,7 +1,6 @@
 #include "scene/project_file.hpp"
 
 #include <algorithm>
-#include <array>
 #include <format>
 #include <nlohmann/json.hpp>
 
@@ -10,6 +9,7 @@
 #include "scene/layout_patch.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/json_numbers.hpp"
 #include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
@@ -43,11 +43,6 @@ json toJson(const Object& object, const Scene& scene) {
     return out;
 }
 
-stagekit::Vec3 readVec3(const json& in) {
-    const auto [x, y, z] = in.get<std::array<float, 3>>();
-    return {x, y, z};
-}
-
 Object readObject(const json& in, const Scene& scene) {
     Object out;
     const auto archive = in.at("file").get<std::string>();
@@ -59,17 +54,16 @@ Object readObject(const json& in, const Scene& scene) {
     }
     out.file = static_cast<std::size_t>(file - scene.files().begin());
     out.name = in.at("name").get<std::string>();
-    out.params =
-        static_cast<std::uint32_t>(std::stoul(in.at("params").get<std::string>(), nullptr, 16));
+    out.params = readParams(in.at("params"));
     out.position = readVec3(in.at("position"));
-    out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
-    out.setId = in.at("setId").get<std::uint16_t>();
+    out.angle = readAngle(in.at("angle"));
+    out.setId = checkedNumber<std::uint16_t>(in.at("setId"));
     if (in.contains("scale")) {
         out.scale = readVec3(in.at("scale"));
     }
     out.script = in.value("script", "");
     if (in.contains("slot")) {
-        out.slot = in.at("slot").get<std::size_t>();
+        out.slot = checkedNumber<std::uint32_t>(in.at("slot"));
     }
     if (in.contains("exit")) {
         out.exit = readExit(in.at("exit"));

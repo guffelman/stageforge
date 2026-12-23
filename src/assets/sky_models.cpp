@@ -29,6 +29,8 @@ bool showsSun(const stagekit::Archive& archive) {
 
 }  // namespace
 
+bool hasSky(const stagekit::Archive& archive) { return archive.find(kDome) != nullptr; }
+
 SkyData readSky(const stagekit::Archive& archive) {
     const auto part = [&](std::string_view file) {
         return skyMesh(stagekit::Model::read(archive.get(file)));
@@ -43,7 +45,7 @@ SkyData readSky(const stagekit::Archive& archive) {
 
 std::optional<SkyData> loadSky(stagekit::GameData& game, const std::string& stage) {
     const stagekit::Archive& archive = game.archive(stagekit::stageArchive(stage));
-    if (archive.find(kDome) == nullptr) {
+    if (!hasSky(archive)) {
         return std::nullopt;
     }
     SkyData out = readSky(archive);

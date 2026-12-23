@@ -56,7 +56,7 @@ void Loader::requestModels(const std::vector<Object>& objects) {
     }
     for (const Object& object : objects) {
         const ActorModel* model = actorModels_.find(object);
-        if (model != nullptr && queue_.claim(model->key, queue_.request())) {
+        if (model != nullptr && claim(model->key)) {
             queue_.addModel([this, model](unsigned request) { loadModel(*model, request); });
         }
     }
@@ -129,10 +129,13 @@ void Loader::takeSky(const std::string& stage, const fs::path& folder) {
     });
 }
 
-void Loader::pickPiece(const Ray& ray, std::set<unsigned> rooms, Piece chosen) {
+void Loader::pickPiece(const Ray& ray, std::set<unsigned> rooms, std::shared_ptr<Piece> choice) {
     addPieceTask(
-        [this, ray, rooms = std::move(rooms), chosen = std::move(chosen)](unsigned request) {
-            queue_.send(request, pieces_->pick(stage_, ray, rooms, chosen));
+        [this, ray, rooms = std::move(rooms), choice = std::move(choice)](unsigned request) {
+            PiecePicked picked = pieces_->pick(stage_, ray, rooms, *choice);
+            *choice = picked.piece;
+            picked.choice = choice;
+            queue_.send(request, std::move(picked));
         });
 }
 
@@ -258,14 +261,14 @@ void Loader::openDisc(const fs::path& disc) {
         try {
             game_ = std::make_unique<GameData>(disc);
             pieces_ = std::make_unique<PieceSource>(*game_);
+            queue_.announce(StageList{stageNames(game_->disc())});
+            return;
         } catch (const std::exception& error) {
             hasGame_ = false;
+            pieces_.reset();
+            game_.reset();
             queue_.announce(LoadFailed{error.what()});
         }
-    }
-    if (game_) {
-        queue_.announce(StageList{stageNames(game_->disc())});
-        return;
     }
     queue_.announce(StageList{});
     queue_.announce(ActorList{knownActors()});

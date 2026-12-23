@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 
@@ -16,6 +17,7 @@ inline constexpr const char* kPieceKey = "piece:chosen";
 struct PiecePicked {
     Piece piece;
     ActorData shown;
+    std::shared_ptr<const Piece> choice;
 };
 
 struct PieceMade {

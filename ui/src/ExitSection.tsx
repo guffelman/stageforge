@@ -29,7 +29,7 @@ export default function ExitSection({exit, places, onChange, send}: Props) {
   const wanted = choosing ?? stage;
   const known = places.arrivals[wanted];
   useEffect(() => {
-    if (known === undefined) send({type: "arrivals", stage: wanted});
+    if (wanted !== "" && known === undefined) send({type: "arrivals", stage: wanted});
   }, [known, wanted, send]);
   useEffect(() => {
     if (choosing === null || known === undefined) return;

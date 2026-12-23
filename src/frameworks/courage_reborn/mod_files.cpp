@@ -6,6 +6,7 @@
 #include "scene/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge::courage {
@@ -125,7 +126,11 @@ bool isOurs(const fs::path& folder, const std::string& id) {
         return true;
     }
     const fs::path about = folder / "mod.json";
-    return fs::exists(about) && json::parse(stagekit::readText(about)).value("id", "") == id;
+    if (!fs::exists(about)) {
+        return false;
+    }
+    const json in = json::parse(stagekit::readText(about), nullptr, false);
+    return in.is_object() && in.value("id", json()) == id;
 }
 
 }  // namespace
@@ -177,6 +182,9 @@ void writeMod(const Mod& mod, const fs::path& folder) {
     if (!isOurs(folder, modId(mod))) {
         stagekit::fail("{} holds something other than this mod", folder.string());
     }
+    replaceText(folder / "mod.json",
+                manifest(modId(mod), mod.isNew ? mod.title : mod.title + " edit",
+                         mod.isNew ? "A stage made in stageforge" : "Changes to " + mod.title));
     fs::remove_all(folder / "assets/overrides");
     fs::remove_all(folder / "scripts");
     for (const auto& [path, data] : mod.overrides) {
@@ -186,10 +194,6 @@ void writeMod(const Mod& mod, const fs::path& folder) {
         stagekit::writeText(scriptFile(folder, name), text);
     }
     stagekit::writeText(folder / "main.luau", mainScript(mod));
-    stagekit::writeText(
-        folder / "mod.json",
-        manifest(modId(mod), mod.isNew ? mod.title : mod.title + " edit",
-                 mod.isNew ? "A stage made in stageforge" : "Changes to " + mod.title));
 }
 
 void installMod(const fs::path& mod, const fs::path& mods) {

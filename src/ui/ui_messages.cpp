@@ -14,6 +14,7 @@
 #include "scene/object_kind.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/ui_assets.hpp"
+#include "utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -214,7 +215,7 @@ std::optional<unsigned> readNumber(const json& in) {
     if (in.is_null()) {
         return std::nullopt;
     }
-    return in.get<unsigned>();
+    return checkedNumber<unsigned>(in);
 }
 
 void readBrush(const json& in, Brush& brush) {
@@ -236,8 +237,7 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     }
     if (in.contains("params")) {
         const auto row = exitRow(object);
-        object.params =
-            static_cast<std::uint32_t>(std::stoul(in.at("params").get<std::string>(), nullptr, 16));
+        object.params = readParams(in.at("params"));
         if (exitRow(object) != row) {
             readDestination(object, scene);
         }
@@ -246,15 +246,17 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
         object.exit = readExit(in.at("exit"));
     }
     if (in.contains("position")) {
-        const auto position = in.at("position").get<std::array<float, 3>>();
-        object.position = {position[0], position[1], position[2]};
+        object.position = readVec3(in.at("position"));
     }
     if (in.contains("scale")) {
-        const auto scale = in.at("scale").get<std::array<float, 3>>();
-        object.scale = fitScale(object, {scale[0], scale[1], scale[2]});
+        object.scale = fitScale(object, readVec3(in.at("scale")));
     }
-    object.angle = in.value("angle", object.angle);
-    object.setId = in.value("setId", object.setId);
+    if (in.contains("angle")) {
+        object.angle = readAngle(in.at("angle"));
+    }
+    if (in.contains("setId")) {
+        object.setId = checkedNumber<std::uint16_t>(in.at("setId"));
+    }
     object.use = readUse(in.value("use", nameOf(object.use)));
     if (in.contains("light") && object.light) {
         if (StageLight light = readLight(in.at("light")); light != *object.light) {

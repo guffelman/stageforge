@@ -50,7 +50,9 @@ public:
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
     [[nodiscard]] bool isCustom() const { return builder_.active(); }
     [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
-    [[nodiscard]] bool unsaved() const { return history_.unsaved() || animations_.unsaved(); }
+    [[nodiscard]] bool unsaved() const {
+        return history_.unsaved() || animations_.unsaved() || previewing();
+    }
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] std::size_t roomFile(std::optional<unsigned> room) const;
 

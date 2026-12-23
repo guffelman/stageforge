@@ -8,6 +8,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/json_numbers.hpp"
 #include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
@@ -37,7 +38,7 @@ std::vector<Piece> readPieces(const fs::path& file) {
         Piece& piece = out.emplace_back();
         piece.title = item.at("title").get<std::string>();
         piece.stage = item.at("stage").get<std::string>();
-        piece.room = item.at("room").get<unsigned>();
+        piece.room = checkedNumber<unsigned>(item.at("room"));
         for (const auto& [slot, part] :
              item.at("parts").get<std::vector<std::pair<unsigned, std::size_t>>>()) {
             piece.parts.insert({slot, part});
@@ -57,7 +58,13 @@ std::string Piece::fileName() const {
 }
 
 PieceLibrary::PieceLibrary(const fs::path& builtIn, fs::path own)
-    : file_(std::move(own)), builtIn_(readPieces(builtIn)), own_(readPieces(file_)) {}
+    : file_(std::move(own)), builtIn_(readPieces(builtIn)) {
+    try {
+        own_ = readPieces(file_);
+    } catch (const std::exception& error) {
+        problem_ = std::format("{} could not be read: {}", file_.string(), error.what());
+    }
+}
 
 const Piece* PieceLibrary::find(const std::string& title) const {
     for (const auto* pieces : {&own_, &builtIn_}) {
@@ -78,6 +85,7 @@ const Piece& PieceLibrary::get(const std::string& title) const {
 }
 
 void PieceLibrary::keep(Piece piece) {
+    requireReadable();
     const std::string title = piece.title;
     for (int number = 2; find(piece.title) != nullptr; ++number) {
         piece.title = std::format("{} {}", title, number);
@@ -87,8 +95,15 @@ void PieceLibrary::keep(Piece piece) {
 }
 
 void PieceLibrary::remove(const std::string& title) {
+    requireReadable();
     std::erase_if(own_, [&](const Piece& piece) { return piece.title == title; });
     save();
+}
+
+void PieceLibrary::requireReadable() const {
+    if (!problem_.empty()) {
+        stagekit::fail("{}, and saving would replace it", problem_);
+    }
 }
 
 void PieceLibrary::save() {

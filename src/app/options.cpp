@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "scene/scene.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -30,6 +31,22 @@ std::array<float, Count> numbers(std::string_view name, const std::string& text)
     return out;
 }
 
+float readHour(const std::string& text) {
+    const float hour = std::stof(text);
+    if (!(hour >= 0 && hour < 24)) {
+        throw std::out_of_range("hour");
+    }
+    return hour;
+}
+
+unsigned readLayer(const std::string& text) {
+    const unsigned long layer = std::stoul(text);
+    if (layer >= kLayers.size()) {
+        throw std::out_of_range("version");
+    }
+    return static_cast<unsigned>(layer);
+}
+
 using Reader = void (*)(Options&, const std::string&);
 
 const std::map<std::string_view, bool Options::*> kFlags{{"--new", &Options::create},
@@ -45,11 +62,8 @@ const std::map<std::string_view, Reader> kReaders{
     {"--stage", [](Options& out, const std::string& text) { out.stage = text; }},
     {"--select", [](Options& out, const std::string& text) { out.select = text; }},
     {"--tool", [](Options& out, const std::string& text) { out.tool = readTool(text); }},
-    {"--version",
-     [](Options& out, const std::string& text) {
-         out.layer = static_cast<unsigned>(std::stoul(text));
-     }},
-    {"--hour", [](Options& out, const std::string& text) { out.hour = std::stof(text); }},
+    {"--version", [](Options& out, const std::string& text) { out.layer = readLayer(text); }},
+    {"--hour", [](Options& out, const std::string& text) { out.hour = readHour(text); }},
     {"--seconds", [](Options& out, const std::string& text) { out.seconds = std::stof(text); }},
     {"--hover",
      [](Options& out, const std::string& text) { out.hover = numbers<2>("--hover", text); }},

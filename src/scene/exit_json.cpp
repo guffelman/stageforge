@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "stagekit/utility/error.hpp"
+#include "utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -29,14 +30,19 @@ nlohmann::json exitToJson(const stagekit::ExitRecord& exit) {
 }
 
 stagekit::ExitRecord readExit(const nlohmann::json& in) {
-    const auto number = [&](const char* key) { return in.at(key).get<std::uint8_t>(); };
+    constexpr std::uint8_t kLastHour = 31;
+    constexpr std::uint8_t kLastLayer = 15;
+    constexpr std::uint8_t kLastSpeed = 7;
+    const auto number = [&](const char* key, std::uint8_t most = 0xFF) {
+        return checkedNumber<std::uint8_t>(in.at(key), most);
+    };
     return {.stage = readStage(in.at("stage")),
             .spawn = number("spawn"),
             .room = number("room"),
-            .hour = number("hour"),
-            .layer = number("layer"),
+            .hour = number("hour", kLastHour),
+            .layer = number("layer", kLastLayer),
             .fade = number("fade"),
-            .fadeSpeed = number("fadeSpeed")};
+            .fadeSpeed = number("fadeSpeed", kLastSpeed)};
 }
 
 }  // namespace stageforge

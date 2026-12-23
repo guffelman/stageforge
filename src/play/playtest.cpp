@@ -34,7 +34,12 @@ Playtest::Playtest(Frameworks frameworks, PlayPaths paths)
     : frameworks_(std::move(frameworks)),
       paths_(std::move(paths)),
       framework_(frameworks_.at(0).get()) {
-    read();
+    try {
+        read();
+    } catch (const std::exception& error) {
+        programs_.clear();
+        std::cerr << settingsFile().string() << ": " << error.what() << '\n';
+    }
 }
 
 fs::path Playtest::program() const {

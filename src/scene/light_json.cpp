@@ -9,6 +9,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -80,10 +81,10 @@ DayPart readPart(const json& in) {
         out.*value = readColor(in.at(name).get<std::string>());
     }
     for (const auto& [name, value] : kShares) {
-        out.*value = in.at(name).get<std::uint8_t>();
+        out.*value = checkedNumber<std::uint8_t>(in.at(name));
     }
     for (const auto& [name, value] : kDistances) {
-        out.*value = in.at(name).get<float>();
+        out.*value = checkedNumber<float>(in.at(name));
     }
     return out;
 }

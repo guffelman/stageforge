@@ -8,15 +8,19 @@ void PieceTool::press(const Pointer& pointer) {
     if (document_.isCustom()) {
         stagekit::fail("open one of the game's stages to pick a piece from it");
     }
-    loader_.pickPiece(pointer.ray, view_.rooms().shown(), chosen_);
+    loader_.pickPiece(pointer.ray, view_.rooms().shown(), choice_);
 }
 
 void PieceTool::reset() {
+    choice_ = std::make_shared<Piece>();
     chosen_ = {};
     view_.showPiece(std::nullopt);
 }
 
-void PieceTool::setChosen(const PiecePicked& picked) {
+void PieceTool::show(const PiecePicked& picked) {
+    if (picked.choice != choice_) {
+        return;
+    }
     chosen_ = picked.piece;
     view_.showPiece(chosen_.parts.empty() ? std::nullopt : std::optional(chosen_.room));
 }

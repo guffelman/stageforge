@@ -30,16 +30,19 @@ public:
     [[nodiscard]] const std::vector<Piece>& own() const { return own_; }
     [[nodiscard]] const Piece& get(const std::string& title) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] const std::string& problem() const { return problem_; }
     void keep(Piece piece);
     void remove(const std::string& title);
 
 private:
     [[nodiscard]] const Piece* find(const std::string& title) const;
+    void requireReadable() const;
     void save();
 
     std::filesystem::path file_;
     std::vector<Piece> builtIn_;
     std::vector<Piece> own_;
+    std::string problem_;
     unsigned revision_ = 0;
 };
 

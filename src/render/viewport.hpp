@@ -48,6 +48,7 @@ public:
     void addActor(const ActorData& data);
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
     void setSky(const SkyData& data) { sky_.emplace(device_, data); }
+    void clearSky() { sky_.reset(); }
     void clear();
     [[nodiscard]] bool animated() const;
     void draw(const Frame& frame, const View& view);
