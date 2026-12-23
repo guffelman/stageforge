@@ -15,7 +15,6 @@ struct Shape {
     float height;
 };
 
-inline constexpr std::string_view kGroundFile = "ground.glb";
 inline constexpr std::array<Shape, 3> kShapes{{
     {"block", "Block", "block.glb", ModelUse::Solid, 0},
     {"water", "Water", "water.glb", ModelUse::Water, 100},

@@ -70,7 +70,16 @@ export interface Actor {
 }
 
 export type Tab = "stages" | "basics" | "pieces" | "actors";
-export type Mode = "edit" | "pieces";
+export type Mode = "edit" | "pieces" | "land";
+export type Paint = "Grass" | "Dirt" | "Rock" | "Sand" | "Snow";
+
+export interface LandBrush {
+  placed: boolean;
+  kind: "raise" | "lower" | "smooth" | "flatten" | "paint";
+  paint: Paint;
+  radius: number;
+  strength: number;
+}
 
 export interface Piece {
   title: string;
@@ -82,6 +91,8 @@ export interface Piece {
 export interface EditorState {
   mode: Mode;
   canPick: boolean;
+  canShape: boolean;
+  land: LandBrush;
   pickedParts: number;
   selected: SceneObject | null;
   chosen: number[];
@@ -141,9 +152,11 @@ export type Command =
   | {type: "show"; tab: Tab}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
-  | {type: "addExit" | "addArrival" | "clearPiece"}
+  | {type: "addExit" | "addArrival" | "addLand" | "clearPiece"}
   | {type: "mode"; mode: Mode}
   | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
+  | ({type: "brush"} & Partial<Omit<LandBrush, "placed">>)
+  | {type: "resizeBrush"; by: number}
   | {type: "arrivals"; stage: string}
   | {type: "playGame" | "stopGame" | "chooseGame"}
   | {type: "framework"; id: string}

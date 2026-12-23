@@ -20,7 +20,8 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects
       handles_(document_, view_, picker_, selection_, navigator_.camera()),
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
       shelf_(loader, document_, std::move(pieces)),
-      pieceTool_(loader, document_, view_, shelf_) {}
+      pieceTool_(loader, document_, view_, shelf_),
+      landTool_(loader, document_) {}
 
 Mode readMode(std::string_view name) {
     const auto found = std::ranges::find(kModeNames, name);
@@ -33,6 +34,7 @@ Mode readMode(std::string_view name) {
 IPointerTool& Editor::pointerTool() {
     switch (mode_) {
         case Mode::Pieces: return pieceTool_;
+        case Mode::Land: return landTool_;
         case Mode::Edit: break;
     }
     return handles_;
@@ -80,6 +82,7 @@ void Editor::receive(LoadEvent event) {
         [&](ClipImported& clip) { document_.animations().useFile(clip); },
         [&](PiecePicked& picked) { pieceTool_.setChosen(picked); },
         [&](PieceMade& piece) { tools_.addPiece(piece); },
+        [&](ModelBuilt& built) { view_.addModel(built.model); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList&) { shelf_.drawMissing(); },
         [](ActorList&) {},

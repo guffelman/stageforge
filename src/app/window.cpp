@@ -169,6 +169,7 @@ void Window::receive(LoadEvent event) {
         [&](PiecePicked& picked) { viewport_->addActor(picked.shown); },
         [](PieceDrawn&) {},
         [](PieceMade&) {},
+        [&](ModelBuilt& built) { showModel(built.model); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
         [&](StageFinished&) { finishStage(); },
         [](ClipList&) {},
@@ -195,11 +196,15 @@ void Window::showCustomStage(const StageBuilt& built) {
     }
     viewport_->addSolid(0, built.stage->solid);
     for (const auto& [key, model] : built.stage->models) {
-        auto& shown = customModels_[key];
-        if (shown != model) {
-            shown = model;
-            viewport_->addActor(model->data);
-        }
+        showModel(model);
+    }
+}
+
+void Window::showModel(const std::shared_ptr<const CustomModel>& model) {
+    auto& shown = customModels_[model->data.key];
+    if (shown != model) {
+        shown = model;
+        viewport_->addActor(model->data);
     }
 }
 
@@ -227,7 +232,7 @@ void Window::draw(const Frame& frame) {
     const std::vector<InstanceGroup> groups = painter.groups(editor_->selection().ids());
     const std::vector<Instance> markers = painter.markers();
     std::vector<Instance> handles = painter.outline(editor_->selection().ids());
-    const std::vector<Instance> gizmo = editor_->handles().instances();
+    const std::vector<Instance> gizmo = editor_->pointerTool().instances();
     handles.insert(handles.end(), gizmo.begin(), gizmo.end());
     const float density = SDL_GetWindowPixelDensity(window_);
     const Area view = area();
@@ -285,8 +290,10 @@ bool Window::update() {
     const FlyInput fly = ui_->typing() ? FlyInput{} : input_->fly();
     camera.fly(fly, seconds);
     ui_->tick(seconds);
+    bool working = false;
+    attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();
-    stale_ = fly.moving() || camera.gliding() || viewport_->animated();
+    stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working;
     return changed || stale_;
 }
 

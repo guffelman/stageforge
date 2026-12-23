@@ -44,6 +44,12 @@ void Loader::rebuild(const fs::path& folder, std::vector<Object> models) {
     });
 }
 
+void Loader::draftModel(const fs::path& folder, const Object& object) {
+    queue_.setDraft([this, folder, object](unsigned request) {
+        queue_.send(request, ModelBuilt{customModels_.load(folder, object)});
+    });
+}
+
 void Loader::requestModels(const std::vector<Object>& objects) {
     if (!hasGame_) {
         return;

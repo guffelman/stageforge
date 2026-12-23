@@ -1,0 +1,48 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "scene/camera.hpp"
+#include "stagekit/utility/math.hpp"
+
+namespace stageforge {
+
+enum class Paint { Grass, Dirt, Rock, Sand, Snow };
+inline constexpr std::array<std::string_view, 5> kPaintNames{"Grass", "Dirt", "Rock", "Sand",
+                                                             "Snow"};
+[[nodiscard]] Paint readPaint(std::string_view name);
+
+using PaintShares = std::array<float, kPaintNames.size()>;
+
+struct LandPoint {
+    float height = 0;
+    PaintShares shares{1};
+};
+
+class Land {
+public:
+    static constexpr int kCells = 48;
+    static constexpr int kPoints = kCells + 1;
+    static constexpr float kSpacing = 200;
+    static constexpr float kHalfSize = kCells * kSpacing / 2;
+
+    Land() : points_(static_cast<std::size_t>(kPoints * kPoints)) {}
+
+    [[nodiscard]] std::vector<LandPoint>& points() { return points_; }
+    [[nodiscard]] const std::vector<LandPoint>& points() const { return points_; }
+    [[nodiscard]] const LandPoint& at(int column, int row) const {
+        return points_[static_cast<std::size_t>(row * kPoints + column)];
+    }
+    [[nodiscard]] const LandPoint& nearest(float x, float z) const;
+    [[nodiscard]] stagekit::Vec3 position(int column, int row) const;
+    [[nodiscard]] std::optional<float> height(float x, float z) const;
+    [[nodiscard]] std::optional<float> hit(const Ray& ray) const;
+
+private:
+    std::vector<LandPoint> points_;
+};
+
+}  // namespace stageforge

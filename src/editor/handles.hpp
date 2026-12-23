@@ -37,7 +37,7 @@ public:
     [[nodiscard]] bool snapping() const { return snapping_; }
     [[nodiscard]] bool dragging() const override { return gesture_.index() != 0; }
     [[nodiscard]] std::optional<ScreenBox> box() const;
-    [[nodiscard]] std::vector<Instance> instances() const;
+    [[nodiscard]] std::vector<Instance> instances() const override;
 
 private:
     [[nodiscard]] std::optional<Gizmo> gizmo() const;

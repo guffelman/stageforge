@@ -1,5 +1,8 @@
 #pragma once
 
+#include <vector>
+
+#include "render/instance.hpp"
 #include "scene/camera.hpp"
 
 namespace stageforge {
@@ -24,7 +27,9 @@ public:
     virtual void drag(const Pointer&) {}
     virtual void release() {}
     virtual void reset() = 0;
+    virtual bool update(float) { return false; }
     [[nodiscard]] virtual bool dragging() const { return false; }
+    [[nodiscard]] virtual std::vector<Instance> instances() const { return {}; }
 };
 
 }  // namespace stageforge

@@ -36,6 +36,7 @@ private:
     void addEditActions();
     void addExitActions();
     void addPieceActions();
+    void addLandActions();
     void addAnimationActions();
     void addScriptActions();
     void addPlayActions();

@@ -36,7 +36,11 @@ export default function ViewTools({state, send}: Props) {
         {TOOLS.map(([tool, text]) =>
           button(tool, text, state.mode === "edit" && tool === state.tool, () => send({type: "tool", tool})),
         )}
-        {state.canPick && <div className="gap" />}
+        {(state.canPick || state.canShape) && <div className="gap" />}
+        {state.canShape &&
+          button("stage", "Shape the land (L)", state.mode === "land", () =>
+            send({type: "mode", mode: state.mode === "land" ? "edit" : "land"}),
+          )}
         {state.canPick &&
           button("piece", "Pick pieces for your own stages (P)", state.mode === "pieces", () =>
             send({type: "mode", mode: state.mode === "pieces" ? "edit" : "pieces"}),

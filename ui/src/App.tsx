@@ -45,7 +45,6 @@ export default function App() {
         state={state}
         layers={layers}
         play={play}
-        width={layout.width}
         send={send}
       />
       <div className="middle">

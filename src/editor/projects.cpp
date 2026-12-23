@@ -8,6 +8,11 @@
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
+namespace {
+
+constexpr std::string_view kPaintsShape = "paints.glb";
+
+}  // namespace
 
 Projects::Projects(std::filesystem::path root, std::filesystem::path shapes)
     : root_(std::move(root)), shapes_(std::move(shapes)) {}
@@ -39,11 +44,13 @@ std::filesystem::path Projects::addShape(const std::string& stage, std::string_v
     return target;
 }
 
+void Projects::addPaints(const std::string& stage) const { (void)addShape(stage, kPaintsShape); }
+
 std::string Projects::create() const {
     for (int number = 1;; ++number) {
         const std::string name = std::format("OWN{:02}", number);
         if (!std::filesystem::exists(folder(name))) {
-            createStage(folder(name), shapes_ / kGroundFile);
+            createStage(folder(name), shapes_ / kPaintsShape);
             return name;
         }
     }

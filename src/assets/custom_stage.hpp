@@ -23,7 +23,7 @@ struct CustomStage {
 
 [[nodiscard]] bool isCustomStage(const std::filesystem::path& folder);
 [[nodiscard]] std::vector<std::string> customStages(const std::filesystem::path& projects);
-void createStage(const std::filesystem::path& folder, const std::filesystem::path& ground);
+void createStage(const std::filesystem::path& folder, const std::filesystem::path& paints);
 [[nodiscard]] std::vector<Object> readModels(const std::filesystem::path& folder);
 void writeModels(const std::filesystem::path& folder, const std::vector<Object>& models);
 [[nodiscard]] CustomStage buildStage(const std::filesystem::path& folder,

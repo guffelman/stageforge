@@ -19,6 +19,7 @@ public:
     [[nodiscard]] std::vector<std::filesystem::path> modsBeside(const std::string& stage) const;
     [[nodiscard]] std::string create() const;
     std::filesystem::path addShape(const std::string& stage, std::string_view file) const;
+    void addPaints(const std::string& stage) const;
 
 private:
     std::filesystem::path root_;

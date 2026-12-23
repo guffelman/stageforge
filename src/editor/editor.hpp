@@ -6,6 +6,7 @@
 
 #include "editor/document.hpp"
 #include "editor/handles.hpp"
+#include "editor/land_tool.hpp"
 #include "editor/navigator.hpp"
 #include "editor/object_tools.hpp"
 #include "editor/picker.hpp"
@@ -18,8 +19,8 @@
 
 namespace stageforge {
 
-enum class Mode { Edit, Pieces };
-inline constexpr std::array<std::string_view, 2> kModeNames{"edit", "pieces"};
+enum class Mode { Edit, Pieces, Land };
+inline constexpr std::array<std::string_view, 3> kModeNames{"edit", "pieces", "land"};
 [[nodiscard]] Mode readMode(std::string_view name);
 
 class Editor {
@@ -41,6 +42,7 @@ public:
     [[nodiscard]] Handles& handles() { return handles_; }
     [[nodiscard]] ObjectTools& tools() { return tools_; }
     [[nodiscard]] PieceTool& pieceTool() { return pieceTool_; }
+    [[nodiscard]] LandTool& landTool() { return landTool_; }
     [[nodiscard]] PieceShelf& shelf() { return shelf_; }
     [[nodiscard]] Mode mode() const { return mode_; }
     [[nodiscard]] bool canPick() const { return document_.isOpen() && !document_.isCustom(); }
@@ -65,6 +67,7 @@ private:
     ObjectTools tools_;
     PieceShelf shelf_;
     PieceTool pieceTool_;
+    LandTool landTool_;
     Mode mode_ = Mode::Edit;
     std::optional<Arrival> arriving_;
 };

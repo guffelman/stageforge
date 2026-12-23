@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "assets/land_file.hpp"
+
 namespace stageforge {
 
 void StageBuilder::clear() {
@@ -31,7 +33,8 @@ std::vector<Object> StageBuilder::models() const {
 void StageBuilder::readTimes() {
     times_.clear();
     for (const Object& model : models()) {
-        const std::filesystem::path file = folder_ / model.model;
+        const std::filesystem::path file =
+            folder_ / (model.land ? kPaintsFile : std::string_view(model.model));
         times_[file] = fileTime(file);
     }
 }

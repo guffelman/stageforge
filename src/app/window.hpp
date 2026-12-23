@@ -47,6 +47,7 @@ private:
     void receive(LoadEvent event);
     void openFirstStage(std::vector<std::string> names);
     void showCustomStage(const StageBuilt& built);
+    void showModel(const std::shared_ptr<const CustomModel>& model);
     void openClip(const ClipImported& clip);
     void showFailure(const std::string& message);
     void finishStage();

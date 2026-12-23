@@ -28,6 +28,14 @@ const LINKS: Tile[] = [
 
 const SHAPES: Tile[] = [
   {
+    name: "land",
+    title: "Land",
+    note: "to shape and paint",
+    icon: "stage",
+    color: COLORS.stage,
+    command: {type: "addLand"},
+  },
+  {
     name: "block",
     title: "Block",
     note: "for your stages",

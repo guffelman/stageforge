@@ -4,6 +4,7 @@
 #include <array>
 #include <nlohmann/json.hpp>
 
+#include "assets/land_file.hpp"
 #include "assets/solid_mesh.hpp"
 #include "scene/layout_patch.hpp"
 #include "stagekit/stage/hidden_faces.hpp"
@@ -47,7 +48,7 @@ stagekit::Vec3 readVec3(const json& in) {
     return {x, y, z};
 }
 
-Object readModel(const json& in) {
+Object readModel(const fs::path& folder, const json& in) {
     const json& file = in.is_string() ? in : in.at("file");
     Object out;
     out.tag = kModelList;
@@ -60,6 +61,9 @@ Object readModel(const json& in) {
         out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
         out.scale = readVec3(in.at("scale"));
         out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
+    }
+    if (fs::path(out.model).extension() == kLandExtension) {
+        out.land = std::make_shared<const Land>(readLand(folder / out.model));
     }
     return out;
 }
@@ -102,7 +106,7 @@ std::vector<std::string> customStages(const fs::path& projects) {
     return out;
 }
 
-void createStage(const fs::path& folder, const fs::path& ground) {
+void createStage(const fs::path& folder, const fs::path& paints) {
     if (fs::exists(folder)) {
         stagekit::fail("{} already exists", folder.string());
     }
@@ -110,8 +114,11 @@ void createStage(const fs::path& folder, const fs::path& ground) {
     // Refuses a name the game cannot load.
     (void)stagekit::Stage(name, name);
     fs::create_directories(folder / "models");
-    fs::copy_file(ground, folder / "models/ground.glb");
-    writeSettings(folder, {{"title", name}, {"models", {"models/ground.glb"}}});
+    fs::copy_file(paints, folder / kPaintsFile);
+    writeSettings(folder, {{"title", name}});
+    Object land = newLand();
+    land.model = freeLandFile({}, {});
+    writeModels(folder, {land});
 }
 
 const stagekit::Collision& CustomStage::collision() const {
@@ -122,7 +129,7 @@ std::vector<Object> readModels(const fs::path& folder) {
     const json settings = readSettings(folder);
     std::vector<Object> out;
     for (const json& model : settings.at("models")) {
-        out.push_back(readModel(model));
+        out.push_back(readModel(folder, model));
     }
     return out;
 }
@@ -131,6 +138,9 @@ void writeModels(const fs::path& folder, const std::vector<Object>& models) {
     json settings = readSettings(folder);
     json list = json::array();
     for (const Object& model : models) {
+        if (model.land) {
+            writeLand(folder / model.model, *model.land);
+        }
         list.push_back(toJson(model));
     }
     settings["models"] = std::move(list);
@@ -145,7 +155,7 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models
     stagekit::Room& room = out.stage.room(0);
     for (const Object& object : models) {
         try {
-            const auto loaded = cache.load(folder / object.model, object.model);
+            const auto loaded = cache.load(folder, object);
             place(*loaded, object, room);
             out.models[modelKey(object.model)] = loaded;
         } catch (const std::exception& error) {

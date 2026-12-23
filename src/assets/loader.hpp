@@ -22,6 +22,7 @@ public:
     void open(const std::string& stage);
     void openCustom(const std::filesystem::path& folder);
     void rebuild(const std::filesystem::path& folder, std::vector<Object> models);
+    void draftModel(const std::filesystem::path& folder, const Object& object);
     void requestModels(const std::vector<Object>& objects);
     void listClips(const ActorModel& model);
     void loadClip(const GameFile& clip);

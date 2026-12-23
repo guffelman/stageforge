@@ -10,11 +10,10 @@ interface Props {
   state: EditorState;
   layers: number[];
   play: Play;
-  width: number;
   send: Send;
 }
 
-export default function Toolbar({stage, state, layers, play, width, send}: Props) {
+export default function Toolbar({stage, state, layers, play, send}: Props) {
   const {unsaved, layer, room, hour} = state;
   return (
     <div className="toolbar">
@@ -28,7 +27,7 @@ export default function Toolbar({stage, state, layers, play, width, send}: Props
       </button>
       <PlayButton play={play} disabled={stage === ""} send={send} />
       <Versions stage={stage} room={room} layers={layers} shown={layer} send={send} />
-      <TimeSlider hour={hour} right={width - 10} onChange={(next) => send({type: "hour", hour: next})} />
+      <TimeSlider hour={hour} onChange={(next) => send({type: "hour", hour: next})} />
     </div>
   );
 }

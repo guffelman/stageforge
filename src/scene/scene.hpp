@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,6 +15,8 @@
 #include "stagekit/utility/math.hpp"
 
 namespace stageforge {
+
+class Land;
 
 using ObjectId = std::uint32_t;
 
@@ -32,6 +35,7 @@ struct Object {
     stagekit::Vec3 scale{1, 1, 1};
     std::string model;
     ModelUse use = ModelUse::Solid;
+    std::shared_ptr<const Land> land;
     std::string script;
     std::optional<stagekit::ExitRecord> exit;
 

@@ -44,6 +44,7 @@ public:
     void reset();
     void addRoom(RoomData room);
     void addActor(const ActorData& actor);
+    void addModel(const std::shared_ptr<const CustomModel>& model);
     void setCustomStage(const CustomStage& stage);
     void setRoom(std::optional<unsigned> room) { rooms_.show(room); }
     void setLayer(std::optional<unsigned> layer);

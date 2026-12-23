@@ -2,6 +2,7 @@ import {useMemo} from "react";
 
 import GroupPanel from "./GroupPanel";
 import Inspector from "./Inspector";
+import LandPanel from "./LandPanel";
 import PiecePanel from "./PiecePanel";
 import type {Clips, EditorState, ListedObject, Places, Play, Send} from "./protocol";
 import StagePanel from "./StagePanel";
@@ -18,12 +19,13 @@ interface Props {
 }
 
 export default function SidePanel({stage, state, objects, places, clips, scripts, play, send}: Props) {
-  const {mode, pickedParts, selected, chosen} = state;
+  const {mode, land, pickedParts, selected, chosen} = state;
   const group = useMemo(() => {
     const ids = new Set(chosen);
     return objects.filter(({id}) => ids.has(id));
   }, [objects, chosen]);
 
+  if (mode === "land") return <LandPanel brush={land} send={send} />;
   if (mode === "pieces") return <PiecePanel stage={stage} parts={pickedParts} send={send} />;
   if (group.length > 1) return <GroupPanel objects={group} send={send} />;
   if (selected === null) return <StagePanel play={play} stage={stage} scripts={scripts} send={send} />;

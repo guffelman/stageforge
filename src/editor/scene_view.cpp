@@ -43,9 +43,13 @@ void SceneView::addActor(const ActorData& actor) {
     models_[actor.key] = {actor.bounds, actor.scale, nullptr};
 }
 
+void SceneView::addModel(const std::shared_ptr<const CustomModel>& model) {
+    models_[model->data.key] = {model->data.bounds, 1, model};
+}
+
 void SceneView::setCustomStage(const CustomStage& stage) {
     for (const auto& [key, model] : stage.models) {
-        models_[key] = {model->data.bounds, 1, model};
+        addModel(model);
     }
     plants_.setGround(0, stage.collision().triangles);
     findExitFloors(0, stage.collision());

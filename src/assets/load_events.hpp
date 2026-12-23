@@ -49,14 +49,18 @@ struct ArrivalList {
     std::string stage;
     std::vector<Arrival> arrivals;
 };
+struct ModelBuilt {
+    std::shared_ptr<const CustomModel> model;
+};
 struct PieceDrawn {};
 struct StageFinished {};
 struct LoadFailed {
     std::string message;
 };
 
-using LoadEvent = std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData,
-                               StageBuilt, ClipList, ClipLoaded, ClipImported, ArrivalList,
-                               PiecePicked, PieceMade, PieceDrawn, StageFinished, LoadFailed>;
+using LoadEvent =
+    std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, ClipList,
+                 ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade, PieceDrawn,
+                 ModelBuilt, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

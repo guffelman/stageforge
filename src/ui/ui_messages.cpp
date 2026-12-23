@@ -76,6 +76,15 @@ json toJson(const std::optional<ScreenBox>& box) {
             {"height", (box->high.y - box->low.y) / 2}};
 }
 
+json toJson(const LandTool& tool) {
+    const Brush& brush = tool.brush();
+    return {{"placed", tool.hasLand()},
+            {"kind", kBrushNames[static_cast<std::size_t>(brush.kind)]},
+            {"paint", kPaintNames[static_cast<std::size_t>(brush.paint)]},
+            {"radius", brush.radius},
+            {"strength", brush.strength}};
+}
+
 json toJson(const MenuItem& item) {
     return {{"title", item.title},
             {"command", item.isLine() ? json(nullptr) : json::parse(item.command)},
@@ -163,6 +172,8 @@ json stateMessage(Editor& editor) {
             {"solids", editor.view().solids()},
             {"mode", kModeNames[static_cast<std::size_t>(editor.mode())]},
             {"canPick", editor.canPick()},
+            {"canShape", editor.document().isCustom()},
+            {"land", toJson(editor.landTool())},
             {"pickedParts", editor.pieceTool().chosen().parts.size()},
             {"canUndo", history.canUndo()},
             {"canRedo", history.canRedo()},
@@ -202,6 +213,18 @@ std::optional<unsigned> readNumber(const json& in) {
         return std::nullopt;
     }
     return in.get<unsigned>();
+}
+
+void readBrush(const json& in, Brush& brush) {
+    if (in.contains("kind")) {
+        brush.kind = readBrush(in.at("kind").get<std::string>());
+    }
+    if (in.contains("paint")) {
+        brush.paint = readPaint(in.at("paint").get<std::string>());
+        brush.kind = BrushKind::Paint;
+    }
+    brush.setRadius(in.value("radius", brush.radius));
+    brush.setStrength(in.value("strength", brush.strength));
 }
 
 Object readEdit(Object object, const json& in, const Scene& scene) {

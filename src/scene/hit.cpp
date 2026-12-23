@@ -52,12 +52,12 @@ std::optional<float> hitTriangle(const Ray& ray, const std::array<Vec3, 3>& corn
     }
     const Vec3 offset = ray.origin - corners[0];
     const float u = stagekit::dot(offset, p) / scale;
-    if (u < 0 || u > 1) {
+    if (u < -kSeam || u > 1 + kSeam) {
         return std::nullopt;
     }
     const Vec3 q = stagekit::cross(offset, a);
     const float v = stagekit::dot(ray.direction, q) / scale;
-    if (v < 0 || u + v > 1) {
+    if (v < -kSeam || u + v > 1 + kSeam) {
         return std::nullopt;
     }
     const float distance = stagekit::dot(b, q) / scale;

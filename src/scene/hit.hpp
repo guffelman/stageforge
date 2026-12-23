@@ -9,6 +9,8 @@
 
 namespace stageforge {
 
+inline constexpr float kSeam = 1e-4F;
+
 template <typename Value>
 struct Nearest {
     float distance = std::numeric_limits<float>::infinity();

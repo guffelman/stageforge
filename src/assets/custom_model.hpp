@@ -22,12 +22,16 @@ struct CustomModel {
     [[nodiscard]] stagekit::Collision collision(ModelUse use) const;
 };
 
+[[nodiscard]] stagekit::Scene sceneOf(stagekit::Model model);
+
 inline constexpr std::string_view kModelPrefix = "model:";
 
 [[nodiscard]] std::string modelKey(const std::string& model);
 
 class ModelCache {
 public:
+    [[nodiscard]] std::shared_ptr<const CustomModel> load(const std::filesystem::path& folder,
+                                                          const Object& object);
     [[nodiscard]] std::shared_ptr<const CustomModel> load(const std::filesystem::path& file,
                                                           const std::string& model);
 
@@ -37,7 +41,24 @@ private:
         std::shared_ptr<const CustomModel> model;
     };
 
+    struct Paints {
+        std::filesystem::path file;
+        std::filesystem::file_time_type changed;
+        std::shared_ptr<const stagekit::Look> look;
+    };
+    struct LandEntry {
+        std::shared_ptr<const Land> land;
+        std::shared_ptr<const stagekit::Look> paints;
+        std::shared_ptr<const CustomModel> model;
+    };
+
+    [[nodiscard]] std::shared_ptr<const stagekit::Look> paints(const std::filesystem::path& file);
+    [[nodiscard]] std::shared_ptr<const CustomModel> loadLand(const std::filesystem::path& folder,
+                                                              const Object& object);
+
     std::map<std::pair<std::filesystem::path, std::string>, Entry> entries_;
+    std::map<std::string, LandEntry> lands_;
+    Paints paints_;
 };
 
 }  // namespace stageforge

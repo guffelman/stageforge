@@ -22,6 +22,7 @@ UiCommands::UiCommands(SDL_Window* window, Editor& editor, Playtest& playtest, U
     addEditActions();
     addExitActions();
     addPieceActions();
+    addLandActions();
     addLeaveActions();
     addAnimationActions();
     addScriptActions();
@@ -190,6 +191,18 @@ void UiCommands::addPieceActions() {
     };
     actions_["removePiece"] = [this](const json& in) {
         editor_.shelf().remove(in.at("title").get<std::string>());
+    };
+}
+
+void UiCommands::addLandActions() {
+    actions_["addLand"] = [this](const json&) {
+        editor_.landTool().addLand();
+        editor_.setMode(Mode::Land);
+    };
+    actions_["brush"] = [this](const json& in) { readBrush(in, editor_.landTool().brush()); };
+    actions_["resizeBrush"] = [this](const json& in) {
+        Brush& brush = editor_.landTool().brush();
+        brush.setRadius(brush.radius * in.at("by").get<float>());
     };
 }
 

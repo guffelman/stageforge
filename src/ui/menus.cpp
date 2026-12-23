@@ -60,6 +60,7 @@ Menu addMenu(Editor& editor) {
             {{"Exit", message("addExit"), std::nullopt, isOpen},
              {"Arrival Point", message("addArrival"), std::nullopt, isOpen},
              {},
+             {"Land", message("addLand"), std::nullopt, isCustom},
              {"Block", addShape("block"), std::nullopt, isCustom},
              {"Water", addShape("water"), std::nullopt, isCustom},
              {"Invisible Barrier", addShape("barrier"), std::nullopt, isCustom},
@@ -80,13 +81,22 @@ MenuItem toolItem(Editor& editor, std::string title, Tool tool, SDL_Keycode key)
 }
 
 Menu toolsMenu(Editor& editor) {
+    const auto isShaping = [&] { return editor.mode() == Mode::Land; };
     return {"Tools",
             {toolItem(editor, "Move", Tool::Move, SDLK_1),
              toolItem(editor, "Turn", Tool::Turn, SDLK_2),
              toolItem(editor, "Scale", Tool::Scale, SDLK_3),
              {},
              {"Pick Pieces", R"({"type":"mode","mode":"pieces"})", Shortcut{SDLK_P},
-              [&] { return editor.canPick(); }, [&] { return editor.mode() == Mode::Pieces; }}}};
+              [&] { return editor.canPick(); }, [&] { return editor.mode() == Mode::Pieces; }},
+             {"Shape the Land", R"({"type":"mode","mode":"land"})", Shortcut{SDLK_L},
+              [&] { return editor.document().isCustom(); },
+              [&] { return editor.mode() == Mode::Land; }},
+             {},
+             {"Larger Brush", R"({"type":"resizeBrush","by":1.25})", Shortcut{SDLK_RIGHTBRACKET},
+              isShaping},
+             {"Smaller Brush", R"({"type":"resizeBrush","by":0.8})", Shortcut{SDLK_LEFTBRACKET},
+              isShaping}}};
 }
 
 Menu viewMenu(Editor& editor) {

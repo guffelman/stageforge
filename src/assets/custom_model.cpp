@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "assets/land_file.hpp"
+#include "assets/land_model.hpp"
 #include "assets/piece_file.hpp"
 #include "stagekit/stage/shapes.hpp"
 #include "stagekit/utility/files.hpp"
@@ -22,20 +24,11 @@ stagekit::Collision withSurface(stagekit::Collision shape, const stagekit::Surfa
     return shape;
 }
 
-stagekit::Scene sceneOf(const stagekit::Model& model) {
-    stagekit::SceneObject object;
-    object.name = "piece";
-    object.model = model;
-    stagekit::Scene out;
-    out.objects.push_back(std::move(object));
-    return out;
-}
-
 CustomModel readModel(const std::filesystem::path& file, const std::string& model) {
     CustomModel out;
     if (file.extension() == kPieceExtension) {
         PieceData piece = readPiece(stagekit::readFile(file));
-        out.scene = sceneOf(piece.model);
+        out.scene = sceneOf(std::move(piece.model));
         out.solid = std::move(piece.collision);
     } else {
         out.scene = stagekit::Scene::read(file, stagekit::Lighting::World);
@@ -75,7 +68,39 @@ stagekit::Collision CustomModel::collision(ModelUse use) const {
     return {};
 }
 
+stagekit::Scene sceneOf(stagekit::Model model) {
+    stagekit::Scene out;
+    stagekit::SceneObject& object = out.objects.emplace_back();
+    object.model = std::move(model);
+    object.solid = false;
+    return out;
+}
+
 std::string modelKey(const std::string& model) { return std::string(kModelPrefix) + model; }
+
+std::shared_ptr<const CustomModel> ModelCache::load(const std::filesystem::path& folder,
+                                                    const Object& object) {
+    return object.land ? loadLand(folder, object) : load(folder / object.model, object.model);
+}
+
+std::shared_ptr<const stagekit::Look> ModelCache::paints(const std::filesystem::path& file) {
+    const auto changed = std::filesystem::last_write_time(file);
+    if (paints_.file != file || paints_.changed != changed) {
+        paints_ = {file, changed, std::make_shared<const stagekit::Look>(readPaints(file))};
+    }
+    return paints_.look;
+}
+
+std::shared_ptr<const CustomModel> ModelCache::loadLand(const std::filesystem::path& folder,
+                                                        const Object& object) {
+    const auto look = paints(folder / kPaintsFile);
+    LandEntry& entry = lands_[object.model];
+    if (entry.land != object.land || entry.paints != look) {
+        entry = {object.land, look,
+                 std::make_shared<const CustomModel>(landModel(*object.land, *look, object.model))};
+    }
+    return entry.model;
+}
 
 std::shared_ptr<const CustomModel> ModelCache::load(const std::filesystem::path& file,
                                                     const std::string& model) {

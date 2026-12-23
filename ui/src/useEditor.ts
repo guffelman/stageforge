@@ -25,6 +25,8 @@ const INITIAL_STATE: EditorState = {
   box: null,
   mode: "edit",
   canPick: false,
+  canShape: false,
+  land: {placed: false, kind: "raise", paint: "Dirt", radius: 800, strength: 0.5},
   pickedParts: 0,
   tool: "move",
   snapping: false,

@@ -212,13 +212,13 @@ body {
   width: 36px;
 }
 
-.time-track {
+.slider {
   position: relative;
   height: 22px;
   cursor: pointer;
 }
 
-.time-line {
+.slider-line {
   position: absolute;
   left: 0;
   right: 0;
@@ -228,7 +228,7 @@ body {
   border-radius: 2px;
 }
 
-.time-thumb {
+.slider-thumb {
   position: absolute;
   top: 5px;
   width: 11px;

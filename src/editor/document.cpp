@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "assets/land_file.hpp"
 #include "scene/exits.hpp"
 #include "scene/project_file.hpp"
 #include "scene/scripts.hpp"
@@ -97,6 +98,10 @@ std::vector<ObjectId> Document::insert(std::vector<Object> objects) {
         object.slot.reset();
         if (object.isSpawn()) {
             numberArrival(object, scene_, added);
+        }
+        if (object.land) {
+            projects_.addPaints(scene_.stage());
+            object.model = freeLandFile(scene_, added);
         }
         ids.push_back(object.id);
         added.push_back(std::move(object));

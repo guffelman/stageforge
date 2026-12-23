@@ -21,6 +21,7 @@ namespace stageforge {
 [[nodiscard]] nlohmann::json stateMessage(Editor& editor);
 
 [[nodiscard]] std::optional<unsigned> readNumber(const nlohmann::json& in);
+void readBrush(const nlohmann::json& in, Brush& brush);
 [[nodiscard]] Object readEdit(Object object, const nlohmann::json& in, const Scene& scene);
 
 }  // namespace stageforge
