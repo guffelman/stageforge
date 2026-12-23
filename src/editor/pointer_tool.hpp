@@ -2,8 +2,8 @@
 
 #include <vector>
 
-#include "render/instance.hpp"
 #include "scene/camera.hpp"
+#include "scene/instance.hpp"
 
 namespace stageforge {
 

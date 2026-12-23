@@ -6,6 +6,7 @@
 #include <ranges>
 #include <vector>
 
+#include "scene/angles.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

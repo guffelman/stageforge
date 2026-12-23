@@ -26,5 +26,3 @@ export const KIND_COLORS: Record<Kind, string> = {
   numberedExit: COLORS.exit,
   light: COLORS.light,
 };
-
-export const isExitRow = ({tag}: {tag: string}) => tag === "SCLS";

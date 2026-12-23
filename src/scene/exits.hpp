@@ -9,8 +9,6 @@
 
 namespace stageforge {
 
-inline constexpr std::string_view kExitList = "SCLS";
-
 struct Arrival {
     unsigned room = 0;
     unsigned spawn = 0;

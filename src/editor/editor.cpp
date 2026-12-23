@@ -23,14 +23,6 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects
       pieceTool_(loader, document_, view_, shelf_),
       landTool_(loader, document_) {}
 
-Mode readMode(std::string_view name) {
-    const auto found = std::ranges::find(kModeNames, name);
-    if (found == kModeNames.end()) {
-        stagekit::fail("there is no mode called {}", name);
-    }
-    return static_cast<Mode>(found - kModeNames.begin());
-}
-
 IPointerTool& Editor::pointerTool() {
     switch (mode_) {
         case Mode::Pieces: return pieceTool_;

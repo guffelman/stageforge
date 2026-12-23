@@ -52,7 +52,6 @@ private:
 
     void place(std::vector<Object> objects, const Spot& spot);
     [[nodiscard]] stagekit::Vec3 inView(float distance, float away) const;
-    void requireCustom(std::string_view name) const;
     [[nodiscard]] std::string modelPath(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<const Object*> movable() const;
     [[nodiscard]] std::optional<float> floorBelow(const Object& object) const;

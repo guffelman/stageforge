@@ -1,9 +1,10 @@
 #include "editor/drag.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <utility>
 
+#include "scene/angles.hpp"
+#include "scene/hit.hpp"
 #include "scene/layout_patch.hpp"
 
 namespace stageforge {
@@ -13,10 +14,6 @@ using stagekit::Vec3;
 
 constexpr float kMoveStep = 50;
 constexpr float kTurnStep = 15;
-
-std::int16_t toAngle(float degrees) {
-    return static_cast<std::int16_t>(std::lround(degrees / stagekit::kDegreesPerUnit));
-}
 
 float snap(float value, float step) { return std::round(value / step) * step; }
 

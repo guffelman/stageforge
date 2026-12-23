@@ -14,7 +14,6 @@ inline constexpr std::string_view kPaintsFile = "models/paints.glb";
 
 [[nodiscard]] Land readLand(const std::filesystem::path& file);
 void writeLand(const std::filesystem::path& file, const Land& land);
-[[nodiscard]] Object newLand();
 [[nodiscard]] std::string freeLandFile(const Scene& scene, const std::vector<Object>& added);
 
 }  // namespace stageforge

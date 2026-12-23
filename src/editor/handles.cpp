@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "scene/angles.hpp"
 #include "scene/layout_patch.hpp"
 
 namespace stageforge {

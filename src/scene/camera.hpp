@@ -12,6 +12,9 @@ using Mat4 = std::array<float, 16>;
 struct Ray {
     stagekit::Vec3 origin;
     stagekit::Vec3 direction;
+
+    [[nodiscard]] stagekit::Vec3 at(float distance) const { return origin + direction * distance; }
+    [[nodiscard]] Ray inside(const stagekit::Matrix& place) const;
 };
 
 struct FlyInput {

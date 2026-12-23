@@ -67,7 +67,7 @@ std::optional<std::size_t> exitRow(const Object& object) {
 
 Object newExit(const stagekit::ExitRecord& destination) {
     Object out;
-    out.tag = "SCOB";
+    out.tag = kScaledList;
     out.name = kExitBox;
     out.angle = {kNoEvent, 0, kNoEvent};
     out.scale = kExitScale;
@@ -77,7 +77,7 @@ Object newExit(const stagekit::ExitRecord& destination) {
 
 Object newArrival() {
     Object out;
-    out.tag = "PLYR";
+    out.tag = kSpawnList;
     out.name = "Link";
     out.params = kPlayerParams;
     return out;

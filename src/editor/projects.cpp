@@ -3,8 +3,7 @@
 #include <format>
 #include <utility>
 
-#include "assets/custom_stage.hpp"
-#include "editor/shapes.hpp"
+#include "assets/stage_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -44,7 +43,7 @@ std::filesystem::path Projects::addShape(const std::string& stage, std::string_v
     return target;
 }
 
-void Projects::addPaints(const std::string& stage) const { (void)addShape(stage, kPaintsShape); }
+void Projects::addPaints(const std::string& stage) const { addShape(stage, kPaintsShape); }
 
 std::string Projects::create() const {
     for (int number = 1;; ++number) {

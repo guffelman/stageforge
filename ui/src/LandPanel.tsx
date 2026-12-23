@@ -16,16 +16,13 @@ const PAINTS: [Paint, string][] = [
   ["Sand", "#cdb787"],
   ["Snow", "#e2e8f2"],
 ];
-const SMALLEST = 200;
-const LARGEST = 4000;
 const SLIDER_WIDTH = 150;
 const UNITS_PER_METER = 100;
 
-const toShare = (radius: number) => Math.log(radius / SMALLEST) / Math.log(LARGEST / SMALLEST);
-const toRadius = (share: number) => SMALLEST * (LARGEST / SMALLEST) ** share;
-
 function BrushSettings({brush, send}: {brush: LandBrush; send: Send}) {
-  const {kind, paint, radius, strength} = brush;
+  const {kind, paint, radius, strength, smallest, largest} = brush;
+  const size = Math.log(radius / smallest) / Math.log(largest / smallest);
+  const resize = (share: number) => send({type: "brush", radius: smallest * (largest / smallest) ** share});
   return (
     <>
       <Section title="Brush">
@@ -43,7 +40,7 @@ function BrushSettings({brush, send}: {brush: LandBrush; send: Send}) {
         <span className="quiet">{BRUSHES.find((one) => one.kind === kind)?.meaning}</span>
         <div className="value">
           <span className="label">Size</span>
-          <Slider share={toShare(radius)} width={SLIDER_WIDTH} onChange={(share) => send({type: "brush", radius: toRadius(share)})} />
+          <Slider share={size} width={SLIDER_WIDTH} onChange={resize} />
           <span>{`${((radius * 2) / UNITS_PER_METER).toFixed(0)} m`}</span>
         </div>
         <div className="value">

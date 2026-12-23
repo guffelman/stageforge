@@ -6,10 +6,10 @@
 
 #include "stagekit/formats/animation.hpp"
 #include "stagekit/formats/model.hpp"
+#include "utility/float4.hpp"
 
 namespace stageforge {
 
-using Float4 = std::array<float, 4>;
 using Uint4 = std::array<std::uint32_t, 4>;
 
 inline constexpr std::uint32_t kEnvironmentMap = 1;

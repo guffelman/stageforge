@@ -70,17 +70,15 @@ std::optional<float> RoomParts::hitPart(const Ray& ray, const PartId& id, const 
         return std::nullopt;
     }
     const stagekit::Mesh& mesh = meshOf(id, part);
-    Nearest<float> nearest;
+    std::optional<float> nearest;
     for (const std::size_t triangle : part.triangles) {
-        const auto distance = hitTriangle(ray, cornersOf(mesh, triangle));
-        nearest.offer(distance, distance.value_or(0));
+        nearest = nearer(nearest, hitTriangle(ray, cornersOf(mesh, triangle)));
     }
-    return nearest.value;
+    return nearest;
 }
 
 Nearest<PartId> RoomParts::hit(const Ray& ray) const {
-    const stagekit::Matrix inverse = place_.inverse();
-    const Ray local{inverse.point(ray.origin), inverse.direction(ray.direction)};
+    const Ray local = ray.inside(place_);
     Nearest<PartId> nearest;
     for (const auto& [id, part] : parts_) {
         nearest.offer(hitPart(local, id, part), id);

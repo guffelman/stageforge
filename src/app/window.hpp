@@ -3,12 +3,12 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "app/options.hpp"
+#include "app/stage_display.hpp"
 #include "app/view_input.hpp"
 #include "editor/editor.hpp"
 #include "play/playtest.hpp"
@@ -28,7 +28,6 @@ public:
     void waitForStage();
     void finishLoading();
     void handle(const SDL_Event& event);
-    void sendMouse(Uint32 type, float x, float y);
     void draw(const Frame& frame);
 
     [[nodiscard]] Editor& editor() { return *editor_; }
@@ -46,8 +45,6 @@ private:
     void receive();
     void receive(LoadEvent event);
     void openFirstStage(std::vector<std::string> names);
-    void showCustomStage(const StageBuilt& built);
-    void showModel(const std::shared_ptr<const CustomModel>& model);
     void openClip(const ClipImported& clip);
     void showFailure(const std::string& message);
     void finishStage();
@@ -64,8 +61,7 @@ private:
     std::unique_ptr<Ui> ui_;
     std::unique_ptr<ViewInput> input_;
     std::unique_ptr<Viewport> viewport_;
-    std::map<std::string, std::shared_ptr<const CustomModel>> customModels_;
-    std::shared_ptr<const OwnSky> sky_;
+    std::unique_ptr<StageDisplay> display_;
     float seconds_ = 0;
     Uint64 lastUpdate_ = SDL_GetTicksNS();
     bool stale_ = true;

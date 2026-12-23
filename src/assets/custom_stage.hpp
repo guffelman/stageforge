@@ -32,12 +32,6 @@ struct StageCache {
     SkyCache skies;
 };
 
-[[nodiscard]] bool isCustomStage(const std::filesystem::path& folder);
-[[nodiscard]] std::vector<std::string> customStages(const std::filesystem::path& projects);
-void createStage(const std::filesystem::path& folder, const std::filesystem::path& paints,
-                 const StageLight& light);
-[[nodiscard]] std::vector<Object> readOwnObjects(const std::filesystem::path& folder);
-void writeOwnObjects(const std::filesystem::path& folder, const std::vector<Object>& objects);
 [[nodiscard]] FileTimes modelTimes(const std::filesystem::path& folder,
                                    const std::vector<Object>& objects);
 [[nodiscard]] CustomStage buildStage(const std::filesystem::path& folder,

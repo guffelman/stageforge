@@ -3,6 +3,7 @@
 #include <format>
 
 #include "assets/plant_models.hpp"
+#include "assets/stage_file.hpp"
 #include "scene/game_stage.hpp"
 #include "scene/project_file.hpp"
 #include "stagekit/utility/files.hpp"

@@ -23,6 +23,7 @@ public:
     UiCommands& operator=(const UiCommands&) = delete;
 
     void run(std::string_view text);
+    void perform(const nlohmann::json& in);
     void drop(const SDL_DropEvent& event);
 
     [[nodiscard]] std::optional<Area> area() const { return area_; }
@@ -31,6 +32,7 @@ public:
 private:
     using Action = std::function<void(const nlohmann::json&)>;
 
+    void attempt(const std::function<void()>& action);
     void addStageActions();
     void addViewActions();
     void addEditActions();

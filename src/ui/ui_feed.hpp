@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "editor/editor.hpp"
+#include "platform/menu.hpp"
 #include "play/playtest.hpp"
-#include "ui/menu.hpp"
 
 namespace stageforge {
 

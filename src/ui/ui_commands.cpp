@@ -30,18 +30,27 @@ UiCommands::UiCommands(SDL_Window* window, Editor& editor, Playtest& playtest, U
     addPlayActions();
 }
 
-void UiCommands::run(std::string_view text) {
+void UiCommands::attempt(const std::function<void()>& action) {
     try {
-        const json in = json::parse(text);
+        action();
+    } catch (const std::exception& error) {
+        feed_.say(error.what(), true);
+    }
+}
+
+void UiCommands::run(std::string_view text) {
+    attempt([&] { perform(json::parse(text)); });
+}
+
+void UiCommands::perform(const json& in) {
+    attempt([&] {
         const auto type = in.at("type").get<std::string>();
         const auto action = actions_.find(type);
         if (action == actions_.end()) {
             stagekit::fail("there is no command called {}", type);
         }
         action->second(in);
-    } catch (const std::exception& error) {
-        feed_.say(error.what(), true);
-    }
+    });
 }
 
 void UiCommands::play() {

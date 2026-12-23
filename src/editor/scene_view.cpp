@@ -1,9 +1,9 @@
 #include "editor/scene_view.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <utility>
 
+#include "scene/angles.hpp"
 #include "scene/exits.hpp"
 #include "scene/stage_light.hpp"
 
@@ -19,10 +19,6 @@ constexpr float kMinHalf = 8;
 constexpr float kBoxExitHalf = 75;
 constexpr float kHoleExitRadius = 100;
 }  // namespace
-
-float yawDegrees(const Object& object) {
-    return static_cast<float>(object.angle[1]) * stagekit::kDegreesPerUnit;
-}
 
 void SceneView::reset() {
     collision_.clear();

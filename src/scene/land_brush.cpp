@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "stagekit/utility/error.hpp"
-
 namespace stageforge {
 namespace {
 
@@ -36,14 +34,6 @@ void addPaint(PaintShares& shares, Paint paint, float amount) {
 }
 
 }  // namespace
-
-BrushKind readBrush(std::string_view name) {
-    const auto found = std::ranges::find(kBrushNames, name);
-    if (found == kBrushNames.end()) {
-        stagekit::fail("there is no brush called {}", name);
-    }
-    return static_cast<BrushKind>(found - kBrushNames.begin());
-}
 
 void Brush::setRadius(float to) { radius = std::clamp(to, kMinRadius, kMaxRadius); }
 

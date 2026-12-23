@@ -1,15 +1,15 @@
 #include "ui/menus.hpp"
 
-#include <format>
+#include <string_view>
 
 namespace stageforge {
 namespace {
 
-std::string message(std::string_view type) { return std::format(R"({{"type":"{}"}})", type); }
+using nlohmann::json;
 
-std::string showTab(std::string_view tab) {
-    return std::format(R"({{"type":"show","tab":"{}"}})", tab);
-}
+json message(std::string_view type) { return {{"type", type}}; }
+
+json showTab(std::string_view tab) { return {{"type", "show"}, {"tab", tab}}; }
 
 Menu fileMenu(Editor& editor) {
     const auto isOpen = [&] { return editor.document().isOpen(); };
@@ -49,9 +49,11 @@ Menu editMenu(Editor& editor) {
               [&] { return editor.handles().snapping(); }}}};
 }
 
-std::string addShape(std::string_view shape) {
-    return std::format(R"({{"type":"addShape","shape":"{}"}})", shape);
-}
+json addShape(std::string_view shape) { return {{"type", "addShape"}, {"shape", shape}}; }
+
+json setMode(Mode mode) { return {{"type", "mode"}, {"mode", nameOf(mode)}}; }
+
+json resizeBrush(double by) { return {{"type", "resizeBrush"}, {"by", by}}; }
 
 Menu addMenu(Editor& editor) {
     const auto isOpen = [&] { return editor.document().isOpen(); };
@@ -77,9 +79,7 @@ Menu addMenu(Editor& editor) {
 
 MenuItem toolItem(Editor& editor, std::string title, Tool tool, SDL_Keycode key) {
     return {
-        std::move(title),
-        std::format(R"({{"type":"tool","tool":"{}"}})", kToolNames[static_cast<std::size_t>(tool)]),
-        Shortcut{key}, nullptr,
+        std::move(title), json{{"type", "tool"}, {"tool", nameOf(tool)}}, Shortcut{key}, nullptr,
         [&editor, tool] { return editor.mode() == Mode::Edit && editor.handles().tool() == tool; }};
 }
 
@@ -90,16 +90,14 @@ Menu toolsMenu(Editor& editor) {
              toolItem(editor, "Turn", Tool::Turn, SDLK_2),
              toolItem(editor, "Scale", Tool::Scale, SDLK_3),
              {},
-             {"Pick Pieces", R"({"type":"mode","mode":"pieces"})", Shortcut{SDLK_P},
+             {"Pick Pieces", setMode(Mode::Pieces), Shortcut{SDLK_P},
               [&] { return editor.canPick(); }, [&] { return editor.mode() == Mode::Pieces; }},
-             {"Shape the Land", R"({"type":"mode","mode":"land"})", Shortcut{SDLK_L},
+             {"Shape the Land", setMode(Mode::Land), Shortcut{SDLK_L},
               [&] { return editor.document().isCustom(); },
               [&] { return editor.mode() == Mode::Land; }},
              {},
-             {"Larger Brush", R"({"type":"resizeBrush","by":1.25})", Shortcut{SDLK_RIGHTBRACKET},
-              isShaping},
-             {"Smaller Brush", R"({"type":"resizeBrush","by":0.8})", Shortcut{SDLK_LEFTBRACKET},
-              isShaping}}};
+             {"Larger Brush", resizeBrush(1.25), Shortcut{SDLK_RIGHTBRACKET}, isShaping},
+             {"Smaller Brush", resizeBrush(0.8), Shortcut{SDLK_LEFTBRACKET}, isShaping}}};
 }
 
 Menu viewMenu(Editor& editor) {

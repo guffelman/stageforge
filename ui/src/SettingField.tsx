@@ -32,7 +32,7 @@ interface Props extends FieldProps {
   send: Send;
 }
 
-function Choices({setting, value, onChange, options}: FieldProps & {options: Option[]}) {
+function Choices({value, onChange, options}: Omit<FieldProps, "setting"> & {options: Option[]}) {
   const title = options.find(({key}) => key === String(value))?.title ?? `Number ${value}`;
   return <Picker value={title} chosen={String(value)} options={options} onPick={(key) => onChange(Number(key))} />;
 }

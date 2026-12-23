@@ -11,10 +11,10 @@
 #include "assets/actor_models.hpp"
 #include "render/frame.hpp"
 #include "render/gpu_buffer.hpp"
-#include "render/instance.hpp"
 #include "render/mesh.hpp"
 #include "render/sky.hpp"
 #include "scene/camera.hpp"
+#include "scene/instance.hpp"
 #include "scene/lighting.hpp"
 
 namespace stageforge {

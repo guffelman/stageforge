@@ -35,7 +35,7 @@ export default function SidePanel({stage, state, objects, places, clips, scripts
     return (
       <LightPanel
         light={light}
-        hour={state.hour}
+        time={state.time}
         stages={places.stages}
         send={send}
         onChange={(next, live) => send({type: "edit", id, light: next, live})}

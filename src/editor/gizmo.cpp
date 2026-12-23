@@ -5,6 +5,7 @@
 #include <limits>
 #include <numbers>
 
+#include "scene/hit.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -31,14 +32,6 @@ Instance bar(const Vec3& center, const Vec3& x, const Vec3& y, const Vec3& z,
 
 }  // namespace
 
-Tool readTool(std::string_view name) {
-    const auto found = std::ranges::find(kToolNames, name);
-    if (found == kToolNames.end()) {
-        stagekit::fail("there is no tool called {}", name);
-    }
-    return static_cast<Tool>(found - kToolNames.begin());
-}
-
 Instance box(const Vec3& center, const Vec3& half, const std::array<float, 4>& tint,
              float yawDegrees, float mode) {
     return {stagekit::Placement{center, {0, yawDegrees, 0}, half}.matrix().cells(),
@@ -56,7 +49,7 @@ std::optional<Vec3> Gizmo::onRing(Handle axis, const Ray& ray) const {
     if (distance <= 0 || !std::isfinite(distance)) {
         return std::nullopt;
     }
-    return ray.origin + ray.direction * distance - center;
+    return ray.at(distance) - center;
 }
 
 std::optional<Handle> Gizmo::hitRing(const Ray& ray) const {

@@ -4,7 +4,7 @@
 #include <map>
 
 #include "scene/game_stage.hpp"
-#include "stagekit/stage/stage.hpp"
+#include "stagekit/stage/actors.hpp"
 
 namespace stageforge {
 namespace {

@@ -45,6 +45,7 @@ export interface ListedObject {
   kind: Kind;
   name: string;
   tag: string;
+  row: boolean;
   layer: number | null;
   room: number | null;
   params: string;
@@ -57,7 +58,6 @@ export interface ListedObject {
 
 export interface SceneObject extends ListedObject {
   position: Triple;
-  setId: number;
   scale: Triple | null;
   model: string;
   use: ModelUse;
@@ -102,6 +102,8 @@ export interface LandBrush {
   paint: Paint;
   radius: number;
   strength: number;
+  smallest: number;
+  largest: number;
 }
 
 export interface Piece {
@@ -121,14 +123,11 @@ export interface EditorState {
   chosen: number[];
   box: {left: number; top: number; width: number; height: number} | null;
   tool: Tool;
-  snapping: boolean;
-  speed: number;
   hour: number;
+  time: number;
   layer: number | null;
   room: number | null;
   solids: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
   unsaved: boolean;
 }
 
@@ -166,7 +165,7 @@ export type Event =
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
 
-export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "layer" | "room" | "placed" | "arrival">> & {live?: boolean};
+export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival">> & {live?: boolean};
 
 export type LeaveCommand = ({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean};
 
@@ -179,7 +178,7 @@ export type Command =
   | {type: "takeSky"; stage: string}
   | {type: "mode"; mode: Mode}
   | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
-  | ({type: "brush"} & Partial<Omit<LandBrush, "placed">>)
+  | ({type: "brush"} & Partial<Pick<LandBrush, "kind" | "paint" | "radius" | "strength">>)
   | {type: "resizeBrush"; by: number}
   | {type: "arrivals"; stage: string}
   | {type: "playGame" | "stopGame" | "chooseGame"}

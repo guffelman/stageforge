@@ -15,8 +15,6 @@
 
 namespace stageforge {
 
-[[nodiscard]] float yawDegrees(const Object& object);
-
 class SceneView {
 public:
     struct Box {

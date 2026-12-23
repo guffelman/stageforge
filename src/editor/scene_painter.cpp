@@ -7,6 +7,7 @@
 
 #include "assets/piece_source.hpp"
 #include "editor/gizmo.hpp"
+#include "scene/angles.hpp"
 #include "scene/exits.hpp"
 #include "scene/object_kind.hpp"
 
@@ -27,6 +28,7 @@ constexpr std::array<Tint, kKindNames.size()> kKindTints{{
     {0.72F, 0.46F, 0.95F, 0.9F},
     {0.56F, 0.71F, 0.45F, 0.9F},
     {0.95F, 0.38F, 0.80F, 0.9F},
+    {0.96F, 0.83F, 0.37F, 0.9F},
 }};
 
 Tint markerTint(const Object& object) {

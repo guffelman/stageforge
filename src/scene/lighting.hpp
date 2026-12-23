@@ -25,6 +25,7 @@ struct LightState {
     Float4 shine{};
     std::array<Lamp, 8> lamps{};
 };
+static_assert(sizeof(LightState) == 768);
 
 struct Sun {
     stagekit::Vec3 toward{0, 1, 0};
@@ -46,6 +47,9 @@ struct RoomLight {
 };
 
 inline constexpr float kNoon = 12;
+inline constexpr float kDegreesPerHour = 15;
+
+[[nodiscard]] std::size_t timeOfDay(float hour);
 
 class Lighting {
 public:

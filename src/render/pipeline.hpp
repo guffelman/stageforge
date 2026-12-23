@@ -1,7 +1,5 @@
 #pragma once
 
-#include <span>
-
 #include "assets/room_mesh.hpp"
 #include "render/gpu.hpp"
 

@@ -228,7 +228,6 @@ void Viewport::addRooms(const View& view) {
 }
 
 void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
-    constexpr float kSurface = 4;
     for (const auto& [room, mesh] : solids_) {
         if (view.solids && view.rooms.contains(room)) {
             draws_.push_back({.mesh = &mesh,
@@ -236,7 +235,7 @@ void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
                               .firstInstance = static_cast<Uint32>(instances.size())});
         }
     }
-    instances.push_back({.tint = {1, 1, 1, kSurface}});
+    instances.push_back({.tint = {1, 1, 1, kSurfaceMode}});
 }
 
 void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {

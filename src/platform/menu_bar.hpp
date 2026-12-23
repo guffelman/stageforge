@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "ui/menu.hpp"
+#include "platform/menu.hpp"
 
 namespace stageforge {
 

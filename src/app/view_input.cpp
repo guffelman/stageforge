@@ -1,6 +1,6 @@
 #include "app/view_input.hpp"
 
-#include "ui/menu.hpp"
+#include "platform/menu.hpp"
 
 namespace stageforge {
 namespace {

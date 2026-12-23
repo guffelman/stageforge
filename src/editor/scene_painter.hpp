@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "editor/scene_view.hpp"
-#include "render/instance.hpp"
+#include "scene/instance.hpp"
 
 namespace stageforge {
 

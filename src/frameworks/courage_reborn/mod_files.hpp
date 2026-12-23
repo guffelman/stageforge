@@ -7,6 +7,8 @@
 
 namespace stageforge::courage {
 
+inline constexpr std::string_view kIdPrefix = "Stageforge";
+
 [[nodiscard]] std::string luaString(const std::string& text);
 [[nodiscard]] std::string modId(const Mod& mod);
 [[nodiscard]] std::string manifest(const std::string& id, const std::string& name,

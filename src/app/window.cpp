@@ -1,6 +1,7 @@
 #include "app/window.hpp"
 
 #include <algorithm>
+#include <nlohmann/json.hpp>
 #include <utility>
 
 #include "scene/light_json.hpp"
@@ -54,6 +55,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
                                            PlayPaths{options_.disc, data, options_.game});
     viewport_ =
         std::make_unique<Viewport>(device_, SDL_GetGPUSwapchainTextureFormat(device_, window_));
+    display_ = std::make_unique<StageDisplay>(*viewport_);
     editor_ = std::make_unique<Editor>(
         *loader_, actorModels_,
         Projects(options_.projects, program / "data/shapes",
@@ -103,7 +105,7 @@ void Window::resize() {
 void Window::handle(const SDL_Event& event) {
     stale_ = true;
     switch (event.type) {
-        case SDL_EVENT_QUIT: return ui_->commands().run(R"({"type":"quit"})");
+        case SDL_EVENT_QUIT: return ui_->commands().perform(nlohmann::json{{"type", "quit"}});
         case SDL_EVENT_DROP_FILE: return attempt([&] { ui_->commands().drop(event.drop); });
         case SDL_EVENT_WINDOW_RESIZED:
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: resize(); break;
@@ -125,24 +127,6 @@ void Window::route(const SDL_Event& event) {
     }
 }
 
-void Window::sendMouse(Uint32 type, float x, float y) {
-    SDL_Event event{};
-    event.type = type;
-    if (type == SDL_EVENT_MOUSE_MOTION) {
-        event.motion.windowID = SDL_GetWindowID(window_);
-        event.motion.x = x;
-        event.motion.y = y;
-    } else {
-        event.button.windowID = SDL_GetWindowID(window_);
-        event.button.button = SDL_BUTTON_LEFT;
-        event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
-        event.button.clicks = 1;
-        event.button.x = x;
-        event.button.y = y;
-    }
-    handle(event);
-}
-
 void Window::attempt(const std::function<void()>& action) {
     try {
         action();
@@ -159,28 +143,15 @@ void Window::receive() {
 }
 
 void Window::receive(LoadEvent event) {
+    display_->show(event);
     const Overloaded handler{
         [&](StageList& list) { openFirstStage(std::move(list.names)); },
         [&](ActorList& list) { ui_->feed().setActors(std::move(list.actors)); },
-        [&](Scene&) { viewport_->clear(); },
-        [&](StageBuilt& built) { showCustomStage(built); },
-        [&](RoomData& room) {
-            viewport_->addRoom(room.room, room.mesh);
-            viewport_->addSolid(room.room, room.solid);
-        },
-        [&](SkyData& sky) { viewport_->setSky(sky); },
-        [&](ActorData& actor) { viewport_->addActor(actor); },
         [&](ClipImported& clip) { openClip(clip); },
         [&](ArrivalList& list) { ui_->feed().setArrivals(list); },
-        [&](PiecePicked& picked) { viewport_->addActor(picked.shown); },
-        [](PieceDrawn&) {},
-        [](SkyTaken&) {},
-        [](PieceMade&) {},
-        [&](ModelBuilt& built) { showModel(built.model); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
         [&](StageFinished&) { finishStage(); },
-        [](ClipList&) {},
-        [](ClipLoaded&) {},
+        [](auto&) {},
     };
     std::visit(handler, event);
     editor_->receive(std::move(event));
@@ -192,35 +163,6 @@ void Window::openFirstStage(std::vector<std::string> names) {
         editor_->create();
     } else if (!options_.stage.empty()) {
         editor_->open(options_.stage);
-    }
-}
-
-void Window::showCustomStage(const StageBuilt& built) {
-    if (built.scene) {
-        viewport_->clear();
-        viewport_->addRoom(0, {});
-        customModels_.clear();
-        sky_.reset();
-    }
-    if (built.stage->sky != sky_) {
-        sky_ = built.stage->sky;
-        if (sky_ != nullptr) {
-            viewport_->setSky(sky_->data);
-        } else {
-            viewport_->clearSky();
-        }
-    }
-    viewport_->addSolid(0, built.stage->solid);
-    for (const auto& [key, model] : built.stage->models) {
-        showModel(model);
-    }
-}
-
-void Window::showModel(const std::shared_ptr<const CustomModel>& model) {
-    auto& shown = customModels_[model->data.key];
-    if (shown != model) {
-        shown = model;
-        viewport_->addActor(model->data);
     }
 }
 

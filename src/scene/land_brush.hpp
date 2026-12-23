@@ -4,13 +4,19 @@
 #include <string_view>
 
 #include "scene/land.hpp"
+#include "utility/names.hpp"
 
 namespace stageforge {
 
 enum class BrushKind { Raise, Lower, Smooth, Flatten, Paint };
 inline constexpr std::array<std::string_view, 5> kBrushNames{"raise", "lower", "smooth", "flatten",
                                                              "paint"};
-[[nodiscard]] BrushKind readBrush(std::string_view name);
+[[nodiscard]] inline BrushKind readBrush(std::string_view name) {
+    return fromName<BrushKind>(kBrushNames, "brush", name);
+}
+[[nodiscard]] constexpr std::string_view nameOf(BrushKind value) {
+    return kBrushNames[static_cast<std::size_t>(value)];
+}
 
 struct Brush {
     static constexpr float kMinRadius = 200;

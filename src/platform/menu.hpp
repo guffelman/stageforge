@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -23,7 +24,7 @@ struct Shortcut {
 
 struct MenuItem {
     std::string title;
-    std::string command;
+    nlohmann::json command;
     std::optional<Shortcut> shortcut = std::nullopt;
     std::function<bool()> enabled = nullptr;
     std::function<bool()> checked = nullptr;

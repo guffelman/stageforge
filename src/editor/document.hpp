@@ -54,12 +54,14 @@ public:
         return history_.unsaved() || animations_.unsaved() || previewing();
     }
     [[nodiscard]] unsigned revision() const { return revision_; }
+    void requireCustom(std::string_view name) const;
     [[nodiscard]] std::size_t roomFile(std::optional<unsigned> room) const;
 
 private:
     [[nodiscard]] std::filesystem::path projectFile() const { return folder() / kProjectFile; }
     [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
     void apply(Change change);
+    void requireOpen() const;
     void changed();
 
     Loader& loader_;

@@ -16,12 +16,18 @@
 #include "editor/scene_painter.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
+#include "utility/names.hpp"
 
 namespace stageforge {
 
 enum class Mode { Edit, Pieces, Land };
 inline constexpr std::array<std::string_view, 3> kModeNames{"edit", "pieces", "land"};
-[[nodiscard]] Mode readMode(std::string_view name);
+[[nodiscard]] inline Mode readMode(std::string_view name) {
+    return fromName<Mode>(kModeNames, "mode", name);
+}
+[[nodiscard]] constexpr std::string_view nameOf(Mode value) {
+    return kModeNames[static_cast<std::size_t>(value)];
+}
 
 class Editor {
 public:

@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <utility>
 
+#include "scene/angles.hpp"
 #include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
 #include "scene/scripts.hpp"
@@ -21,7 +21,6 @@ constexpr float kCopyOffset = 105;
 constexpr float kStepBack = 60;
 constexpr float kMinFlat = 0.1F;
 constexpr float kRoomToSee = 1.2F;
-constexpr float kHalfTurn = 32768;
 
 std::string fullPath(const std::filesystem::path& file) {
     return localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
@@ -37,12 +36,6 @@ Object modelFrom(const std::filesystem::path& file, std::string name, ModelUse u
 }
 
 }  // namespace
-
-void ObjectTools::requireCustom(std::string_view name) const {
-    if (!document_.isCustom()) {
-        stagekit::fail("make a new stage first, then add {} to it", name);
-    }
-}
 
 void ObjectTools::add(Object object) { place({std::move(object)}, {}); }
 
@@ -70,7 +63,7 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
         object.position = object.position + shift;
         object.file = file;
         if (object.isModel()) {
-            requireCustom(object.name);
+            document_.requireCustom(object.name);
             object.model = modelPath(object.model);
         } else {
             object.tag = everyLayerList(object.tag);
@@ -97,7 +90,7 @@ void ObjectTools::addPiece(const PieceMade& piece) {
 }
 
 void ObjectTools::addShape(const Shape& shape) {
-    requireCustom(shape.name);
+    document_.requireCustom(shape.name);
     const auto file = document_.projects().addShape(document_.scene().stage(), shape.file);
     place({modelFrom(file, std::string(shape.title), shape.use)},
           {.height = shape.height, .away = 0});
@@ -119,7 +112,7 @@ void ObjectTools::addArrival() { add(facingView(newArrival())); }
 void ObjectTools::addWeather() { add(newWeather()); }
 
 void ObjectTools::addLight() {
-    requireCustom("light");
+    document_.requireCustom("light");
     if (const Object* light = findLight(document_.scene())) {
         selection_.set(light->id);
     } else {
@@ -136,10 +129,7 @@ void ObjectTools::setLight(StageLight light) {
 }
 
 Object ObjectTools::facingView(Object object) const {
-    const stagekit::Vec3 forward = camera_.forward();
-    const float turn = std::atan2(forward.x, forward.z) / std::numbers::pi_v<float>;
-    object.angle[1] =
-        static_cast<std::int16_t>(std::clamp(turn * kHalfTurn, -kHalfTurn, kHalfTurn - 1));
+    object.angle[1] = headingOf(camera_.forward());
     return object;
 }
 

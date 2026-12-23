@@ -6,9 +6,9 @@ namespace stageforge {
 
 class Window;
 
-class Commands {
+class HeadlessRun {
 public:
-    Commands(Window& window, const Options& options) : window_(window), options_(options) {}
+    HeadlessRun(Window& window, const Options& options) : window_(window), options_(options) {}
 
     int run();
 

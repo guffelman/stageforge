@@ -23,6 +23,9 @@ using ObjectId = std::uint32_t;
 
 inline constexpr std::string_view kModelList = "MODL";
 inline constexpr std::string_view kLightList = "LIGHT";
+inline constexpr std::string_view kExitList = "SCLS";
+inline constexpr std::string_view kSpawnList = "PLYR";
+inline constexpr std::string_view kScaledList = "SCOB";
 
 struct Object {
     ObjectId id = 0;
@@ -42,10 +45,10 @@ struct Object {
     std::string script;
     std::optional<stagekit::ExitRecord> exit;
 
-    [[nodiscard]] bool isSpawn() const { return tag == "PLYR"; }
+    [[nodiscard]] bool isSpawn() const { return tag == kSpawnList; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
     [[nodiscard]] bool isLight() const { return tag == kLightList; }
-    [[nodiscard]] bool isExitRow() const { return tag == "SCLS"; }
+    [[nodiscard]] bool isExitRow() const { return tag == kExitList; }
     [[nodiscard]] bool isOwn() const { return isModel() || isLight(); }
     [[nodiscard]] bool isFixed() const { return isExitRow() || isLight(); }
     [[nodiscard]] stagekit::Placement placement() const;

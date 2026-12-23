@@ -131,7 +131,7 @@ std::optional<Report> CourageReborn::parseLog(std::string_view line) const {
         if (text.starts_with(kLuauMark)) {
             return Report{Report::Kind::Problem, std::string(text.substr(kLuauMark.size()))};
         }
-        if (text.starts_with("[Stageforge")) {
+        if (text.starts_with(std::format("[{}", courage::kIdPrefix))) {
             return Report{Report::Kind::Problem, std::string(text.substr(text.find(']') + 2))};
         }
     }

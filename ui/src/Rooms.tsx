@@ -26,7 +26,7 @@ export default function Rooms({stage, rooms, shown, send}: Props) {
         <Icon name="open" size={10} />
       </button>
       <div
-        className={shown === null ? "version active" : "version"}
+        className={shown === null ? "room-all active" : "room-all"}
         onClick={() => send({type: "room", room: shown === null ? (rooms[0] ?? null) : null})}
       >
         All

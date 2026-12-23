@@ -2,7 +2,7 @@ import Animations from "./Animations";
 import ExitSection from "./ExitSection";
 import Icon, {COLORS} from "./Icon";
 import KindDot from "./KindDot";
-import {isExitRow, KIND_NAMES} from "./kinds";
+import {KIND_NAMES} from "./kinds";
 import {objectTitle, roomTitle, versionTitle, withCode} from "./names";
 import type {Clips, Edit, ListedObject, Places, SceneObject, Send} from "./protocol";
 import Script from "./Script";
@@ -23,7 +23,7 @@ interface Props {
 }
 
 function Subject({object, edit, send}: {object: SceneObject; edit: (change: Edit) => void; send: Send}) {
-  if (isExitRow(object)) {
+  if (object.row) {
     return (
       <div className="subject">
         <KindDot kind={object.kind} />
@@ -56,9 +56,9 @@ const FLOOR_MEANING = "The ground itself leads here. Changing it moves every pie
 const NUMBER_MEANING = "People, events and the story use this exit by its number. Boxes and doors keep their own";
 
 export default function Inspector({stage, object, objects, places, clips, scripts, send}: Props) {
-  const {id, tag, room, exit, layer: version} = object;
-  const isModel = tag === "MODL";
-  const isRow = isExitRow(object);
+  const {id, room, exit, layer: version} = object;
+  const isModel = object.kind === "model";
+  const isRow = object.row;
   const isActor = !isModel && !isRow;
   const edit = (change: Edit) => send({type: "edit", id, ...change});
 

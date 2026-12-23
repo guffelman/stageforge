@@ -9,7 +9,7 @@ namespace stageforge {
 namespace {
 
 constexpr std::array<std::pair<std::string_view, ObjectKind>, 9> kLists{{
-    {"PLYR", ObjectKind::Spawn},
+    {kSpawnList, ObjectKind::Spawn},
     {kModelList, ObjectKind::Model},
     {kExitList, ObjectKind::NumberedExit},
     {kLightList, ObjectKind::Light},

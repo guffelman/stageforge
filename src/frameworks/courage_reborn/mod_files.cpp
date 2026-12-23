@@ -15,8 +15,6 @@ namespace {
 using nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr std::string_view kIdPrefix = "Stageforge";
-
 constexpr std::string_view kCall = R"luau(
 local function call(script, method, ...)
 	if script[method] == nil then

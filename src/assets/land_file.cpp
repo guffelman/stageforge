@@ -48,14 +48,6 @@ void writeLand(const std::filesystem::path& file, const Land& land) {
     replaceFile(file, out.take());
 }
 
-Object newLand() {
-    Object out;
-    out.tag = kModelList;
-    out.name = "Land";
-    out.land = std::make_shared<const Land>();
-    return out;
-}
-
 std::string freeLandFile(const Scene& scene, const std::vector<Object>& added) {
     for (int number = 1;; ++number) {
         const std::string name = std::format("models/land_{}{}", number, kLandExtension);

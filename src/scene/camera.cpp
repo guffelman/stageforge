@@ -19,6 +19,11 @@ constexpr float kDollyStep = 0.06F;
 
 }  // namespace
 
+Ray Ray::inside(const stagekit::Matrix& place) const {
+    const stagekit::Matrix inverse = place.inverse();
+    return {inverse.point(origin), inverse.direction(direction)};
+}
+
 Vec3 Camera::forward() const {
     return {-std::sin(yaw_) * std::cos(pitch_), std::sin(pitch_),
             -std::cos(yaw_) * std::cos(pitch_)};

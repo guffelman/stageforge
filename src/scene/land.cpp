@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "scene/hit.hpp"
-#include "stagekit/utility/error.hpp"
+#include "scene/scene.hpp"
 
 namespace stageforge {
 namespace {
@@ -17,14 +17,6 @@ int nearestIndex(float along) {
 }
 
 }  // namespace
-
-Paint readPaint(std::string_view name) {
-    const auto found = std::ranges::find(kPaintNames, name);
-    if (found == kPaintNames.end()) {
-        stagekit::fail("there is no paint called {}", name);
-    }
-    return static_cast<Paint>(found - kPaintNames.begin());
-}
 
 const LandPoint& Land::nearest(float x, float z) const {
     return at(nearestIndex(x), nearestIndex(z));
@@ -56,16 +48,24 @@ std::optional<float> Land::height(float x, float z) const {
 }
 
 std::optional<float> Land::hit(const Ray& ray) const {
-    Nearest<bool> nearest;
+    std::optional<float> nearest;
     for (int cell = 0; cell < kCells * kCells; ++cell) {
         const int column = cell % kCells;
         const int row = cell / kCells;
         const Vec3 start = position(column, row);
         const Vec3 end = position(column + 1, row + 1);
-        nearest.offer(hitTriangle(ray, {start, position(column, row + 1), end}), true);
-        nearest.offer(hitTriangle(ray, {start, end, position(column + 1, row)}), true);
+        nearest = nearer(nearest, hitTriangle(ray, {start, position(column, row + 1), end}));
+        nearest = nearer(nearest, hitTriangle(ray, {start, end, position(column + 1, row)}));
     }
-    return nearest.value ? std::optional(nearest.distance) : std::nullopt;
+    return nearest;
+}
+
+Object newLand() {
+    Object out;
+    out.tag = kModelList;
+    out.name = "Land";
+    out.land = std::make_shared<const Land>();
+    return out;
 }
 
 }  // namespace stageforge

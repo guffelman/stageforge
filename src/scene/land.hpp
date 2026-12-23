@@ -7,13 +7,21 @@
 
 #include "scene/camera.hpp"
 #include "stagekit/utility/math.hpp"
+#include "utility/names.hpp"
 
 namespace stageforge {
 
 enum class Paint { Grass, Dirt, Rock, Sand, Snow };
 inline constexpr std::array<std::string_view, 5> kPaintNames{"Grass", "Dirt", "Rock", "Sand",
                                                              "Snow"};
-[[nodiscard]] Paint readPaint(std::string_view name);
+[[nodiscard]] inline Paint readPaint(std::string_view name) {
+    return fromName<Paint>(kPaintNames, "paint", name);
+}
+[[nodiscard]] constexpr std::string_view nameOf(Paint value) {
+    return kPaintNames[static_cast<std::size_t>(value)];
+}
+
+struct Object;
 
 using PaintShares = std::array<float, kPaintNames.size()>;
 
@@ -44,5 +52,7 @@ public:
 private:
     std::vector<LandPoint> points_;
 };
+
+[[nodiscard]] Object newLand();
 
 }  // namespace stageforge

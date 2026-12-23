@@ -1,5 +1,5 @@
 import ColorField from "./ColorField";
-import {DAY_PARTS, fogUntil, partAt, SKIES} from "./daylight";
+import {DAY_PARTS, fogUntil, SKIES} from "./daylight";
 import Icon, {COLORS} from "./Icon";
 import {stageTitle} from "./names";
 import Picker from "./Picker";
@@ -9,7 +9,7 @@ import Slider from "./Slider";
 
 interface Props {
   light: StageLight;
-  hour: number;
+  time: number;
   stages: string[];
   send: Send;
   onChange: (light: StageLight, live: boolean) => void;
@@ -39,14 +39,13 @@ const toShare = (fogEnd: number) =>
   Math.log(Math.max(fogEnd, NEAREST_FOG) / NEAREST_FOG) / Math.log(FARTHEST_FOG / NEAREST_FOG);
 const toFogEnd = (share: number) => NEAREST_FOG * (FARTHEST_FOG / NEAREST_FOG) ** share;
 
-export default function LightPanel({light, hour, stages, send, onChange}: Props) {
-  const index = partAt(hour);
-  const part = light.parts[index];
+export default function LightPanel({light, time, stages, send, onChange}: Props) {
+  const part = light.parts[time];
   const change = (next: Partial<DayPart>, live: boolean) =>
-    onChange({...light, parts: light.parts.map((one, at) => (at === index ? {...one, ...next} : one))}, live);
+    onChange({...light, parts: light.parts.map((one, at) => (at === time ? {...one, ...next} : one))}, live);
   const color = ([key, label]: [Colors, string]) => (
     <ColorField
-      key={`${index} ${key}`}
+      key={`${time} ${key}`}
       label={label}
       value={part[key]}
       onChange={(value, live) => change({[key]: value}, live)}
@@ -81,7 +80,7 @@ export default function LightPanel({light, hour, stages, send, onChange}: Props)
           {DAY_PARTS.map(({title, hour: shown}, at) => (
             <button
               key={title}
-              className={at === index ? "action primary" : "action"}
+              className={at === time ? "action primary" : "action"}
               onClick={() => send({type: "hour", hour: shown})}
             >
               {title}

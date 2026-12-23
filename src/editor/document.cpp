@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "assets/land_file.hpp"
+#include "assets/stage_file.hpp"
 #include "scene/exits.hpp"
 #include "scene/project_file.hpp"
 #include "scene/scripts.hpp"
@@ -48,10 +49,20 @@ void Document::loadChanges() {
     readable_ = true;
 }
 
-Mod Document::save(const IFramework& framework) {
+void Document::requireOpen() const {
     if (!isOpen()) {
         stagekit::fail("open a stage first");
     }
+}
+
+void Document::requireCustom(std::string_view name) const {
+    if (!isCustom()) {
+        stagekit::fail("make a new stage first, then add {} to it", name);
+    }
+}
+
+Mod Document::save(const IFramework& framework) {
+    requireOpen();
     if (!readable_) {
         stagekit::fail("{} could not be read, and saving would replace it", projectFile().string());
     }
@@ -171,9 +182,7 @@ void Document::redo() {
 }
 
 std::filesystem::path Document::stageScript(std::string_view text) {
-    if (!isOpen()) {
-        stagekit::fail("open a stage first");
-    }
+    requireOpen();
     createStageScript(folder(), text);
     return scriptFile(folder(), kStageScript);
 }

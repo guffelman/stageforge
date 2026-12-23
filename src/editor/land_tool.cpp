@@ -30,9 +30,7 @@ bool LandTool::hasLand() const {
 }
 
 void LandTool::addLand() {
-    if (!document_.isCustom()) {
-        stagekit::fail("make a new stage first, then add land to it");
-    }
+    document_.requireCustom("land");
     Object land = newLand();
     land.file = document_.roomFile(std::nullopt);
     for (const auto& [id, object] : document_.scene().objects()) {
@@ -49,10 +47,9 @@ std::optional<LandTool::Cursor> LandTool::find(const Ray& ray) const {
         if (!object.land || (stroke_ && stroke_->last.land != id)) {
             continue;
         }
-        const stagekit::Matrix inverse = object.placement().matrix().inverse();
-        const Ray local{inverse.point(ray.origin), inverse.direction(ray.direction)};
+        const Ray local = ray.inside(object.placement().matrix());
         if (const auto distance = object.land->hit(local)) {
-            nearest.offer(distance, {id, local.origin + local.direction * *distance});
+            nearest.offer(distance, {id, local.at(*distance)});
         }
     }
     return nearest.value;

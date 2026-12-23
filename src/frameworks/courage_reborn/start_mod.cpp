@@ -1,18 +1,15 @@
 #include "frameworks/courage_reborn/start_mod.hpp"
 
-#include <cmath>
 #include <format>
-#include <numbers>
 
 #include "frameworks/courage_reborn/mod_files.hpp"
+#include "scene/angles.hpp"
+#include "scene/lighting.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge::courage {
 namespace {
 
-// The game's clock runs from 0 to 360 a day.
-constexpr float kDegreesPerHour = 15;
-constexpr float kHalfTurn = 32768;
 constexpr float kLookHeight = 130;
 constexpr float kEyeHeight = 200;
 constexpr float kEyeDistance = 400;
@@ -139,9 +136,6 @@ std::string point(const stagekit::Vec3& at) {
 }  // namespace
 
 std::string startScript(const std::string& stage, const StartPoint& start) {
-    const float turn = std::atan2(start.facing.x, start.facing.z) / std::numbers::pi_v<float>;
-    // Exactly half a turn is 32768, which has to wrap to -32768.
-    const auto angle = static_cast<std::int16_t>(static_cast<int>(turn * kHalfTurn));
     const stagekit::Vec3 target = start.position + stagekit::Vec3{0, kLookHeight, 0};
     const stagekit::Vec3 eye =
         start.position + stagekit::Vec3{0, kEyeHeight, 0} - start.facing * kEyeDistance;
@@ -149,7 +143,8 @@ std::string startScript(const std::string& stage, const StartPoint& start) {
         std::format("--!nocheck\nlocal MOD_ID = \"{}\"\nlocal START = {{\n", kStartMod);
     out += std::format("\tstage = {},\n\troom = {},\n\tversion = {},\n", luaString(stage),
                        start.room, start.layer);
-    out += std::format("\tangle = {},\n\tclock = {},\n", angle, start.hour * kDegreesPerHour);
+    out += std::format("\tangle = {},\n\tclock = {},\n", headingOf(start.facing),
+                       start.hour * kDegreesPerHour);
     out += std::format("\tposition = {},\n\ttarget = {},\n\teye = {},\n}}\n", point(start.position),
                        point(target), point(eye));
     return out + std::string(kBody);

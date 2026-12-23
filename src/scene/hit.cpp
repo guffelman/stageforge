@@ -1,6 +1,5 @@
 #include "scene/hit.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>

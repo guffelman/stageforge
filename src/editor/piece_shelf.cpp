@@ -29,9 +29,7 @@ void PieceShelf::keep(Piece piece) {
 
 void PieceShelf::place(const std::string& title) {
     const Piece& piece = library_.get(title);
-    if (!document_.isCustom()) {
-        stagekit::fail("make a new stage first, then add {} to it", title);
-    }
+    document_.requireCustom(title);
     loader_.makePiece(piece, document_.folder() / "models" / (piece.fileName() + kPieceExtension));
 }
 

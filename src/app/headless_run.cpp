@@ -1,14 +1,11 @@
-#include "app/commands.hpp"
+#include "app/headless_run.hpp"
 
-#include <cstring>
 #include <iostream>
-#include <utility>
 
 #include "app/window.hpp"
 #include "editor/start_game.hpp"
 #include "render/gpu.hpp"
-#include "stagekit/formats/image.hpp"
-#include "stagekit/utility/error.hpp"
+#include "render/read_pixels.hpp"
 
 namespace stageforge {
 namespace {
@@ -19,44 +16,9 @@ constexpr int kHoverFrames = 80;
 constexpr int kFramePause = 5;
 constexpr float kSettleStep = 0.016F;
 
-stagekit::Image readPixels(SDL_GPUDevice* device, SDL_GPUTexture* texture, int width, int height,
-                           bool bgra) {
-    stagekit::Image image(width, height);
-    const std::size_t size = image.pixels.size() * 4;
-    SDL_GPUTransferBufferCreateInfo staging{};
-    staging.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-    staging.size = static_cast<Uint32>(size);
-    const auto buffer = owned(device, SDL_CreateGPUTransferBuffer(device, &staging));
-    SDL_GPUTextureRegion from{};
-    from.texture = texture;
-    from.w = static_cast<Uint32>(width);
-    from.h = static_cast<Uint32>(height);
-    from.d = 1;
-    const SDL_GPUTextureTransferInfo to{buffer.get(), 0, 0, 0};
-    SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
-    SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(commands);
-    SDL_DownloadFromGPUTexture(pass, &from, &to);
-    SDL_EndGPUCopyPass(pass);
-    SDL_SubmitGPUCommandBuffer(commands);
-    SDL_WaitForGPUIdle(device);
-    const void* data = SDL_MapGPUTransferBuffer(device, buffer.get(), false);
-    if (data == nullptr) {
-        stagekit::fail("graphics: {}", SDL_GetError());
-    }
-    std::memcpy(image.pixels.data(), data, size);
-    SDL_UnmapGPUTransferBuffer(device, buffer.get());
-    for (stagekit::Color& pixel : image.pixels) {
-        if (bgra) {
-            std::swap(pixel[0], pixel[2]);
-        }
-        pixel[3] = 255;
-    }
-    return image;
-}
-
 }  // namespace
 
-int Commands::run() {
+int HeadlessRun::run() {
     window_.waitForStage();
     if (options_.exportMod) {
         return exportMod();
@@ -68,7 +30,7 @@ int Commands::run() {
     return 0;
 }
 
-void Commands::applyOptions() {
+void HeadlessRun::applyOptions() {
     Editor& editor = window_.editor();
     Navigator& navigator = editor.navigator();
     navigator.showSolids(options_.solids);
@@ -88,7 +50,7 @@ void Commands::applyOptions() {
     }
 }
 
-int Commands::exportMod() {
+int HeadlessRun::exportMod() {
     window_.finishLoading();
     Document& document = window_.editor().document();
     document.save(window_.playtest().framework());
@@ -96,7 +58,7 @@ int Commands::exportMod() {
     return window_.failed() ? 1 : 0;
 }
 
-int Commands::play() {
+int HeadlessRun::play() {
     applyOptions();
     window_.finishLoading();
     Playtest& playtest = window_.playtest();
@@ -118,7 +80,7 @@ int Commands::play() {
     return game.problems().empty() ? 0 : 1;
 }
 
-void Commands::shoot() {
+void HeadlessRun::shoot() {
     applyOptions();
     window_.editor().handles().setTool(options_.tool);
     window_.finishLoading();
@@ -139,7 +101,12 @@ void Commands::shoot() {
         SDL_SubmitGPUCommandBuffer(commands);
         if (frame == 0 && options_.hover) {
             const auto& [x, y] = *options_.hover;
-            window_.sendMouse(SDL_EVENT_MOUSE_MOTION, x, y);
+            SDL_Event moved{};
+            moved.type = SDL_EVENT_MOUSE_MOTION;
+            moved.motion.windowID = SDL_GetWindowID(window_.sdl());
+            moved.motion.x = x;
+            moved.motion.y = y;
+            window_.handle(moved);
         }
         SDL_Delay(kFramePause);
     }

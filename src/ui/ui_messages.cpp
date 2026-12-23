@@ -37,6 +37,7 @@ json listItem(const Object& object, const Editor& editor) {
             {"layer", orNull(layerOf(object.tag))},
             {"name", object.name},
             {"tag", object.tag},
+            {"row", object.isExitRow()},
             {"room", orNull(editor.view().roomOf(object))},
             {"params", std::format("{:08X}", object.params)},
             {"angle", object.angle},
@@ -49,7 +50,6 @@ json listItem(const Object& object, const Editor& editor) {
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
     out["position"] = {object.position.x, object.position.y, object.position.z};
-    out["setId"] = object.setId;
     out["scale"] = nullptr;
     if (hasScale(object.tag)) {
         out["scale"] = {object.scale.x, object.scale.y, object.scale.z};
@@ -81,16 +81,15 @@ json toJson(const std::optional<ScreenBox>& box) {
 
 json toJson(const LandTool& tool) {
     const Brush& brush = tool.brush();
-    return {{"placed", tool.hasLand()},
-            {"kind", kBrushNames[static_cast<std::size_t>(brush.kind)]},
-            {"paint", kPaintNames[static_cast<std::size_t>(brush.paint)]},
-            {"radius", brush.radius},
-            {"strength", brush.strength}};
+    return {{"placed", tool.hasLand()},     {"kind", nameOf(brush.kind)},
+            {"paint", nameOf(brush.paint)}, {"radius", brush.radius},
+            {"strength", brush.strength},   {"smallest", Brush::kMinRadius},
+            {"largest", Brush::kMaxRadius}};
 }
 
 json toJson(const MenuItem& item) {
     return {{"title", item.title},
-            {"command", item.isLine() ? json(nullptr) : json::parse(item.command)},
+            {"command", item.command},
             {"keys", item.shortcut ? item.shortcut->text() : ""},
             {"enabled", item.isEnabled()},
             {"checked", item.isChecked()}};
@@ -161,25 +160,21 @@ json sceneMessage(const Editor& editor) {
 
 json stateMessage(Editor& editor) {
     const Object* object = editor.selection().only();
-    const History& history = editor.document().history();
     return {{"type", "state"},
             {"selected", object != nullptr ? details(*object, editor) : json(nullptr)},
             {"chosen", editor.selection().ids()},
             {"box", toJson(editor.handles().box())},
-            {"tool", kToolNames[static_cast<std::size_t>(editor.handles().tool())]},
-            {"snapping", editor.handles().snapping()},
-            {"speed", editor.navigator().camera().speed()},
+            {"tool", nameOf(editor.handles().tool())},
             {"hour", editor.navigator().hour()},
+            {"time", timeOfDay(editor.navigator().hour())},
             {"layer", orNull(editor.view().layer())},
             {"room", orNull(editor.view().rooms().current())},
             {"solids", editor.view().solids()},
-            {"mode", kModeNames[static_cast<std::size_t>(editor.mode())]},
+            {"mode", nameOf(editor.mode())},
             {"canPick", editor.canPick()},
             {"canShape", editor.document().isCustom()},
             {"land", toJson(editor.landTool())},
             {"pickedParts", editor.pieceTool().chosen().parts.size()},
-            {"canUndo", history.canUndo()},
-            {"canRedo", history.canRedo()},
             {"unsaved", editor.document().unsaved()}};
 }
 
@@ -253,9 +248,6 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     }
     if (in.contains("angle")) {
         object.angle = readAngle(in.at("angle"));
-    }
-    if (in.contains("setId")) {
-        object.setId = checkedNumber<std::uint16_t>(in.at("setId"));
     }
     object.use = readUse(in.value("use", nameOf(object.use)));
     if (in.contains("light") && object.light) {

@@ -24,6 +24,10 @@ struct Nearest {
     }
 };
 
+[[nodiscard]] inline std::optional<float> nearer(std::optional<float> a, std::optional<float> b) {
+    return !a || (b && *b < *a) ? b : a;
+}
+
 [[nodiscard]] stagekit::Vec3 rotateY(const stagekit::Vec3& v, float degrees);
 [[nodiscard]] std::optional<float> hitBox(const Ray& ray, const stagekit::Vec3& center,
                                           const stagekit::Vec3& half, float yawDegrees = 0);

@@ -11,7 +11,7 @@ constexpr stagekit::Vec3 kWholeLand{2.5F, 1, 2.5F};
 
 Object newWeather() {
     Object out;
-    out.tag = "SCOB";
+    out.tag = kScaledList;
     out.name = "ky_tag0";
     out.params = kRainUnderClouds;
     out.angle = {kNoSwitches, 0, 0};

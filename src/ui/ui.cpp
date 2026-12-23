@@ -68,7 +68,7 @@ void Ui::runShortcut(const SDL_KeyboardEvent& key) {
 
 void Ui::run(const MenuItem& item) {
     if (item.isEnabled()) {
-        commands_.run(item.command);
+        commands_.perform(item.command);
     }
 }
 

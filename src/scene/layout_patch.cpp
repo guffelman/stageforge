@@ -159,11 +159,11 @@ Bytes encodeList(const std::vector<Object>& objects, const Reader& in, const Nod
 
 std::size_t recordSize(std::string_view tag) {
     const std::string_view kind = layerOf(tag) ? tag.substr(0, 3) : "";
-    if (tag == "ACTR" || tag == "TGOB" || tag == "TRES" || tag == "PLYR" || kind == "ACT" ||
+    if (tag == "ACTR" || tag == "TGOB" || tag == "TRES" || tag == kSpawnList || kind == "ACT" ||
         kind == "TRE") {
         return stagekit::kActorSize;
     }
-    if (tag == "SCOB" || tag == "TGSC" || tag == "TGDR" || tag == "Door" || kind == "SCO" ||
+    if (tag == kScaledList || tag == "TGSC" || tag == "TGDR" || tag == "Door" || kind == "SCO" ||
         kind == "Doo") {
         return stagekit::kScaledActorSize;
     }
@@ -193,12 +193,12 @@ stagekit::Vec3 fitScale(const Object& object, const stagekit::Vec3& scale) {
 
 std::string everyLayerList(std::string_view tag) {
     constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kLists{{
-        {"SCO", "SCOB"},
-        {"TGSC", "SCOB"},
+        {"SCO", kScaledList},
+        {"TGSC", kScaledList},
         {"TRE", "TRES"},
         {"Doo", "Door"},
         {"TGDR", "Door"},
-        {"PLYR", "PLYR"},
+        {kSpawnList, kSpawnList},
     }};
     const auto found = std::ranges::find_if(
         kLists, [&](const auto& entry) { return tag.starts_with(entry.first); });

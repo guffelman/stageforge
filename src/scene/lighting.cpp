@@ -9,7 +9,6 @@ namespace {
 
 using stagekit::Vec3;
 
-constexpr float kDegreesPerHour = 15;
 constexpr float kFar = 0.99999F;
 constexpr float kSunRadius = 10000;
 constexpr float kSunDistance = 80000;
@@ -32,6 +31,10 @@ constexpr std::array<Span, 10> kDaySchedule{{{0, 75, 5, 5},
                                              {270, 285, 3, 4},
                                              {285, 300, 4, 5},
                                              {300, 361, 5, 5}}};
+
+const Span& spanAt(float daytime) {
+    return *std::ranges::find_if(kDaySchedule, [&](const Span& each) { return daytime < each.to; });
+}
 
 float radians(float degrees) { return degrees * std::numbers::pi_v<float> / 180; }
 
@@ -202,10 +205,15 @@ const Palette& Lighting::palette(unsigned room, std::size_t time) const {
 }
 
 Palette Lighting::paletteAt(unsigned room, float daytime) const {
-    const auto span =
-        std::ranges::find_if(kDaySchedule, [&](const Span& each) { return daytime < each.to; });
-    return lerp(palette(room, span->first), palette(room, span->last),
-                (daytime - span->from) / (span->to - span->from));
+    const Span& span = spanAt(daytime);
+    return lerp(palette(room, span.first), palette(room, span.last),
+                (daytime - span.from) / (span.to - span.from));
+}
+
+std::size_t timeOfDay(float hour) {
+    const float daytime = hour * kDegreesPerHour;
+    const Span& span = spanAt(daytime);
+    return daytime < (span.from + span.to) / 2 ? span.first : span.last;
 }
 
 std::array<Lamp, 8> Lighting::lampsAt(unsigned room, float daytime, const Palette& palette,

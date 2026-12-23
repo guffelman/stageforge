@@ -26,7 +26,7 @@ export default function App() {
     stage, objects, places, actors, pieces, state, clips, scripts, play, loading, message, leaving, setLeaving, send,
     menus, tab, setTab,
   } = useEditor();
-  const layout = useLayout(send);
+  const layout = useLayout(send, menus.length > 0);
 
   const {selected, layer} = state;
   const layers = useMemo(() => sortedUnique(objects.map(({layer: own}) => own)), [objects]);

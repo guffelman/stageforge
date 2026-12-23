@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 
+#include "scene/angles.hpp"
 #include "scene/exits.hpp"
 #include "scene/hit.hpp"
 
@@ -25,10 +26,7 @@ std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
         if (layer == Picker::Layer::DryFloor && mesh.surfaces.rows.at(triangle.surface).water) {
             continue;
         }
-        const auto distance = hitTriangle(ray, triangle.corners);
-        if (distance && (!nearest || *distance < *nearest)) {
-            nearest = distance;
-        }
+        nearest = nearer(nearest, hitTriangle(ray, triangle.corners));
     }
     return nearest;
 }
@@ -70,8 +68,7 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
             continue;
         }
         const SceneView::Model& model = *view_.findModel(object)->model;
-        const stagekit::Matrix inverse = object.placement().matrix().inverse();
-        const Ray local{inverse.point(ray.origin), inverse.direction(ray.direction)};
+        const Ray local = ray.inside(object.placement().matrix());
         nearest.offer(hitMesh(local, model.bounds, model.custom->shape, layer), {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {
