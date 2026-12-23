@@ -49,12 +49,20 @@ Menu editMenu(Editor& editor) {
               [&] { return editor.handles().snapping(); }}}};
 }
 
+std::string addShape(std::string_view shape) {
+    return std::format(R"({{"type":"addShape","shape":"{}"}})", shape);
+}
+
 Menu addMenu(Editor& editor) {
     const auto isOpen = [&] { return editor.document().isOpen(); };
     const auto isCustom = [&] { return editor.document().isCustom(); };
     return {"Add",
             {{"Exit", message("addExit"), std::nullopt, isOpen},
              {"Arrival Point", message("addArrival"), std::nullopt, isOpen},
+             {},
+             {"Block", addShape("block"), std::nullopt, isCustom},
+             {"Water", addShape("water"), std::nullopt, isCustom},
+             {"Invisible Barrier", addShape("barrier"), std::nullopt, isCustom},
              {},
              {"Basics", showTab("basics"), std::nullopt, isOpen},
              {"Pieces of the Game", showTab("pieces"), std::nullopt, isOpen},

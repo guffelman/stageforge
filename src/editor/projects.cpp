@@ -4,12 +4,13 @@
 #include <utility>
 
 #include "assets/custom_stage.hpp"
+#include "editor/shapes.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
 
-Projects::Projects(std::filesystem::path root, std::filesystem::path groundModel)
-    : root_(std::move(root)), groundModel_(std::move(groundModel)) {}
+Projects::Projects(std::filesystem::path root, std::filesystem::path shapes)
+    : root_(std::move(root)), shapes_(std::move(shapes)) {}
 
 std::filesystem::path Projects::folder(const std::string& stage) const {
     return stage.empty() ? root_ : safePath(root_, stage);
@@ -31,11 +32,18 @@ std::vector<std::filesystem::path> Projects::modsBeside(const std::string& stage
     return out;
 }
 
+std::filesystem::path Projects::addShape(const std::string& stage, std::string_view file) const {
+    const std::filesystem::path target = folder(stage) / "models" / file;
+    std::filesystem::copy_file(shapes_ / file, target,
+                               std::filesystem::copy_options::skip_existing);
+    return target;
+}
+
 std::string Projects::create() const {
     for (int number = 1;; ++number) {
         const std::string name = std::format("OWN{:02}", number);
         if (!std::filesystem::exists(folder(name))) {
-            createStage(folder(name), groundModel_);
+            createStage(folder(name), shapes_ / kGroundFile);
             return name;
         }
     }

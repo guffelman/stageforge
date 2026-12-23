@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "scene/model_use.hpp"
 #include "stagekit/import/scene.hpp"
 
 namespace stageforge {
@@ -15,9 +16,10 @@ namespace stageforge {
 struct CustomModel {
     stagekit::Scene scene;
     ActorData data;
-    stagekit::Collision collision;
-    // How the game made a piece solid. Other models are as solid as they look.
+    stagekit::Collision shape;
     stagekit::Collision solid;
+
+    [[nodiscard]] stagekit::Collision collision(ModelUse use) const;
 };
 
 inline constexpr std::string_view kModelPrefix = "model:";

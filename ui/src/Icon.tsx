@@ -22,6 +22,7 @@ const PATHS = {
   exit: "M9.5 2.5h-7v11h7M6 8h8M11.5 5.5L14 8l-2.5 2.5",
   arrival: "M8 1.5a4 4 0 0 1 4 4c0 3-4 6-4 6s-4-3-4-6a4 4 0 0 1 4-4M4.5 14.5h7",
   add: "M8 3v10M3 8h10",
+  water: "M1.5 5.5c2-2 4.5-2 6.5 0s4.5 2 6.5 0M1.5 10.5c2-2 4.5-2 6.5 0s4.5 2 6.5 0",
   piece: "M2.5 14v-6L8 3l5.5 5v6zM6.5 14v-4h3v4",
   search: "M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.5 3.5",
 } as const;
@@ -40,6 +41,7 @@ export const COLORS = {
   chest: "#f2b833",
   door: "#5c8ffa",
   area: "#b875f2",
+  water: "#5fb4e0",
 };
 
 export default function Icon({name, size = 14, color = COLORS.text}: {name: IconName; size?: number; color?: string}) {

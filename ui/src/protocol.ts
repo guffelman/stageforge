@@ -16,6 +16,8 @@ export interface Exit extends Arrival {
 
 export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit";
 
+export type ModelUse = "solid" | "shown" | "water" | "barrier";
+
 export interface ListedObject {
   id: number;
   kind: Kind;
@@ -36,6 +38,7 @@ export interface SceneObject extends ListedObject {
   setId: number;
   scale: Triple | null;
   model: string;
+  use: ModelUse;
 }
 
 export interface Places {
@@ -150,6 +153,7 @@ export type Command =
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}
+  | {type: "addShape"; shape: "block" | "water" | "barrier"}
   | {type: "hour"; hour: number}
   | {type: "layer"; layer: number | null}
   | {type: "room"; room: number | null; go?: boolean}

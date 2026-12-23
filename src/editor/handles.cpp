@@ -71,7 +71,7 @@ void Handles::moveObjects(const Drag& drag, const Pointer& pointer) {
         return;
     }
     const Object& first = drag.first();
-    if (const auto hit = picker_.ground(pointer.ray, selection_.ids(), Picker::waterUnder(first))) {
+    if (const auto hit = picker_.ground(pointer.ray, selection_.ids(), Picker::floorFor(first))) {
         document_.preview(drag.shifted(pointer.ray.origin + pointer.ray.direction * hit->distance -
                                        first.position));
     }

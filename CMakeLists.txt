@@ -37,7 +37,9 @@ target_link_libraries(stageforge PRIVATE
     stageforge_core creact::creact creact::module_browser_layout
     creact::module_svg_raster SDL3::SDL3 nlohmann_json::nlohmann_json
     $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa>")
-configure_file(data/ground.glb "${CMAKE_CURRENT_BINARY_DIR}/data/ground.glb" COPYONLY)
+foreach(_shape ground block water)
+    configure_file(data/shapes/${_shape}.glb "${CMAKE_CURRENT_BINARY_DIR}/data/shapes/${_shape}.glb" COPYONLY)
+endforeach()
 configure_file(data/actor_models.json "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/pieces.json "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
 include(cmake/creact/interface.cmake)

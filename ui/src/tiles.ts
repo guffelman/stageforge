@@ -26,6 +26,33 @@ const LINKS: Tile[] = [
   },
 ];
 
+const SHAPES: Tile[] = [
+  {
+    name: "block",
+    title: "Block",
+    note: "for your stages",
+    icon: "actor",
+    color: COLORS.stage,
+    command: {type: "addShape", shape: "block"},
+  },
+  {
+    name: "water",
+    title: "Water",
+    note: "for your stages",
+    icon: "water",
+    color: COLORS.water,
+    command: {type: "addShape", shape: "water"},
+  },
+  {
+    name: "barrier",
+    title: "Invisible barrier",
+    note: "for your stages",
+    icon: "solid",
+    color: COLORS.remove,
+    command: {type: "addShape", shape: "barrier"},
+  },
+];
+
 const COMMON = [
   "tboxA0", "tboxB0", "item", "carry00", "carry02", "carry04", "candlL2", "fireWd2", "stone", "stoneB", "Pumpkin",
   "Obj_kn2", "SwAreaS", "AND_SW2", "EvtArea", "ClearB", "E_oc", "E_rd", "E_dn", "E_hb", "E_ba", "E_sm2", "E_yd", "Ni",
@@ -43,7 +70,7 @@ const actorTile = (actor: Actor, note: string): Tile => ({
 
 function basicTiles(actors: Actor[]): Tile[] {
   const known = new Map(actors.map((actor) => [actor.name, actor]));
-  return [...LINKS, ...COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorTile(actor, actor.name))];
+  return [...LINKS, ...SHAPES, ...COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorTile(actor, actor.name))];
 }
 
 const NEW_STAGE: Tile = {

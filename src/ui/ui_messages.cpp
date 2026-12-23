@@ -53,6 +53,7 @@ json details(const Object& object, const Editor& editor) {
         out["scale"] = {object.scale.x, object.scale.y, object.scale.z};
     }
     out["model"] = object.model;
+    out["use"] = nameOf(object.use);
     return out;
 }
 
@@ -229,6 +230,7 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     }
     object.angle = in.value("angle", object.angle);
     object.setId = in.value("setId", object.setId);
+    object.use = readUse(in.value("use", nameOf(object.use)));
     return object;
 }
 

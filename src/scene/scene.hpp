@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "scene/model_use.hpp"
 #include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/bytes.hpp"
 #include "stagekit/utility/math.hpp"
@@ -30,6 +31,7 @@ struct Object {
     std::uint16_t setId = 0xFFFF;
     stagekit::Vec3 scale{1, 1, 1};
     std::string model;
+    ModelUse use = ModelUse::Solid;
     std::string script;
     std::optional<stagekit::ExitRecord> exit;
 

@@ -17,6 +17,7 @@ using stagekit::Vec3;
 using Tint = std::array<float, 4>;
 
 constexpr Tint kSelectedTint{1, 0.55F, 0.12F, 0.4F};
+constexpr Tint kBarrierTint{0.95F, 0.25F, 0.22F, 0.6F};
 constexpr std::array<Tint, kKindNames.size()> kKindTints{{
     {0.30F, 0.85F, 0.40F, 0.9F},
     {0.95F, 0.38F, 0.80F, 0.9F},
@@ -44,6 +45,10 @@ using Batches = std::map<std::pair<Key, unsigned>, std::vector<Instance>>;
 
 std::string keyOf(Plant plant) { return plantKey(plant); }
 std::string keyOf(std::string_view model) { return std::string(model); }
+
+Tint modelTint(const Object& object) {
+    return object.use == ModelUse::Barrier ? kBarrierTint : Tint{};
+}
 
 LightKind lightOf(Plant plant) {
     const bool grass = plant == Plant::Grass || plant == Plant::WaterGrass;
@@ -77,7 +82,7 @@ std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& select
         if (!view_.shows(object)) {
             continue;
         }
-        const Tint tint = selected.contains(id) ? kSelectedTint : Tint{};
+        const Tint tint = selected.contains(id) ? kSelectedTint : modelTint(object);
         const unsigned room = view_.lightRoom(object);
         if (view_.showsPlants(object)) {
             add(view_.plants(object), room, tint, plants);

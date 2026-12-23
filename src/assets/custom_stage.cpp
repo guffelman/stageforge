@@ -58,22 +58,28 @@ Object readModel(const json& in) {
         out.position = readVec3(in.at("position"));
         out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
         out.scale = readVec3(in.at("scale"));
+        out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
     }
     return out;
 }
 
 json toJson(const Object& object) {
     return {{"file", object.model},
+            {"use", nameOf(object.use)},
             {"position", {object.position.x, object.position.y, object.position.z}},
             {"angle", object.angle},
             {"scale", {object.scale.x, object.scale.y, object.scale.z}}};
 }
 
-stagekit::Scene movedBy(stagekit::Scene scene, const stagekit::Matrix& place) {
-    for (stagekit::SceneObject& object : scene.objects) {
-        object.matrix = place * object.matrix;
+void place(const CustomModel& model, const Object& object, stagekit::Room& room) {
+    const stagekit::Matrix matrix = object.placement().matrix();
+    stagekit::Scene scene = model.scene;
+    for (stagekit::SceneObject& part : scene.objects) {
+        part.matrix = matrix * part.matrix;
+        part.drawn = part.drawn && object.use != ModelUse::Barrier;
     }
-    return scene;
+    scene.addTo(room);
+    room.addCollisionAt(model.collision(object.use), matrix);
 }
 
 }  // namespace
@@ -138,9 +144,7 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models
     for (const Object& object : models) {
         try {
             const auto loaded = cache.load(folder / object.model, object.model);
-            const stagekit::Matrix place = object.placement().matrix();
-            movedBy(loaded->scene, place).addTo(room);
-            room.addCollisionAt(loaded->solid, place);
+            place(*loaded, object, room);
             out.models[modelKey(object.model)] = loaded;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());

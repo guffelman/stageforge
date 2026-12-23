@@ -142,6 +142,9 @@ void UiCommands::addEditActions() {
         }
     };
     actions_["add"] = [this](const json& in) { addActor(in.at("name").get<std::string>()); };
+    actions_["addShape"] = [this](const json& in) {
+        editor_.tools().addShape(findShape(in.at("shape").get<std::string>()));
+    };
     actions_["tool"] = [this](const json& in) {
         editor_.setMode(Mode::Edit);
         editor_.handles().setTool(readTool(in.at("tool").get<std::string>()));

@@ -15,14 +15,14 @@ using stagekit::Vec3;
 constexpr float kMarkerReach = 70;
 
 std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
-                             const stagekit::Collision& mesh, Picker::Water water) {
+                             const stagekit::Collision& mesh, Picker::Layer layer) {
     // The margin keeps a flat floor from being a box without height.
     if (!hitBox(ray, bounds.center(), bounds.size() * 0.5F + Vec3{1, 1, 1})) {
         return std::nullopt;
     }
     std::optional<float> nearest;
     for (const stagekit::Triangle& triangle : mesh.triangles) {
-        if (water == Picker::Water::Open && mesh.surfaces.rows.at(triangle.surface).water) {
+        if (layer == Picker::Layer::DryFloor && mesh.surfaces.rows.at(triangle.surface).water) {
             continue;
         }
         const auto distance = hitTriangle(ray, triangle.corners);
@@ -31,6 +31,16 @@ std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
         }
     }
     return nearest;
+}
+
+bool isIn(Picker::Layer layer, ModelUse use) {
+    switch (use) {
+        case ModelUse::Solid: return true;
+        case ModelUse::Water: return layer != Picker::Layer::DryFloor;
+        case ModelUse::Shown:
+        case ModelUse::Barrier: return layer == Picker::Layer::Everything;
+    }
+    return false;
 }
 
 std::array<Vec3, 8> cornersOf(const Vec3& half) {
@@ -44,29 +54,29 @@ std::array<Vec3, 8> cornersOf(const Vec3& half) {
 
 }  // namespace
 
-Picker::Water Picker::waterUnder(const Object& object) {
-    return object.isSpawn() || isExitArea(object) ? Water::Open : Water::Solid;
+Picker::Layer Picker::floorFor(const Object& object) {
+    return object.isSpawn() || isExitArea(object) ? Layer::DryFloor : Layer::Floor;
 }
 
-bool Picker::isSolidModel(const Object& object) const {
+bool Picker::isShownModel(const Object& object) const {
     return object.isModel() && view_.findModel(object);
 }
 
 std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectId>& skipped,
-                                          Water water) const {
+                                          Layer layer) const {
     Nearest<Hit> nearest;
     for (const auto& [id, object] : scene_.objects()) {
-        if (!isSolidModel(object) || skipped.contains(id)) {
+        if (!isShownModel(object) || !isIn(layer, object.use) || skipped.contains(id)) {
             continue;
         }
         const SceneView::Model& model = *view_.findModel(object)->model;
         const stagekit::Matrix inverse = object.placement().matrix().inverse();
         const Ray local{inverse.point(ray.origin), inverse.direction(ray.direction)};
-        nearest.offer(hitMesh(local, model.bounds, model.custom->collision, water), {.model = id});
+        nearest.offer(hitMesh(local, model.bounds, model.custom->shape, layer), {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {
         if (view_.rooms().shows(room)) {
-            nearest.offer(hitMesh(ray, collision.bounds, collision.mesh, water), {.room = room});
+            nearest.offer(hitMesh(ray, collision.bounds, collision.mesh, layer), {.room = room});
         }
     }
     if (nearest.value) {
@@ -92,14 +102,14 @@ std::optional<ObjectId> Picker::pickArea(const Ray& ray, float reach) const {
 }
 
 std::optional<ObjectId> Picker::pick(const Ray& ray) const {
-    const auto wall = ground(ray);
+    const auto wall = ground(ray, {}, Layer::Everything);
     Nearest<ObjectId> nearest;
     if (wall) {
         nearest.distance = wall->distance + kMarkerReach;
     }
     const float reach = nearest.distance;
     for (const auto& [id, object] : scene_.objects()) {
-        if (!view_.shows(object) || isExitArea(object) || isSolidModel(object)) {
+        if (!view_.shows(object) || isExitArea(object) || isShownModel(object)) {
             continue;
         }
         const auto [center, half] = view_.boundingBox(object);

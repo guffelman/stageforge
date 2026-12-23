@@ -10,6 +10,7 @@
 #include "editor/picker.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
+#include "editor/shapes.hpp"
 
 namespace stageforge {
 
@@ -24,7 +25,8 @@ public:
           camera_(camera) {}
 
     void add(Object object);
-    void addModel(const std::filesystem::path& file);
+    void addModel(const std::filesystem::path& file, ModelUse use = ModelUse::Solid);
+    void addShape(const Shape& shape);
     void addExit();
     void addArrival();
     void remove();
@@ -38,7 +40,8 @@ public:
     std::filesystem::path newScript(std::string_view text);
 
 private:
-    void place(std::vector<Object> objects);
+    void place(std::vector<Object> objects, float height = 0);
+    void requireCustom(std::string_view name) const;
     [[nodiscard]] std::string modelPath(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<const Object*> movable() const;
     [[nodiscard]] std::optional<float> floorBelow(const Object& object) const;

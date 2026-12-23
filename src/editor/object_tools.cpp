@@ -24,11 +24,26 @@ std::string fullPath(const std::filesystem::path& file) {
     return localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
 }
 
+Object modelFrom(const std::filesystem::path& file, ModelUse use) {
+    Object out;
+    out.tag = kModelList;
+    out.name = file.stem().string();
+    out.model = file.string();
+    out.use = use;
+    return out;
+}
+
 }  // namespace
+
+void ObjectTools::requireCustom(std::string_view name) const {
+    if (!document_.isCustom()) {
+        stagekit::fail("make a new stage first, then add {} to it", name);
+    }
+}
 
 void ObjectTools::add(Object object) { place({std::move(object)}); }
 
-void ObjectTools::place(std::vector<Object> objects) {
+void ObjectTools::place(std::vector<Object> objects, float height) {
     const Ray ray{camera_.eye(), camera_.forward()};
     auto room = view_.rooms().current();
     float distance = kAddDistance;
@@ -38,16 +53,14 @@ void ObjectTools::place(std::vector<Object> objects) {
     }
     Object first = objects.front();
     first.position = ray.origin + ray.direction * std::fmax(distance - kStepBack, 0.0F);
-    first.position.y = floorBelow(first).value_or(first.position.y);
+    first.position.y = floorBelow(first).value_or(first.position.y) + height;
     const stagekit::Vec3 shift = first.position - objects.front().position;
     const std::size_t file = document_.roomFile(room);
     for (Object& object : objects) {
-        if (object.isModel() && !document_.isCustom()) {
-            stagekit::fail("make a new stage first, then add {} to it", object.name);
-        }
         object.position = object.position + shift;
         object.file = file;
         if (object.isModel()) {
+            requireCustom(object.name);
             object.model = modelPath(object.model);
         } else {
             object.tag = everyLayerList(object.tag);
@@ -63,12 +76,15 @@ std::string ObjectTools::modelPath(const std::filesystem::path& file) const {
     return (inside ? local : full).generic_string();
 }
 
-void ObjectTools::addModel(const std::filesystem::path& file) {
-    Object model;
-    model.tag = kModelList;
-    model.name = file.stem().string();
-    model.model = file.string();
-    add(std::move(model));
+void ObjectTools::addModel(const std::filesystem::path& file, ModelUse use) {
+    add(modelFrom(file, use));
+}
+
+void ObjectTools::addShape(const Shape& shape) {
+    requireCustom(shape.name);
+    place({modelFrom(document_.projects().addShape(document_.scene().stage(), shape.file),
+                     shape.use)},
+          shape.height);
 }
 
 void ObjectTools::addExit() {
@@ -150,7 +166,7 @@ void ObjectTools::selectAll() {
 
 std::optional<float> ObjectTools::floorBelow(const Object& object) const {
     const Ray down{object.position + stagekit::Vec3{0, kDropHeight, 0}, {0, -1, 0}};
-    const auto hit = picker_.ground(down, selection_.ids(), Picker::waterUnder(object));
+    const auto hit = picker_.ground(down, selection_.ids(), Picker::floorFor(object));
     return hit ? std::optional(down.origin.y - hit->distance) : std::nullopt;
 }
 

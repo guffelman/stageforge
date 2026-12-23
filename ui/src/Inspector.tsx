@@ -10,6 +10,7 @@ import Section from "./Section";
 import SettingsSection from "./SettingsSection";
 import TextField from "./TextField";
 import Transform from "./Transform";
+import UseSection from "./UseSection";
 
 interface Props {
   stage: string;
@@ -66,6 +67,7 @@ export default function Inspector({stage, object, objects, places, clips, script
       <Subject object={object} edit={edit} send={send} />
       {isRow && <span className="known">{object.placed ? FLOOR_MEANING : NUMBER_MEANING}</span>}
       {!isRow && <Transform object={object} isModel={isModel} edit={edit} />}
+      {isModel && <UseSection use={object.use} onChange={(use) => edit({use})} />}
       {exit !== null && <ExitSection exit={exit} places={places} send={send} onChange={(next) => edit({exit: next})} />}
       {clips.clips.length > 0 && <Animations clips={clips} send={send} />}
       {isActor && <Script object={object} scripts={scripts} send={send} />}

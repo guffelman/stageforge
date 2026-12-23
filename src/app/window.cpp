@@ -54,7 +54,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     viewport_ =
         std::make_unique<Viewport>(device_, SDL_GetGPUSwapchainTextureFormat(device_, window_));
     editor_ = std::make_unique<Editor>(
-        *loader_, actorModels_, Projects(options_.projects, program / "data/ground.glb"),
+        *loader_, actorModels_, Projects(options_.projects, program / "data/shapes"),
         PiecePaths{program / "data/pieces.json", data / "pieces"},
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
