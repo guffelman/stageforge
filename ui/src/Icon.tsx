@@ -1,0 +1,41 @@
+const PATHS = {
+  move: "M8 1v14M1 8h14M8 1l-2 2.5M8 1l2 2.5M8 15l-2-2.5M8 15l2-2.5M1 8l2.5-2M1 8l2.5 2M15 8l-2.5-2M15 8l-2.5 2",
+  turn: "M13.5 8a5.5 5.5 0 1 1-1.8-4.1M13.5 1.5v3.4h-3.4",
+  scale: "M2 14V9M2 14h5M2 14L14 2M14 2v5M14 2H9",
+  magnet: "M3 2v6a5 5 0 0 0 10 0V2h-3v6a2 2 0 0 1-4 0V2zM3 5h3M10 5h3",
+  drop: "M8 1.5v8M8 9.5l-3-3M8 9.5l3-3M2 13.5h12",
+  edit: "M11 2.5l2.5 2.5-8 8H3v-2.5z",
+  script: "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5",
+  undo: "M3 6h7a3.5 3.5 0 0 1 0 7H6M3 6l3-3M3 6l3 3",
+  redo: "M13 6H6a3.5 3.5 0 0 0 0 7h4M13 6l-3-3M13 6l-3 3",
+  save: "M2.5 2.5h9l2 2v9h-11zM5 2.5v4h5v-4M5 13.5v-4h6v4",
+  play: "M4.5 2.5l8.5 5.5-8.5 5.5z",
+  stop: "M3.5 3.5h9v9h-9z",
+  open: "M5 3.5l5 4.5-5 4.5",
+  back: "M10 3.5l-5 4.5 5 4.5",
+  closed: "M3.5 5.5l4.5 5 4.5-5",
+  stage: "M1.5 12.5l4.5-8 3 5 1.5-2.5 4 5.5z",
+  actor: "M8 1.5l5.5 3v7L8 14.5l-5.5-3v-7zM2.5 4.5L8 7.5l5.5-3M8 7.5v7",
+  copy: "M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3",
+  remove: "M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.5 9h6l.5-9",
+  search: "M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.5 3.5",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export const COLORS = {
+  text: "#c9ccd1",
+  quiet: "#8b9099",
+  white: "#ffffff",
+  stage: "#8fb573",
+  actor: "#4cc0c6",
+  remove: "#e0706c",
+};
+
+export default function Icon({name, size = 14, color = COLORS.text}: {name: IconName; size?: number; color?: string}) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <path d={PATHS[name]} stroke={color} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </svg>
+  );
+}

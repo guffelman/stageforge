@@ -1,0 +1,68 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.empty {
+  padding: 14px;
+  color: var(--quiet);
+}
+
+.subject {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--raised);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+}
+
+.label {
+  width: 70px;
+  color: var(--quiet);
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.triple {
+  display: flex;
+  gap: 4px;
+}
+
+.known {
+  padding: 0 10px 6px;
+  color: var(--quiet);
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  color: #e98a80;
+  overflow-wrap: anywhere;
+}

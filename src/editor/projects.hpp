@@ -1,0 +1,22 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace stageforge {
+
+class Projects {
+public:
+    explicit Projects(std::filesystem::path root, std::filesystem::path groundModel = {});
+
+    [[nodiscard]] std::filesystem::path folder(const std::string& stage) const;
+    [[nodiscard]] std::vector<std::string> customStages() const;
+    [[nodiscard]] std::string create() const;
+
+private:
+    std::filesystem::path root_;
+    std::filesystem::path groundModel_;
+};
+
+}  // namespace stageforge

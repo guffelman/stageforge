@@ -1,0 +1,56 @@
+#pragma once
+
+#include <array>
+
+#include "stagekit/utility/math.hpp"
+
+namespace stageforge {
+
+using Mat4 = std::array<float, 16>;
+
+struct Ray {
+    stagekit::Vec3 origin;
+    stagekit::Vec3 direction;
+};
+
+struct FlyInput {
+    float forward = 0;
+    float right = 0;
+    float up = 0;
+    bool fast = false;
+
+    [[nodiscard]] bool moving() const { return forward != 0 || right != 0 || up != 0; }
+};
+
+struct CameraView {
+    Mat4 projection{};
+    std::array<std::array<float, 4>, 3> rows{};
+    stagekit::Vec3 eye;
+};
+
+class Camera {
+public:
+    void look(float dx, float dy);
+    void fly(const FlyInput& input, float seconds);
+    void dolly(float amount);
+    void changeSpeed(float steps);
+    void frame(const stagekit::Bounds& bounds);
+    void place(const stagekit::Vec3& eye, float yaw, float pitch);
+
+    [[nodiscard]] bool gliding() const;
+    [[nodiscard]] const stagekit::Vec3& eye() const { return eye_; }
+    [[nodiscard]] stagekit::Vec3 forward() const;
+    [[nodiscard]] stagekit::Vec3 right() const;
+    [[nodiscard]] float speed() const { return speed_; }
+    [[nodiscard]] CameraView view(float aspect) const;
+    [[nodiscard]] Ray ray(float x, float y, float aspect) const;
+
+private:
+    stagekit::Vec3 eye_{0, 500, 1500};
+    stagekit::Vec3 velocity_;
+    float yaw_ = 0;
+    float pitch_ = -0.25F;
+    float speed_ = 2500;
+};
+
+}  // namespace stageforge

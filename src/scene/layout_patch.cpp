@@ -1,0 +1,184 @@
+#include "scene/layout_patch.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+
+#include "stagekit/formats/layout.hpp"
+#include "stagekit/utility/error.hpp"
+
+namespace stageforge {
+namespace {
+
+using stagekit::Bytes;
+using stagekit::ByteView;
+using stagekit::Reader;
+using stagekit::Writer;
+
+constexpr std::size_t kScaledSize = 0x24;
+constexpr std::size_t kNodeSize = 12;
+constexpr std::size_t kNameSize = 8;
+
+struct Node {
+    std::size_t at = 0;
+    std::string tag;
+    std::size_t count = 0;
+    std::size_t offset = 0;
+};
+
+std::vector<Node> readNodes(const Reader& in) {
+    std::vector<Node> out;
+    const auto count = in.at<std::uint32_t>(0);
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::size_t at = 4 + index * kNodeSize;
+        out.push_back(
+            {at, in.text(at, 4), in.at<std::uint32_t>(at + 4), in.at<std::uint32_t>(at + 8)});
+    }
+    return out;
+}
+
+Object readObject(const Reader& in, std::size_t at, const std::string& tag) {
+    Object out;
+    out.tag = tag;
+    out.name = in.text(at, kNameSize);
+    out.params = in.at<std::uint32_t>(at + 0x08);
+    out.position = in.vec3(at + 0x0C);
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        out.angle[axis] = in.at<std::int16_t>(at + 0x18 + axis * 2);
+    }
+    out.setId = in.at<std::uint16_t>(at + 0x1E);
+    if (recordSize(tag) == kScaledSize) {
+        const auto scale = [&](std::size_t axis) {
+            return static_cast<float>(in.at<std::uint8_t>(at + 0x20 + axis)) * kScaleStep;
+        };
+        out.scale = {scale(0), scale(1), scale(2)};
+    }
+    return out;
+}
+
+Bytes encode(const Object& object, ByteView original) {
+    Writer out;
+    if (object.name.empty() || object.name.size() >= kNameSize) {
+        stagekit::fail("actor name '{}' must be 1 to 7 characters", object.name);
+    }
+    if (!original.empty() && Reader(original).text(0, kNameSize) == object.name) {
+        out.putBytes(original.first(kNameSize));
+    } else {
+        out.putFixedText(object.name, kNameSize);
+    }
+    out.put<std::uint32_t>(object.params);
+    out.put(object.position);
+    for (const std::int16_t value : object.angle) {
+        out.put<std::int16_t>(value);
+    }
+    out.put<std::uint16_t>(object.setId);
+    if (recordSize(object.tag) == kScaledSize) {
+        for (const float scale : {object.scale.x, object.scale.y, object.scale.z}) {
+            out.put<std::uint8_t>(static_cast<std::uint8_t>(
+                std::lround(std::clamp(scale, 0.0F, kMaxScale) / kScaleStep)));
+        }
+        out.put<std::uint8_t>(original.empty() ? 0xFF : original[kScaledSize - 1]);
+    }
+    return out.take();
+}
+
+using ObjectLists = std::map<std::string, std::vector<const Object*>, std::less<>>;
+
+ObjectLists objectsByList(const Scene& scene, std::size_t file) {
+    ObjectLists out;
+    for (const auto& [id, object] : scene.objects()) {
+        if (object.file == file && !object.isModel()) {
+            out[object.tag].push_back(&object);
+        }
+    }
+    for (auto& [tag, objects] : out) {
+        std::ranges::stable_sort(objects, {}, [](const Object* object) {
+            return object->slot.value_or(std::numeric_limits<std::size_t>::max());
+        });
+    }
+    return out;
+}
+
+Bytes encodeList(const std::vector<const Object*>& objects, const Reader& in, const Node& node) {
+    Bytes out;
+    const std::size_t size = recordSize(node.tag);
+    for (const Object* object : objects) {
+        const ByteView original =
+            object->slot ? in.slice(node.offset + *object->slot * size, size) : ByteView{};
+        const Bytes record = encode(*object, original);
+        out.insert(out.end(), record.begin(), record.end());
+    }
+    return out;
+}
+
+}  // namespace
+
+std::size_t recordSize(std::string_view tag) {
+    const std::string_view kind = layerOf(tag) ? tag.substr(0, 3) : "";
+    if (tag == "ACTR" || tag == "TGOB" || tag == "TRES" || tag == "PLYR" || kind == "ACT" ||
+        kind == "TRE") {
+        return stagekit::kActorSize;
+    }
+    if (tag == "SCOB" || tag == "TGSC" || tag == "TGDR" || tag == "Door" || kind == "SCO" ||
+        kind == "Doo") {
+        return kScaledSize;
+    }
+    return 0;
+}
+
+bool hasScale(std::string_view tag) { return tag == kModelList || recordSize(tag) == kScaledSize; }
+
+std::vector<Object> readObjects(ByteView layout) {
+    const Reader in(layout);
+    std::vector<Object> out;
+    for (const Node& node : readNodes(in)) {
+        const std::size_t size = recordSize(node.tag);
+        if (size == 0) {
+            continue;
+        }
+        for (std::size_t slot = 0; slot < node.count; ++slot) {
+            Object& object = out.emplace_back(readObject(in, node.offset + slot * size, node.tag));
+            object.slot = slot;
+        }
+    }
+    return out;
+}
+
+Bytes patchLayout(const Scene& scene, std::size_t file) {
+    const Bytes& original = scene.files().at(file).original;
+    const Reader in(original);
+    ObjectLists lists = objectsByList(scene, file);
+    Writer out;
+    out.putBytes(original);
+    for (const Node& node : readNodes(in)) {
+        const std::size_t size = recordSize(node.tag);
+        if (size == 0) {
+            continue;
+        }
+        const std::vector<const Object*> objects = lists[node.tag];
+        lists.erase(node.tag);
+        const Bytes records = encodeList(objects, in, node);
+        const ByteView before = in.slice(node.offset, node.count * size);
+        if (std::ranges::equal(records, before)) {
+            continue;
+        }
+        out.patch<std::uint32_t>(node.at + 4, static_cast<std::uint32_t>(objects.size()));
+        if (records.size() <= before.size()) {
+            for (std::size_t index = 0; index < records.size(); ++index) {
+                out.patch<std::uint8_t>(node.offset + index, records[index]);
+            }
+            continue;
+        }
+        out.align(4, 0xFF);
+        out.patch<std::uint32_t>(node.at + 8, static_cast<std::uint32_t>(out.size()));
+        out.putBytes(records);
+    }
+    if (!lists.empty()) {
+        stagekit::fail("{} has no {} list to add to", scene.files()[file].archive,
+                       lists.begin()->first);
+    }
+    return out.take();
+}
+
+}  // namespace stageforge

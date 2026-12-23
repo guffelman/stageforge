@@ -1,0 +1,96 @@
+#include "scene/camera.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace stageforge {
+namespace {
+
+using stagekit::Vec3;
+
+constexpr float kLookSpeed = 0.0035F;
+constexpr float kMaxPitch = 1.55F;
+constexpr float kNear = 5;
+constexpr float kFocal = 1.5F;
+constexpr float kResponse = 14;
+constexpr float kFastFactor = 4;
+constexpr float kStopSpeed = 1;
+constexpr float kDollyStep = 0.06F;
+
+}  // namespace
+
+Vec3 Camera::forward() const {
+    return {-std::sin(yaw_) * std::cos(pitch_), std::sin(pitch_),
+            -std::cos(yaw_) * std::cos(pitch_)};
+}
+
+Vec3 Camera::right() const { return {std::cos(yaw_), 0, -std::sin(yaw_)}; }
+
+void Camera::look(float dx, float dy) {
+    yaw_ -= dx * kLookSpeed;
+    pitch_ = std::clamp(pitch_ - dy * kLookSpeed, -kMaxPitch, kMaxPitch);
+}
+
+void Camera::fly(const FlyInput& input, float seconds) {
+    const Vec3 direction = forward() * input.forward + right() * input.right + Vec3{0, input.up, 0};
+    const Vec3 target = stagekit::normalized(direction) * (speed_ * (input.fast ? kFastFactor : 1));
+    const float blend = 1 - std::exp(-kResponse * seconds);
+    velocity_ = velocity_ + (target - velocity_) * blend;
+    if (!input.moving() && stagekit::length(velocity_) < kStopSpeed) {
+        velocity_ = {};
+    }
+    eye_ = eye_ + velocity_ * seconds;
+}
+
+bool Camera::gliding() const { return stagekit::length(velocity_) > 0; }
+
+void Camera::dolly(float amount) { eye_ = eye_ + forward() * (amount * speed_ * kDollyStep); }
+
+void Camera::changeSpeed(float steps) {
+    speed_ = std::clamp(speed_ * std::pow(1.15F, steps), 100.0F, 60000.0F);
+}
+
+void Camera::frame(const stagekit::Bounds& bounds) {
+    const float radius = std::max(150.0F, stagekit::length(bounds.size()) / 2);
+    eye_ = bounds.center() - forward() * (radius * 2);
+    velocity_ = {};
+}
+
+void Camera::place(const Vec3& eye, float yaw, float pitch) {
+    eye_ = eye;
+    yaw_ = yaw;
+    pitch_ = pitch;
+    velocity_ = {};
+}
+
+// Reversed depth with no far plane: 1 is near, 0 is infinitely far.
+CameraView Camera::view(float aspect) const {
+    const Vec3 x = right();
+    const Vec3 z = forward();
+    const Vec3 y = stagekit::cross(x, z);
+    const auto row = [&](const Vec3& axis, float scale) {
+        return std::array{axis.x * scale, axis.y * scale, axis.z * scale,
+                          -stagekit::dot(axis, eye_) * scale};
+    };
+    const auto across = row(x, kFocal / aspect);
+    const auto above = row(y, kFocal);
+    const auto depth = row(z, 1);
+    CameraView out;
+    for (std::size_t column = 0; column < 4; ++column) {
+        out.projection[column * 4] = across[column];
+        out.projection[column * 4 + 1] = above[column];
+        out.projection[column * 4 + 3] = depth[column];
+    }
+    out.projection[3 * 4 + 2] = kNear;
+    out.rows = {{{x.x, x.y, x.z, 0}, {y.x, y.y, y.z, 0}, {-z.x, -z.y, -z.z, 0}}};
+    out.eye = eye_;
+    return out;
+}
+
+Ray Camera::ray(float x, float y, float aspect) const {
+    const Vec3 up = stagekit::cross(right(), forward());
+    return {eye_,
+            stagekit::normalized(forward() + right() * (x * aspect / kFocal) + up * (y / kFocal))};
+}
+
+}  // namespace stageforge

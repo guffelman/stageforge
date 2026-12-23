@@ -1,0 +1,148 @@
+.column {
+  display: flex;
+  flex-direction: column;
+}
+
+.list {
+  overflow-y: auto;
+}
+
+.slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+}
+
+.line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  padding-right: 14px;
+  cursor: pointer;
+}
+
+.line:hover {
+  background: var(--raised);
+}
+
+.line.chosen {
+  color: #ffffff;
+  background: rgba(232, 125, 30, 0.45);
+}
+
+.grow {
+  flex: 1;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+.tile {
+  box-sizing: border-box;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 128px;
+  height: 68px;
+  padding: 0 5px;
+  background: var(--base);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--raised);
+  border-color: var(--accent);
+}
+
+.tile.current {
+  border-color: var(--chosen);
+}
+
+.tile-name {
+  max-width: 116px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 2px;
+}
+
+.dot.spawn {
+  background: #4dd966;
+}
+
+.dot.chest {
+  background: #f2b833;
+}
+
+.dot.door {
+  background: #5c8ffa;
+}
+
+.dot.area {
+  background: #b875f2;
+}
+
+.dot.actor {
+  background: #2ec7cc;
+}
+
+.code {
+  margin-left: 5px;
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.line-name {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot.model {
+  background: #8fb573;
+}
+
+.well {
+  background: var(--field);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.clip {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.edited {
+  color: var(--chosen);
+  font-size: 11px;
+}
+
+.chosen .edited,
+.chosen .quiet {
+  color: #ffffff;
+}

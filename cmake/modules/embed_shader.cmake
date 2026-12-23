@@ -1,0 +1,7 @@
+set(_text "#pragma once\n\n")
+foreach(_kind spv msl)
+    file(READ "${DIR}/${SYMBOL}.${_kind}" _hex HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," _bytes "${_hex}")
+    string(APPEND _text "inline constexpr unsigned char k_${SYMBOL}_${_kind}[] = {${_bytes}};\n")
+endforeach()
+file(WRITE "${DIR}/${SYMBOL}.hpp" "${_text}")

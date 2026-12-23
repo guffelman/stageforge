@@ -1,0 +1,33 @@
+Clicks on the text inside a button never reached the button.
+
+diff --git a/dist/reconciler/input-router.js b/dist/reconciler/input-router.js
+index 764f4ba..574e9c2 100644
+--- a/dist/reconciler/input-router.js
++++ b/dist/reconciler/input-router.js
+@@ -3,6 +3,7 @@ import { restoreControlledValue } from "./controlled.js";
+ import { startQuietEvents, stopQuietEvents } from "./event-interest.js";
+ import { flushCommands } from "./host-ops.js";
+ import { resetPseudoState, updatePseudoStateFromEvent } from "./pseudo-state.js";
++import { nodeForHandle } from "./node-registry.js";
+ import { parseWireEvent } from "./wire-event.js";
+ const PATH_PSEUDO_STATE = new Set(["pointerDown", "pointerUp"]);
+ let binding = null;
+@@ -24,11 +25,17 @@ function routeWithoutHandlers(handle, wire) {
+         restoreControlledValue(handle, wire);
+     return 0;
+ }
+-function routeEvent(handle, eventJSON) {
++function elementHandle(handle, hostPath) {
++    if (nodeForHandle(handle) || !hostPath)
++        return handle;
++    return hostPath.find((candidate) => nodeForHandle(candidate)) ?? handle;
++}
++function routeEvent(hitHandle, eventJSON) {
+     const wire = parseWireEvent(eventJSON);
+     if (!wire || wire.window === true)
+         return 0;
+     const hostPath = Array.isArray(wire.path) ? wire.path : null;
++    const handle = elementHandle(hitHandle, hostPath);
+     updatePseudoStates(handle, wire, hostPath);
+     const verdict = dispatch ? dispatch.route(handle, wire, hostPath) : routeWithoutHandlers(handle, wire);
+     flushCommands();

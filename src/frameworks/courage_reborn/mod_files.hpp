@@ -1,0 +1,17 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+
+#include "play/mod.hpp"
+
+namespace stageforge::courage {
+
+[[nodiscard]] std::string luaString(const std::string& text);
+[[nodiscard]] std::string modId(const Mod& mod);
+[[nodiscard]] std::string manifest(const std::string& id, const std::string& name,
+                                   const std::string& about);
+[[nodiscard]] std::string mainScript(const Mod& mod);
+void writeMod(const Mod& mod, const std::filesystem::path& folder);
+
+}  // namespace stageforge::courage

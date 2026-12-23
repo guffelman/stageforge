@@ -1,0 +1,80 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "stagekit/utility/bytes.hpp"
+#include "stagekit/utility/math.hpp"
+
+namespace stageforge {
+
+using ObjectId = std::uint32_t;
+
+inline constexpr std::string_view kModelList = "MODL";
+
+struct Object {
+    ObjectId id = 0;
+    std::size_t file = 0;
+    std::string tag;
+    std::optional<std::size_t> slot;
+    std::string name;
+    std::uint32_t params = 0xFFFFFFFF;
+    stagekit::Vec3 position;
+    std::array<std::int16_t, 3> angle{};
+    std::uint16_t setId = 0xFFFF;
+    stagekit::Vec3 scale{1, 1, 1};
+    std::string model;
+    std::string script;
+
+    [[nodiscard]] bool isSpawn() const { return tag == "PLYR"; }
+    [[nodiscard]] bool isModel() const { return tag == kModelList; }
+    [[nodiscard]] stagekit::Placement placement() const;
+    bool operator==(const Object&) const = default;
+};
+
+inline constexpr std::string_view kLayers = "0123456789abcde";
+
+[[nodiscard]] std::optional<unsigned> layerOf(std::string_view list);
+
+struct LayoutFile {
+    std::string archive;
+    std::string member;
+    std::optional<unsigned> room;
+    stagekit::Bytes original;
+};
+
+struct Change {
+    std::vector<Object> before;
+    std::vector<Object> after;
+};
+
+class Scene {
+public:
+    Scene() = default;
+    Scene(std::string stage, std::vector<LayoutFile> files);
+
+    [[nodiscard]] const std::string& stage() const { return stage_; }
+    [[nodiscard]] const std::vector<LayoutFile>& files() const& { return files_; }
+    const std::vector<LayoutFile>& files() const&& = delete;
+    [[nodiscard]] const std::map<ObjectId, Object>& objects() const& { return objects_; }
+    const std::map<ObjectId, Object>& objects() const&& = delete;
+    [[nodiscard]] const Object* find(ObjectId id) const;
+    [[nodiscard]] unsigned firstLayer() const;
+    [[nodiscard]] ObjectId nextId() { return ++lastId_; }
+
+    void add(Object object);
+    void replace(const std::vector<Object>& before, const std::vector<Object>& after);
+
+private:
+    std::string stage_;
+    std::vector<LayoutFile> files_;
+    std::map<ObjectId, Object> objects_;
+    ObjectId lastId_ = 0;
+};
+
+}  // namespace stageforge

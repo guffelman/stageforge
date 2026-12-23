@@ -1,0 +1,23 @@
+{
+  "name": "stageforge-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@getcreact/creact": "1.0.0",
+    "react": "~19.3.0",
+    "react-reconciler": "~0.34.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vite-plugin-creact": "1.0.0"
+  },
+  "patchedDependencies": {
+    "@getcreact/creact@1.0.0": "patches/creact-text-clicks.patch"
+  }
+}

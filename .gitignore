@@ -1,0 +1,6 @@
+/build/
+.cache/
+node_modules/
+ui/dist/
+/stages/
+__pycache__/

@@ -1,0 +1,18 @@
+#pragma once
+
+#include <optional>
+
+#include "assets/room_mesh.hpp"
+
+namespace stageforge {
+
+struct SkyData {
+    MeshData dome;
+    MeshData haze;
+    MeshData clouds;
+    std::optional<MeshData> sun;
+};
+
+[[nodiscard]] std::optional<SkyData> loadSky(stagekit::GameData& game, const std::string& stage);
+
+}  // namespace stageforge
