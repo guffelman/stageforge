@@ -1,49 +1,19 @@
-import {useBridge, useBridgeEvent} from "@getcreact/creact";
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 
-import AssetBrowser, {type Tab} from "./AssetBrowser";
-import Icon, {COLORS} from "./Icon";
+import AssetBrowser, {TABS, type Tab} from "./AssetBrowser";
 import Inspector from "./Inspector";
 import {layerOf} from "./kinds";
 import {useLayout} from "./layout";
-import {stageTitle} from "./names";
-import type {
-  Actor,
-  Clips,
-  Command,
-  EditorState,
-  Event,
-  ListedObject,
-  Message,
-  Play,
-  Send,
-  Tool,
-} from "./protocol";
-import PlayButton from "./PlayButton";
+import LeaveDialog from "./LeaveDialog";
 import Rooms from "./Rooms";
 import SceneTree from "./SceneTree";
 import StagePanel from "./StagePanel";
 import Splitter from "./Splitter";
-import TimeSlider from "./TimeSlider";
-import Versions from "./Versions";
+import Toolbar from "./Toolbar";
+import {useEditor} from "./useEditor";
+import ViewTools from "./ViewTools";
 
-const MESSAGE_TIME = 5000;
 const TAB_HEIGHT = 26;
-const INITIAL_STATE: EditorState = {
-  selected: null,
-  tool: "move",
-  snapping: false,
-  speed: 0,
-  hour: 12,
-  layer: 0,
-  room: null,
-  canUndo: false,
-  canRedo: false,
-  unsaved: false,
-};
-const NO_CLIPS: Clips = {clips: [], playing: null, default: null, motions: [], motion: ""};
-const NO_PLAY: Play = {state: "stopped", framework: "", frameworks: [], program: "", problems: []};
-const TOOLS: Tool[] = ["move", "turn", "scale"];
 const HINTS = [
   ["WASD", "Fly"],
   ["Q E", "Down, up"],
@@ -52,6 +22,7 @@ const HINTS = [
   ["1 2 3", "Move, turn, scale"],
   ["F", "Go to selected"],
   ["G", "Drop to ground"],
+  ["B", "Show what is solid"],
   ["F5", "Play"],
 ] as const;
 
@@ -59,49 +30,15 @@ const sortedUnique = (values: (number | null)[]) =>
   [...new Set(values)].filter((value) => value !== null).sort((a, b) => a - b);
 
 export default function App() {
-  const bridge = useBridge<Command, Event>();
-  const send: Send = useCallback((command) => bridge.dispatch(command), [bridge]);
-  const [stages, setStages] = useState<string[]>([]);
-  const [own, setOwn] = useState<string[]>([]);
-  const [actors, setActors] = useState<Actor[]>([]);
-  const [stage, setStage] = useState("");
-  const [objects, setObjects] = useState<ListedObject[]>([]);
-  const [state, setState] = useState(INITIAL_STATE);
-  const [clips, setClips] = useState(NO_CLIPS);
-  const [scripts, setScripts] = useState<string[]>([]);
-  const [play, setPlay] = useState(NO_PLAY);
-  const [loading, setLoading] = useState(false);
+  const {stage, objects, places, actors, state, clips, scripts, play, loading, message, leaving, setLeaving, send} =
+    useEditor();
   const [tab, setTab] = useState<Tab>("stages");
-  const [message, setMessage] = useState<Message | null>(null);
   const layout = useLayout(send);
-
-  useBridgeEvent<Event>((event) => {
-    switch (event.type) {
-      case "stages":
-        setStages(event.names);
-        return setOwn(event.own);
-      case "scene":
-        setStage(event.stage);
-        setObjects(event.objects);
-        if (event.stage !== stage && event.stage !== "") setTab("actors");
-        return;
-      case "actors": return setActors(event.actors);
-      case "state": return setState(event);
-      case "clips": return setClips(event);
-      case "scripts": return setScripts(event.names);
-      case "play": return setPlay(event);
-      case "loading": return setLoading(event.active);
-      case "message": return setMessage(event);
-    }
-  });
-  useEffect(() => send({type: "ready"}), [send]);
   useEffect(() => {
-    if (message === null) return;
-    const timer = setTimeout(() => setMessage(null), MESSAGE_TIME);
-    return () => clearTimeout(timer);
-  }, [message]);
+    if (stage !== "") setTab("basics");
+  }, [stage]);
 
-  const {selected, tool, layer} = state;
+  const {selected, layer} = state;
   const layers = useMemo(() => sortedUnique(objects.map(({tag}) => layerOf(tag))), [objects]);
   const rooms = useMemo(() => sortedUnique(objects.map(({room}) => room)), [objects]);
   const scripted = useMemo(() => objects.filter(({script}) => script !== "").length, [objects]);
@@ -113,35 +50,15 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="toolbar">
-        <Icon name="stage" size={16} color={COLORS.stage} />
-        <span className="stage-name">{stage === "" ? "No stage open" : stageTitle(stage)}</span>
-        {stageTitle(stage) !== stage && <span className="code">{`(${stage})`}</span>}
-        <div className="divider" />
-        <button className="tool-text" onClick={() => send({type: "create"})}>
-          <Icon name="stage" />
-          <span>New stage</span>
-        </button>
-        <button className="tool-text" disabled={!own.includes(stage)} onClick={() => send({type: "import"})}>
-          <Icon name="actor" />
-          <span>Add model</span>
-        </button>
-        <div className="divider" />
-        <button className={state.unsaved ? "tool-text primary" : "tool-text"} onClick={() => send({type: "save"})}>
-          <Icon name="save" color={state.unsaved ? COLORS.white : COLORS.text} />
-          <span>{state.unsaved ? "Save changes" : "Saved"}</span>
-        </button>
-        <PlayButton play={play} disabled={stage === ""} send={send} />
-        <div className="divider" />
-        <button className="tool-button" disabled={!state.canUndo} onClick={() => send({type: "undo"})}>
-          <Icon name="undo" />
-        </button>
-        <button className="tool-button" disabled={!state.canRedo} onClick={() => send({type: "redo"})}>
-          <Icon name="redo" />
-        </button>
-        <Versions layers={layers} shown={layer} send={send} />
-        <TimeSlider hour={state.hour} right={layout.width - 10} onChange={(hour) => send({type: "hour", hour})} />
-      </div>
+      <Toolbar
+        stage={stage}
+        isOwn={places.own.includes(stage)}
+        state={state}
+        layers={layers}
+        play={play}
+        width={layout.width}
+        send={send}
+      />
       <div className="middle">
         <div className="dock" style={{width: left}}>
           <div className="tabs">
@@ -151,27 +68,7 @@ export default function App() {
         </div>
         <Splitter axis="x" size={left} direction={1} onResize={layout.setLeft} />
         <div className="view">
-          <div className="strip">
-            {TOOLS.map((name) => (
-              <button
-                key={name}
-                className={name === tool ? "strip-button active" : "strip-button"}
-                onClick={() => send({type: "tool", tool: name})}
-              >
-                <Icon name={name} size={18} color={COLORS.white} />
-              </button>
-            ))}
-            <div className="gap" />
-            <button
-              className={state.snapping ? "strip-button active" : "strip-button"}
-              onClick={() => send({type: "snap", on: !state.snapping})}
-            >
-              <Icon name="magnet" size={18} color={COLORS.white} />
-            </button>
-            <button className="strip-button" onClick={() => send({type: "ground"})}>
-              <Icon name="drop" size={18} color={COLORS.white} />
-            </button>
-          </div>
+          <ViewTools state={state} send={send} />
           <Rooms stage={stage} rooms={rooms} shown={state.room} send={send} />
           <div className="view-note">
             <span>{loading ? "Loading rooms..." : `Speed ${Math.round(state.speed / 100)} m/s`}</span>
@@ -185,30 +82,35 @@ export default function App() {
           {selected === null ? (
             <StagePanel play={play} stage={stage} scripts={scripts} scripted={scripted} send={send} />
           ) : (
-            <Inspector key={selected.id} stage={stage} object={selected} clips={clips} scripts={scripts} send={send} />
+            <Inspector
+              key={selected.id}
+              stage={stage}
+              object={selected}
+              places={places}
+              clips={clips}
+              scripts={scripts}
+              send={send}
+            />
           )}
         </div>
       </div>
       <Splitter axis="y" size={bottom} direction={-1} onResize={layout.setBottom} />
       <div className="dock" style={{height: bottom}}>
         <div className="tabs">
-          <div className={tab === "stages" ? "tab active" : "tab"} onClick={() => setTab("stages")}>
-            Stages
-          </div>
-          <div className={tab === "actors" ? "tab active" : "tab"} onClick={() => setTab("actors")}>
-            Actors
-          </div>
+          {TABS.map(({key, title}) => (
+            <div key={key} className={key === tab ? "tab active" : "tab"} onClick={() => setTab(key)}>
+              {title}
+            </div>
+          ))}
         </div>
         <AssetBrowser
           tab={tab}
           stage={stage}
-          stages={stages}
-          own={own}
+          places={places}
           actors={actors}
           width={layout.width}
           height={bottom - TAB_HEIGHT}
           send={send}
-          onOpen={(name) => send({type: "open", stage: name})}
         />
       </div>
       <div className="status">
@@ -223,6 +125,9 @@ export default function App() {
           ))
         )}
       </div>
+      {leaving !== null && (
+        <LeaveDialog stage={stage} command={leaving} send={send} onClose={() => setLeaving(null)} />
+      )}
     </div>
   );
 }

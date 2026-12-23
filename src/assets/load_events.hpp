@@ -13,6 +13,7 @@
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
 #include "scene/actor_catalogue.hpp"
+#include "scene/exits.hpp"
 #include "scene/scene.hpp"
 
 namespace stageforge {
@@ -43,6 +44,10 @@ struct ClipImported {
     std::string source;
     std::filesystem::path blend;
 };
+struct ArrivalList {
+    std::string stage;
+    std::vector<Arrival> arrivals;
+};
 struct StageFinished {};
 struct LoadFailed {
     std::string message;
@@ -50,6 +55,6 @@ struct LoadFailed {
 
 using LoadEvent =
     std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, ClipList,
-                 ClipLoaded, ClipImported, StageFinished, LoadFailed>;
+                 ClipLoaded, ClipImported, ArrivalList, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

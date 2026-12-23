@@ -16,8 +16,9 @@ struct CustomStage {
     stagekit::Stage stage;
     std::map<std::string, std::shared_ptr<const CustomModel>> models;
     std::vector<std::string> problems;
+    MeshData solid;
 
-    [[nodiscard]] const std::vector<stagekit::Triangle>& solid() const;
+    [[nodiscard]] const stagekit::Collision& collision() const;
 };
 
 [[nodiscard]] bool isCustomStage(const std::filesystem::path& folder);

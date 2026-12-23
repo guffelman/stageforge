@@ -48,6 +48,7 @@ struct View {
     std::span<const Instance> handles;
     std::set<unsigned> rooms;
     std::optional<unsigned> mainRoom;
+    bool solids = false;
 };
 
 class Viewport {
@@ -57,6 +58,10 @@ public:
     void addRoom(unsigned room, const MeshData& data) {
         rooms_.erase(room);
         rooms_.try_emplace(room, device_, data);
+    }
+    void addSolid(unsigned room, const MeshData& data) {
+        solids_.erase(room);
+        solids_.try_emplace(room, device_, data);
     }
     void addActor(const ActorData& data);
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
@@ -98,6 +103,7 @@ private:
     void buildDraws(const Frame& frame, const View& view);
     void addSky(const Frame& frame, const View& view, std::vector<Instance>& instances);
     void addRooms(const View& view);
+    void addSolids(const View& view, std::vector<Instance>& instances);
     void addGroups(const View& view, std::vector<Instance>& instances);
     [[nodiscard]] Draw addBoxes(std::span<const Instance> boxes,
                                 std::vector<Instance>& instances) const;
@@ -119,6 +125,7 @@ private:
     Targets targets_;
     Mesh box_;
     std::map<unsigned, Mesh> rooms_;
+    std::map<unsigned, Mesh> solids_;
     std::map<std::string, Actor> actors_;
     std::optional<Sky> sky_;
     std::map<unsigned, RoomLight> lights_;

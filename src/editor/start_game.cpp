@@ -11,7 +11,9 @@ void startGame(Editor& editor, Playtest& playtest) {
         stagekit::fail("choose the {} program first", framework.title());
     }
     const StartPoint start = editor.navigator().startPoint();
-    playtest.start(editor.document().save(framework), start, program);
+    Document& document = editor.document();
+    playtest.start(document.save(framework),
+                   document.projects().modsBeside(document.scene().stage()), start, program);
 }
 
 }  // namespace stageforge

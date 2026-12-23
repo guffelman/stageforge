@@ -19,6 +19,8 @@ public:
 
     void add(Object object);
     void addModel(const std::filesystem::path& file);
+    void addExit();
+    void addArrival();
     void remove();
     void duplicate();
     void copy();
@@ -28,6 +30,10 @@ public:
     std::filesystem::path newScript(std::string_view text);
 
 private:
+    [[nodiscard]] const Object* movable() const;
+    [[nodiscard]] std::optional<float> floorBelow(const Object& object) const;
+    [[nodiscard]] Object facingView(Object object) const;
+
     Document& document_;
     const SceneView& view_;
     Selection& selection_;

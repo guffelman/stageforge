@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/bytes.hpp"
 #include "stagekit/utility/math.hpp"
 
@@ -30,9 +31,11 @@ struct Object {
     stagekit::Vec3 scale{1, 1, 1};
     std::string model;
     std::string script;
+    std::optional<stagekit::ExitRecord> exit;
 
     [[nodiscard]] bool isSpawn() const { return tag == "PLYR"; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
+    [[nodiscard]] bool isExitRow() const { return tag == "SCLS"; }
     [[nodiscard]] stagekit::Placement placement() const;
     bool operator==(const Object&) const = default;
 };

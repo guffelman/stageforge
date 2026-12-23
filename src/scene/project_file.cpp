@@ -5,6 +5,8 @@
 #include <format>
 #include <nlohmann/json.hpp>
 
+#include "scene/exit_json.hpp"
+#include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
@@ -30,6 +32,9 @@ json toJson(const Object& object, const Scene& scene) {
     }
     if (!object.script.empty()) {
         out["script"] = object.script;
+    }
+    if (object.exit) {
+        out["exit"] = exitToJson(*object.exit);
     }
     if (object.slot) {
         out["slot"] = *object.slot;
@@ -64,6 +69,11 @@ Object readObject(const json& in, const Scene& scene) {
     out.script = in.value("script", "");
     if (in.contains("slot")) {
         out.slot = in.at("slot").get<std::size_t>();
+    }
+    if (in.contains("exit")) {
+        out.exit = readExit(in.at("exit"));
+    } else {
+        readDestination(out, scene);
     }
     return out;
 }
@@ -161,6 +171,14 @@ Project loadProject(Scene& scene, const std::filesystem::path& file) {
         out.after.push_back(std::move(object));
     }
     return project;
+}
+
+Scene withChanges(Scene scene, const std::filesystem::path& folder) {
+    if (std::filesystem::exists(folder / kProjectFile)) {
+        const Project project = loadProject(scene, folder / kProjectFile);
+        scene.replace(project.change.before, project.change.after);
+    }
+    return scene;
 }
 
 std::map<std::string, stagekit::Bytes> exportLayouts(const Scene& scene) {

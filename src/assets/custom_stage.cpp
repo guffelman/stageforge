@@ -4,7 +4,9 @@
 #include <array>
 #include <nlohmann/json.hpp>
 
+#include "assets/solid_mesh.hpp"
 #include "scene/layout_patch.hpp"
+#include "stagekit/stage/hidden_faces.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "utility/safe_path.hpp"
@@ -20,7 +22,6 @@ constexpr std::string_view kRoom = "R00_00.arc";
 constexpr std::string_view kCommon = "Stg_00.arc";
 constexpr std::string_view kLayout = "room.dzr";
 constexpr std::size_t kRoomFile = 1;
-constexpr std::array<std::string_view, 4> kLists{"ACTR", "SCOB", "TRES", "Door"};
 
 json readSettings(const fs::path& folder) {
     return json::parse(stagekit::readText(folder / kSettings));
@@ -32,24 +33,13 @@ void writeSettings(const fs::path& folder, const json& settings) {
     fs::rename(draft, folder / kSettings);
 }
 
-stagekit::Bytes addMissingLists(const stagekit::Bytes& data) {
-    stagekit::Layout layout = stagekit::Layout::read(data);
-    for (const std::string_view list : kLists) {
-        if (layout.find(list) == nullptr) {
-            layout.add(list, 0, {});
-        }
-    }
-    return layout.write();
-}
-
 Scene readLayouts(const std::string& name, const stagekit::Archive& common,
                   const stagekit::Archive& room) {
     const std::string folder = "/res/Stage/" + name + "/";
     std::vector<LayoutFile> files;
     files.push_back(
         {folder + std::string(kCommon), "dzs/stage.dzs", std::nullopt, common.get("stage.dzs")});
-    files.push_back(
-        {folder + std::string(kRoom), "dzr/room.dzr", 0U, addMissingLists(room.get(kLayout))});
+    files.push_back({folder + std::string(kRoom), "dzr/room.dzr", 0U, room.get(kLayout)});
     return {name, std::move(files)};
 }
 
@@ -117,8 +107,8 @@ void createStage(const fs::path& folder, const fs::path& ground) {
     writeSettings(folder, {{"title", name}, {"models", {"models/ground.glb"}}});
 }
 
-const std::vector<stagekit::Triangle>& CustomStage::solid() const {
-    return stage.rooms().front().collision().triangles;
+const stagekit::Collision& CustomStage::collision() const {
+    return stage.rooms().front().collision();
 }
 
 std::vector<Object> readModels(const fs::path& folder) {
@@ -143,7 +133,7 @@ void writeModels(const fs::path& folder, const std::vector<Object>& models) {
 CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models,
                        ModelCache& cache) {
     const std::string name = folder.filename().string();
-    CustomStage out{stagekit::Stage(name, readSettings(folder).value("title", name)), {}, {}};
+    CustomStage out{stagekit::Stage(name, readSettings(folder).value("title", name)), {}, {}, {}};
     out.stage.setKind(stagekit::StageKind::Field);
     stagekit::Room& room = out.stage.room(0);
     for (const Object& object : models) {
@@ -158,6 +148,11 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models
     if (room.spawns().empty()) {
         room.addSpawn({});
     }
+    std::vector<const stagekit::Model*> drawn;
+    for (const stagekit::ModelBatch& batch : room.models()) {
+        drawn.push_back(&batch.model());
+    }
+    out.solid = solidMesh(room.collision(), stagekit::findHiddenFaces(room.collision(), drawn));
     return out;
 }
 

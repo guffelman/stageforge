@@ -12,7 +12,7 @@
 #include "editor/start_game.hpp"
 #include "scene/scripts.hpp"
 #include "stagekit/utility/error.hpp"
-#include "ui/open_file.hpp"
+#include "ui/pick_file.hpp"
 #include "ui/ui_messages.hpp"
 
 namespace stageforge {
@@ -20,32 +20,8 @@ namespace {
 
 using nlohmann::json;
 
-constexpr const char* kModelDrop = "model";
-constexpr const char* kMotionDrop = "motion";
-constexpr const char* kGameDrop = "game";
-constexpr SDL_DialogFileFilter kModelFiles{"Models", "glb;gltf;blend"};
-constexpr SDL_DialogFileFilter kMotionFiles{"Animations", "fbx;bvh;glb;gltf;blend;bck"};
-
 std::string toText(const json& event) {
     return event.dump(-1, ' ', false, json::error_handler_t::replace);
-}
-
-void pickFile(SDL_Window* window, const char* kind, const SDL_DialogFileFilter* filter, bool many) {
-    const auto chosen = [](void* source, const char* const* files, int) {
-        if (files == nullptr) {
-            SDL_Log("the file dialog did not open: %s", SDL_GetError());
-            return;
-        }
-        for (; *files != nullptr; ++files) {
-            SDL_Event event{};
-            event.type = SDL_EVENT_DROP_FILE;
-            event.drop.data = SDL_strdup(*files);
-            event.drop.source = static_cast<const char*>(source);
-            SDL_PushEvent(&event);
-        }
-    };
-    SDL_ShowOpenFileDialog(chosen, const_cast<char*>(kind), window, filter,
-                           filter != nullptr ? 1 : 0, nullptr, many);
 }
 
 }  // namespace
@@ -54,7 +30,10 @@ Ui::Ui(SDL_Window* window, SDL_GPUDevice* device, Editor& editor, Playtest& play
        const std::filesystem::path& assets)
     : window_(window), editor_(editor), playtest_(playtest) {
     addStageActions();
+    addViewActions();
     addEditActions();
+    addExitActions();
+    addLeaveActions();
     addAnimationActions();
     addScriptActions();
     addPlayActions();
@@ -86,141 +65,6 @@ Ui::Ui(SDL_Window* window, SDL_GPUDevice* device, Editor& editor, Playtest& play
     });
 }
 
-void Ui::addStageActions() {
-    actions_["ready"] = [this](const json&) {
-        ready_ = true;
-        sent_ = {};
-        sendStages();
-        sendActors();
-    };
-    actions_["open"] = [this](const json& in) {
-        editor_.open(in.at("stage").get<std::string>());
-        setLoading(true);
-    };
-    actions_["create"] = [this](const json&) {
-        editor_.create();
-        sendStages();
-        setLoading(true);
-    };
-    actions_["import"] = [this](const json&) { pickFile(window_, kModelDrop, &kModelFiles, true); };
-    actions_["save"] = [this](const json&) { save(); };
-    actions_["viewport"] = [this](const json& in) {
-        area_ = Area{in.at("x").get<float>(), in.at("y").get<float>(),
-                     std::max(in.at("width").get<float>(), 1.0F),
-                     std::max(in.at("height").get<float>(), 1.0F)};
-    };
-    actions_["layer"] = [this](const json& in) {
-        editor_.navigator().showLayer(readNumber(in.at("layer")));
-    };
-    actions_["room"] = [this](const json& in) {
-        const auto room = readNumber(in.at("room"));
-        if (room && in.value("go", false)) {
-            editor_.navigator().goToRoom(*room);
-        } else {
-            editor_.navigator().showRoom(room);
-        }
-    };
-    actions_["hour"] = [this](const json& in) {
-        editor_.navigator().setHour(in.at("hour").get<float>());
-    };
-    actions_["ui/fatal-error"] = [](const json& in) {
-        SDL_Log("interface: %s", in.dump().c_str());
-    };
-}
-
-void Ui::addEditActions() {
-    actions_["select"] = [this](const json& in) {
-        editor_.navigator().reveal(in.at("id").get<ObjectId>());
-        if (in.value("frame", false)) {
-            editor_.navigator().frameSelected();
-        }
-    };
-    actions_["edit"] = [this](const json& in) {
-        if (const Object* object = editor_.scene().find(in.at("id").get<ObjectId>())) {
-            const Object after = readEdit(*object, in);
-            if (in.value("live", false)) {
-                editor_.document().preview(after);
-            } else {
-                editor_.document().edit(after);
-            }
-        }
-    };
-    actions_["add"] = [this](const json& in) { addActor(in.at("name").get<std::string>()); };
-    actions_["tool"] = [this](const json& in) {
-        editor_.handles().setTool(readTool(in.at("tool").get<std::string>()));
-    };
-    actions_["snap"] = [this](const json& in) {
-        editor_.handles().setSnapping(in.at("on").get<bool>());
-    };
-    actions_["ground"] = [this](const json&) { editor_.tools().dropToGround(); };
-    actions_["remove"] = [this](const json&) { editor_.tools().remove(); };
-    actions_["duplicate"] = [this](const json&) { editor_.tools().duplicate(); };
-    actions_["undo"] = [this](const json&) { editor_.document().undo(); };
-    actions_["redo"] = [this](const json&) { editor_.document().redo(); };
-}
-
-std::string Ui::selectedKey() const {
-    const ActorModel* model = editor_.selection().model();
-    return model != nullptr ? model->key : std::string();
-}
-
-void Ui::addAnimationActions() {
-    Animations& animations = editor_.document().animations();
-    actions_["play"] = [this, &animations](const json& in) {
-        animations.play(selectedKey(),
-                        {in.at("archive").get<std::string>(), in.at("file").get<std::string>()});
-    };
-    actions_["animate"] = [this, &animations](const json&) {
-        if (const auto file = animations.edit(selectedKey())) {
-            openBlender(*file);
-        } else {
-            say("Making a Blender file...");
-        }
-    };
-    actions_["replaceClip"] = [this](const json&) {
-        pickFile(window_, kMotionDrop, &kMotionFiles, false);
-    };
-    actions_["chooseMotion"] = [this, &animations](const json& in) {
-        animations.chooseMotion(selectedKey(), in.at("name").get<std::string>());
-    };
-    actions_["makeDefault"] = [this, &animations](const json&) {
-        animations.makeDefault(selectedKey());
-    };
-    actions_["restoreClip"] = [this, &animations](const json&) {
-        animations.restore(selectedKey());
-    };
-}
-
-void Ui::addScriptActions() {
-    actions_["newScript"] = [this](const json&) {
-        openFile(editor_.tools().newScript(playtest_.framework().templates().actor));
-        sendScripts();
-    };
-    actions_["setScript"] = [this](const json& in) {
-        editor_.tools().setScript(in.at("name").get<std::string>());
-    };
-    actions_["openScript"] = [this](const json& in) {
-        openFile(scriptFile(editor_.document().folder(), in.at("name").get<std::string>()));
-    };
-    actions_["stageScript"] = [this](const json&) {
-        openFile(editor_.document().stageScript(playtest_.framework().templates().stage));
-        sendScripts();
-    };
-    actions_["showMod"] = [this](const json&) { openFolder(editor_.document().folder() / "mod"); };
-}
-
-void Ui::addPlayActions() {
-    actions_["playGame"] = [this](const json&) { play(); };
-    actions_["stopGame"] = [this](const json&) { playtest_.stop(); };
-    actions_["chooseGame"] = [this](const json&) {
-        playAfterPick_ = false;
-        chooseGame();
-    };
-    actions_["framework"] = [this](const json& in) {
-        playtest_.setFramework(in.at("id").get<std::string>());
-    };
-}
-
 void Ui::play() {
     if (playtest_.program().empty()) {
         playAfterPick_ = true;
@@ -232,17 +76,17 @@ void Ui::play() {
 
 void Ui::chooseGame() {
     say("Where is " + playtest_.framework().title() + " installed?");
-    pickFile(window_, kGameDrop, nullptr, false);
+    pickFile(window_, FileKind::Game);
 }
 
 void Ui::drop(const SDL_DropEvent& event) {
     const std::filesystem::path file = event.data;
-    if (event.source == kGameDrop) {
+    if (pickedKind(event) == FileKind::Game) {
         playtest_.setProgram(file);
         if (std::exchange(playAfterPick_, false)) {
             startGame(editor_, playtest_);
         }
-    } else if (event.source == kMotionDrop || isAnimationFile(file)) {
+    } else if (pickedKind(event) == FileKind::Motion || isAnimationFile(file)) {
         editor_.document().animations().replace(selectedKey(), file);
     } else {
         editor_.tools().addModel(file);
@@ -253,6 +97,8 @@ void Ui::save() {
     editor_.document().save(playtest_.framework());
     say("Saved, the mod is in " + (editor_.document().folder() / "mod").string());
 }
+
+void Ui::confirmQuit() { push({{"type", "quitting"}}); }
 
 void Ui::onDispatch(std::string_view text) {
     try {
@@ -302,6 +148,8 @@ void Ui::setActors(std::vector<ActorEntry> actors) {
     actors_ = std::move(actors);
     sendActors();
 }
+
+void Ui::setArrivals(const ArrivalList& list) { push(arrivalsMessage(list)); }
 
 void Ui::addActor(const std::string& name) {
     const auto found = std::ranges::find_if(
@@ -354,9 +202,10 @@ void Ui::sync() {
         sendPlay();
     }
     Document& document = editor_.document();
-    if (!document.previewing() && sent_.revision != document.revision()) {
-        sent_.revision = document.revision();
-        sendIfNew(sent_.scene, toText(sceneMessage(editor_.scene())));
+    const std::pair revision(document.revision(), editor_.view().revision());
+    if (!document.previewing() && sent_.revision != revision) {
+        sent_.revision = revision;
+        sendIfNew(sent_.scene, toText(sceneMessage(editor_)));
     }
     if (sent_.stage != editor_.scene().stage()) {
         sent_.stage = editor_.scene().stage();

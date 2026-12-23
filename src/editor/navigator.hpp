@@ -6,6 +6,7 @@
 #include "editor/selection.hpp"
 #include "play/framework.hpp"
 #include "scene/camera.hpp"
+#include "scene/exits.hpp"
 
 namespace stageforge {
 
@@ -15,9 +16,11 @@ public:
         : scene_(scene), view_(view), selection_(selection) {}
 
     void goToStart();
+    void goToArrival(const Arrival& arrival);
     void goToRoom(unsigned room);
     void showRoom(std::optional<unsigned> room);
     void showLayer(std::optional<unsigned> layer);
+    void showSolids(bool on) { view_.showSolids(on); }
     void reveal(ObjectId id);
     void frameSelected();
     void setHour(float hour) { hour_ = hour; }

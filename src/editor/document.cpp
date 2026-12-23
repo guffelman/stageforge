@@ -1,11 +1,11 @@
 #include "editor/document.hpp"
 
+#include <algorithm>
 #include <utility>
 
-#include "scene/layout_patch.hpp"
+#include "scene/exits.hpp"
 #include "scene/project_file.hpp"
 #include "scene/scripts.hpp"
-#include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -68,7 +68,7 @@ Mod Document::save(const IFramework& framework) {
     mod.overrides = mod.isNew ? builder_.files() : exportLayouts(scene_);
     mod.overrides.merge(animations_.files());
     readScripts(folder(), scene_, mod);
-    framework.writeMod(mod, folder() / "mod");
+    framework.writeMod(mod, folder() / kModFolder);
     return mod;
 }
 
@@ -94,6 +94,9 @@ ObjectId Document::insert(Object object, std::size_t file) {
     object.id = id;
     object.file = file;
     object.slot.reset();
+    if (object.isSpawn()) {
+        numberArrival(object, scene_);
+    }
     apply({{}, {std::move(object)}});
     return id;
 }
@@ -155,18 +158,14 @@ std::filesystem::path Document::stageScript(std::string_view text) {
     return scriptFile(folder(), kStageScript);
 }
 
-std::optional<std::size_t> Document::findFile(std::string_view list,
-                                              std::optional<unsigned> room) const {
-    for (std::size_t file = 0; file < scene_.files().size(); ++file) {
-        const LayoutFile& layout = scene_.files()[file];
-        if (!layout.room || (room && layout.room != room)) {
-            continue;
-        }
-        if (list == kModelList || stagekit::Layout::read(layout.original).find(list) != nullptr) {
-            return file;
-        }
+std::size_t Document::roomFile(std::optional<unsigned> room) const {
+    const auto found = std::ranges::find_if(scene_.files(), [&](const LayoutFile& file) {
+        return file.room && (!room || file.room == room);
+    });
+    if (found == scene_.files().end()) {
+        stagekit::fail("open a stage first");
     }
-    return std::nullopt;
+    return static_cast<std::size_t>(found - scene_.files().begin());
 }
 
 }  // namespace stageforge

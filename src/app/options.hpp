@@ -26,6 +26,7 @@ struct Options {
     std::optional<std::array<float, 2>> hover;
     std::optional<std::array<float, 5>> eye;
     bool create = false;
+    bool solids = false;
     bool exportMod = false;
     bool play = false;
 

@@ -130,6 +130,8 @@ void Window::handleKey(const SDL_KeyboardEvent& key) {
         editor_->tools().remove();
     } else if (key.key == SDLK_F) {
         editor_->navigator().frameSelected();
+    } else if (key.key == SDLK_B) {
+        editor_->navigator().showSolids(!editor_->view().solids());
     } else if (key.key == SDLK_1) {
         editor_->handles().setTool(Tool::Move);
     } else if (key.key == SDLK_2) {
@@ -171,7 +173,10 @@ void Window::handlePointer(const SDL_Event& event) {
 void Window::handle(const SDL_Event& event) {
     stale_ = true;
     if (event.type == SDL_EVENT_QUIT) {
-        running_ = false;
+        running_ = editor_->document().unsaved() && !ui_->quitting();
+        if (running_) {
+            ui_->confirmQuit();
+        }
     } else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
                event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
         int width = 0;
@@ -241,10 +246,14 @@ void Window::receive(LoadEvent event) {
         [&](ActorList& list) { ui_->setActors(std::move(list.actors)); },
         [&](Scene&) { viewport_->clear(); },
         [&](StageBuilt& built) { showCustomStage(built); },
-        [&](RoomData& room) { viewport_->addRoom(room.room, room.mesh); },
+        [&](RoomData& room) {
+            viewport_->addRoom(room.room, room.mesh);
+            viewport_->addSolid(room.room, room.solid);
+        },
         [&](SkyData& sky) { viewport_->setSky(sky); },
         [&](ActorData& actor) { viewport_->addActor(actor); },
         [&](ClipImported& clip) { openClip(clip); },
+        [&](ArrivalList& list) { ui_->setArrivals(list); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
         [&](StageFinished&) { finishStage(); },
         [](ClipList&) {},
@@ -269,6 +278,7 @@ void Window::showCustomStage(const StageBuilt& built) {
         viewport_->addRoom(0, {});
         customModels_.clear();
     }
+    viewport_->addSolid(0, built.stage->solid);
     for (const auto& [key, model] : built.stage->models) {
         auto& shown = customModels_[key];
         if (shown != model) {
@@ -299,8 +309,10 @@ void Window::finishStage() {
 void Window::draw(const Frame& frame) {
     const SceneView& scene = editor_->view();
     const std::vector<InstanceGroup> groups = scene.groups(editor_->selection().id());
-    const std::vector<Instance> markers = scene.markers(editor_->selection().id());
-    const std::vector<Instance> handles = editor_->handles().instances();
+    const std::vector<Instance> markers = scene.markers();
+    std::vector<Instance> handles = scene.outline(editor_->selection().id());
+    const std::vector<Instance> gizmo = editor_->handles().instances();
+    handles.insert(handles.end(), gizmo.begin(), gizmo.end());
     const float density = SDL_GetWindowPixelDensity(window_);
     const Area view = area();
     const Area pixels{
@@ -316,7 +328,8 @@ void Window::draw(const Frame& frame) {
                             .markers = markers,
                             .handles = handles,
                             .rooms = scene.rooms().shown(),
-                            .mainRoom = scene.rooms().current()});
+                            .mainRoom = scene.rooms().current(),
+                            .solids = scene.solids()});
     ui_->draw(frame);
 }
 

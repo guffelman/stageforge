@@ -14,7 +14,8 @@ constexpr float kMinSize = 20;
 
 std::optional<Gizmo> Handles::gizmo() const {
     const Object* object = selection_.object();
-    if (object == nullptr || (tool_ == Tool::Scale && !hasScale(object->tag))) {
+    if (object == nullptr || object->isExitRow() ||
+        (tool_ == Tool::Scale && !hasScale(object->tag))) {
         return std::nullopt;
     }
     const stagekit::Vec3 center = view_.boundingBox(*object).center;
@@ -45,7 +46,7 @@ void Handles::drag(const Pointer& pointer) {
     Object after = drag_->start();
     if (!drag_->followsGround()) {
         after = drag_->apply(pointer.ray, pointer.snap != snapping_);
-    } else if (const auto hit = view_.ground(pointer.ray, after.id)) {
+    } else if (const auto hit = view_.ground(pointer.ray, after.id, SceneView::waterUnder(after))) {
         after.position = pointer.ray.origin + pointer.ray.direction * hit->distance;
     }
     document_.preview(after);

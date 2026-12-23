@@ -33,8 +33,11 @@ public:
 
     void setStages(std::vector<std::string> names);
     void setActors(std::vector<ActorEntry> actors);
+    void setArrivals(const ArrivalList& list);
     void drop(const SDL_DropEvent& event);
     void save();
+    void confirmQuit();
+    [[nodiscard]] bool quitting() const { return quitting_; }
     void play();
     void setLoading(bool active);
     [[nodiscard]] std::optional<Area> area() const { return area_; }
@@ -45,7 +48,7 @@ private:
 
     struct Sent {
         std::optional<unsigned> play;
-        std::optional<unsigned> revision;
+        std::optional<std::pair<unsigned, unsigned>> revision;
         std::optional<std::pair<unsigned, std::string>> clips;
         std::string stage;
         std::string scene;
@@ -53,10 +56,13 @@ private:
     };
 
     void addStageActions();
+    void addViewActions();
     void addEditActions();
+    void addExitActions();
     void addAnimationActions();
     void addScriptActions();
     void addPlayActions();
+    void addLeaveActions();
     void addActor(const std::string& name);
     void chooseGame();
     [[nodiscard]] std::string selectedKey() const;
@@ -80,6 +86,7 @@ private:
     bool ready_ = false;
     bool typing_ = false;
     bool playAfterPick_ = false;
+    bool quitting_ = false;
 };
 
 }  // namespace stageforge

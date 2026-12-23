@@ -4,6 +4,7 @@
 
 #include "assets/plant_models.hpp"
 #include "scene/game_stage.hpp"
+#include "scene/project_file.hpp"
 
 namespace stageforge {
 
@@ -58,7 +59,7 @@ void Loader::addClipTask(LoadQueue::Task task) {
     if (!hasGame_) {
         stagekit::fail("game animations need the game disc");
     }
-    queue_.addClip(std::move(task));
+    queue_.addQuery(std::move(task));
 }
 
 void Loader::listClips(const ActorModel& model) {
@@ -97,6 +98,23 @@ void Loader::importClip(const std::string& key, const GameFile& clip, const fs::
     addClipTask([this, key, clip, file, folder](unsigned request) {
         queue_.send(request, ClipImported{key, clip, importFile(file, folder), {}});
     });
+}
+
+void Loader::listArrivals(const std::string& stage, const fs::path& folder) {
+    queue_.addQuery([this, stage, folder](unsigned request) {
+        queue_.send(request, ArrivalList{stage, arrivalsIn(readScene(stage, folder))});
+    });
+}
+
+Scene Loader::readScene(const std::string& stage, const fs::path& folder) {
+    if (!isCustomStage(folder)) {
+        if (!game_) {
+            stagekit::fail("reading {} needs the game disc", stage);
+        }
+        return withChanges(openStage(game_->disc(), stage), folder);
+    }
+    const std::vector<Object> models = readModels(folder);
+    return withChanges(makeScene(buildStage(folder, models, customModels_), models), folder);
 }
 
 GameFile Loader::bodyFile(const ActorModel& model) const {

@@ -52,8 +52,9 @@ void Playtest::setProgram(const fs::path& chosen) {
     write();
 }
 
-void Playtest::start(Mod mod, const StartPoint& from, const fs::path& program) {
-    game_.start(*framework_, {std::move(mod), from, program, paths_.disc,
+void Playtest::start(Mod mod, std::vector<fs::path> otherMods, const StartPoint& from,
+                     const fs::path& program) {
+    game_.start(*framework_, {std::move(mod), std::move(otherMods), from, program, paths_.disc,
                               paths_.data / "play" / framework_->id()});
 }
 

@@ -13,5 +13,6 @@ namespace stageforge::courage {
                                    const std::string& about);
 [[nodiscard]] std::string mainScript(const Mod& mod);
 void writeMod(const Mod& mod, const std::filesystem::path& folder);
+void installMod(const std::filesystem::path& mod, const std::filesystem::path& mods);
 
 }  // namespace stageforge::courage

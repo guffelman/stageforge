@@ -71,6 +71,7 @@ int Commands::run() {
 void Commands::applyOptions() {
     Editor& editor = window_.editor();
     Navigator& navigator = editor.navigator();
+    navigator.showSolids(options_.solids);
     if (options_.layer) {
         navigator.showLayer(options_.layer);
     }

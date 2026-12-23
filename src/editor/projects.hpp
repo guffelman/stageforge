@@ -6,12 +6,15 @@
 
 namespace stageforge {
 
+inline constexpr const char* kModFolder = "mod";
+
 class Projects {
 public:
     explicit Projects(std::filesystem::path root, std::filesystem::path groundModel = {});
 
     [[nodiscard]] std::filesystem::path folder(const std::string& stage) const;
     [[nodiscard]] std::vector<std::string> customStages() const;
+    [[nodiscard]] std::vector<std::filesystem::path> modsBeside(const std::string& stage) const;
     [[nodiscard]] std::string create() const;
 
 private:

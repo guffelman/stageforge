@@ -1,12 +1,28 @@
 export type Triple = [number, number, number];
 export type Tool = "move" | "turn" | "scale";
 
+export interface Arrival {
+  room: number;
+  spawn: number;
+}
+
+export interface Exit extends Arrival {
+  stage: string;
+  hour: number;
+  layer: number;
+  fade: number;
+  fadeSpeed: number;
+}
+
 export interface ListedObject {
   id: number;
   name: string;
   tag: string;
   room: number | null;
   script: string;
+  placed: boolean;
+  arrival: number | null;
+  exit: Exit | null;
 }
 
 export interface SceneObject extends ListedObject {
@@ -48,6 +64,7 @@ export interface EditorState {
   hour: number;
   layer: number | null;
   room: number | null;
+  solids: boolean;
   canUndo: boolean;
   canRedo: boolean;
   unsaved: boolean;
@@ -73,21 +90,27 @@ export type Event =
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
   | {type: "scripts"; names: string[]}
+  | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | {type: "loading"; active: boolean}
+  | {type: "quitting"}
   | ({type: "message"} & Message);
 
-export type Edit = Partial<Omit<SceneObject, "id" | "tag" | "room">> & {live?: boolean};
+export type Edit = Partial<Omit<SceneObject, "id" | "tag" | "room" | "placed" | "arrival">> & {live?: boolean};
+
+export type LeaveCommand = ({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean};
 
 export type Command =
-  | {type: "ready" | "create" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
+  | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
+  | {type: "addExit" | "addArrival"}
+  | {type: "arrivals"; stage: string}
   | {type: "playGame" | "stopGame" | "chooseGame"}
   | {type: "framework"; id: string}
   | {type: "play"; archive: string; file: string}
   | {type: "setScript" | "openScript" | "chooseMotion"; name: string}
-  | {type: "snap"; on: boolean}
-  | {type: "open"; stage: string}
+  | {type: "snap" | "solids"; on: boolean}
+  | LeaveCommand
   | {type: "select"; id: number; frame?: boolean}
   | {type: "add"; name: string}
   | {type: "hour"; hour: number}

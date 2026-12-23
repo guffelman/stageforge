@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import Icon from "./Icon";
 import {kindOf} from "./kinds";
 import List from "./List";
-import {actorTitle} from "./names";
+import {objectTitle} from "./names";
 import type {ListedObject, Send} from "./protocol";
 import Search from "./Search";
 import {filterObjects, kindKey, treeRows, type Row} from "./tree";
@@ -25,7 +25,7 @@ export default function SceneTree({stage, objects, selected, height, send}: Prop
     () => treeRows(stage, filterObjects(objects, search), opened, search !== ""),
     [stage, objects, search, opened],
   );
-  const group = selected === null ? null : kindKey(selected.room, kindOf(selected.tag));
+  const group = selected === null ? null : kindKey(selected.room, kindOf(selected));
   useEffect(() => {
     if (group !== null) setOpened((before) => (before.has(group) ? before : new Set(before).add(group)));
   }, [group]);
@@ -51,17 +51,18 @@ export default function SceneTree({stage, objects, selected, height, send}: Prop
               </div>
             );
           }
-          const {id, name, tag} = row.object;
-          const title = actorTitle(name);
+          const {id, name, exit, arrival} = row.object;
+          const title = objectTitle(row.object);
+          const coded = exit === null && arrival === null && title !== name;
           return (
             <div
               className={id === selected?.id ? "line chosen" : "line"}
               style={{paddingLeft: 38}}
               onClick={() => send({type: "select", id, frame: true})}
             >
-              <div className={`dot ${kindOf(tag)}`} />
-              <span className="line-name">{tag === "PLYR" ? "Start point" : title}</span>
-              {title !== name && <span className="code">{`(${name})`}</span>}
+              <div className={`dot ${kindOf(row.object)}`} />
+              <span className="line-name">{title}</span>
+              {coded && <span className="code">{`(${name})`}</span>}
             </div>
           );
         }}

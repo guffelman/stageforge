@@ -4,7 +4,9 @@
 #include <cmath>
 #include <format>
 
+#include "assets/solid_mesh.hpp"
 #include "scene/wind.hpp"
+#include "stagekit/stage/hidden_faces.hpp"
 
 namespace stageforge {
 namespace {
@@ -174,7 +176,9 @@ RoomData makeRoom(const stagekit::RoomAssets& assets, unsigned room,
     const stagekit::Matrix matrix = place.matrix();
     RoomData out;
     out.room = room;
+    std::vector<const stagekit::Model*> drawn;
     for (const auto& [name, model] : assets.models) {
+        drawn.push_back(&model);
         const std::size_t first = out.mesh.materials.size();
         out.mesh.add(model, matrix, ambientIndex(name));
         const auto animation = assets.animations.find(name.substr(0, name.rfind('.')) + ".btk");
@@ -182,12 +186,13 @@ RoomData makeRoom(const stagekit::RoomAssets& assets, unsigned room,
             out.mesh.addUvAnimation(stagekit::TextureAnimation::read(animation->second), first);
         }
     }
-    out.solid = assets.collision.triangles;
-    for (stagekit::Triangle& triangle : out.solid) {
+    out.collision = assets.collision;
+    for (stagekit::Triangle& triangle : out.collision.triangles) {
         for (Vec3& corner : triangle.corners) {
             corner = matrix.point(corner);
         }
     }
+    out.solid = solidMesh(out.collision, stagekit::findHiddenFaces(assets.collision, drawn));
     return out;
 }
 

@@ -112,6 +112,9 @@ stagekit::Command CourageReborn::prepare(const Launch& launch) const {
     }
     const fs::path mods = data / "mods";
     fs::remove_all(mods);
+    for (const fs::path& other : launch.otherMods) {
+        courage::installMod(other, mods);
+    }
     writeMod(launch.mod, mods / courage::modId(launch.mod));
     courage::writeStartMod(launch.mod.stage, launch.start, mods);
     configure(data);

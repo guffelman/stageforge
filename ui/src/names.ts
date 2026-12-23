@@ -1,4 +1,5 @@
 import table from "../../data/names.json";
+import type {ListedObject} from "./protocol";
 
 const stages: Record<string, string> = table.stages;
 const rooms: Record<string, string> = table.rooms;
@@ -11,6 +12,13 @@ const roomKey = (stage: string, room: number) => `${stage}-R${String(room).padSt
 
 export const versionTitle = (stage: string, room: number | null, version: number) =>
   room === null ? "" : (versions[roomKey(stage, room)]?.[String(version)] ?? "");
+
+export function objectTitle({name, tag, arrival, exit}: ListedObject): string {
+  if (arrival !== null) return `Arrival point ${arrival}`;
+  if (exit === null) return actorTitle(name);
+  const kind = tag.startsWith("SC") ? "Exit" : actorTitle(name);
+  return `${kind} to ${stageTitle(exit.stage)}`;
+}
 
 export const withCode = (title: string, code: string) => (title === code ? code : `${title} (${code})`);
 

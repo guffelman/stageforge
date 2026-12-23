@@ -17,8 +17,19 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects
       tools_(document_, view_, selection_, navigator_.camera()) {}
 
 void Editor::open(const std::string& stage) {
+    arriving_.reset();
     document_.open(stage);
     setScene({});
+}
+
+void Editor::follow(const stagekit::ExitRecord& exit) {
+    const Arrival arrival{exit.room, exit.spawn};
+    if (exit.stage == scene().stage()) {
+        navigator_.goToArrival(arrival);
+        return;
+    }
+    open(exit.stage);
+    arriving_ = arrival;
 }
 
 std::string Editor::create() {
@@ -38,6 +49,7 @@ void Editor::receive(LoadEvent event) {
         [&](ClipImported& clip) { document_.animations().useFile(clip); },
         [](StageList&) {},
         [](ActorList&) {},
+        [](ArrivalList&) {},
         [](SkyData&) {},
         [](StageFinished&) {},
         [](LoadFailed&) {},
@@ -51,7 +63,11 @@ void Editor::setScene(Scene scene) {
     document_.setScene(std::move(scene));
     view_.reset();
     document_.loadChanges();
-    navigator_.goToStart();
+    if (arriving_ && !document_.scene().stage().empty()) {
+        navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
+    } else {
+        navigator_.goToStart();
+    }
 }
 
 void Editor::setCustomStage(const StageBuilt& built) {

@@ -113,6 +113,7 @@ void Viewport::setAnimation(const std::string& key, const stagekit::JointAnimati
 
 void Viewport::clear() {
     rooms_.clear();
+    solids_.clear();
     actors_.clear();
     sky_.reset();
 }
@@ -226,6 +227,18 @@ void Viewport::addRooms(const View& view) {
     }
 }
 
+void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
+    constexpr float kSurface = 4;
+    for (const auto& [room, mesh] : solids_) {
+        if (view.solids && view.rooms.contains(room)) {
+            draws_.push_back({.mesh = &mesh,
+                              .light = &defaultLight_.ground,
+                              .firstInstance = static_cast<Uint32>(instances.size())});
+        }
+    }
+    instances.push_back({.tint = {1, 1, 1, kSurface}});
+}
+
 void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
     for (const InstanceGroup& group : view.groups) {
         const auto found = actors_.find(group.key);
@@ -266,6 +279,7 @@ void Viewport::buildDraws(const Frame& frame, const View& view) {
     addSky(frame, view, instances);
     addRooms(view);
     addGroups(view, instances);
+    addSolids(view, instances);
     if (!view.markers.empty()) {
         draws_.push_back(addBoxes(view.markers, instances));
     }

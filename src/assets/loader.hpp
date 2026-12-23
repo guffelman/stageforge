@@ -30,6 +30,7 @@ public:
                    const std::string& source, std::optional<stagekit::JointAnimation> animation);
     void importClip(const std::string& key, const GameFile& clip, const std::filesystem::path& file,
                     const std::filesystem::path& folder);
+    void listArrivals(const std::string& stage, const std::filesystem::path& folder);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
     [[nodiscard]] bool hasGame() const { return hasGame_; }
     [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
@@ -41,6 +42,7 @@ private:
     void loadStage(const std::string& stage, unsigned request);
     void loadCustomStage(const std::filesystem::path& folder,
                          const std::optional<std::vector<Object>>& models, unsigned request);
+    [[nodiscard]] Scene readScene(const std::string& stage, const std::filesystem::path& folder);
     void loadActors(const Scene& scene, unsigned request);
     void loadModel(const ActorModel& model, unsigned request);
     void listActors();

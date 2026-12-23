@@ -1,5 +1,5 @@
 import {KIND_NAMES, KINDS, kindOf, type Kind} from "./kinds";
-import {actorTitle, roomTitle} from "./names";
+import {objectTitle, roomTitle} from "./names";
 import type {ListedObject} from "./protocol";
 
 export type Row =
@@ -12,7 +12,7 @@ export const kindKey = (room: number | null, kind: Kind) => `${roomKey(room)} ${
 export function filterObjects(objects: ListedObject[], search: string): ListedObject[] {
   const words = search.trim().toLowerCase();
   if (words === "") return objects;
-  return objects.filter(({name}) => `${name} ${actorTitle(name)}`.toLowerCase().includes(words));
+  return objects.filter((object) => `${object.name} ${objectTitle(object)}`.toLowerCase().includes(words));
 }
 
 export function treeRows(
@@ -25,7 +25,7 @@ export function treeRows(
   for (const object of objects) {
     const kinds = rooms.get(object.room) ?? new Map<Kind, ListedObject[]>();
     rooms.set(object.room, kinds);
-    const kind = kindOf(object.tag);
+    const kind = kindOf(object);
     const list = kinds.get(kind);
     if (list === undefined) kinds.set(kind, [object]);
     else list.push(object);

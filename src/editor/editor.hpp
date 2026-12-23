@@ -20,6 +20,7 @@ public:
     Editor& operator=(const Editor&) = delete;
 
     void open(const std::string& stage);
+    void follow(const stagekit::ExitRecord& exit);
     std::string create();
     void receive(LoadEvent event);
 
@@ -43,6 +44,7 @@ private:
     Navigator navigator_;
     Handles handles_;
     ObjectTools tools_;
+    std::optional<Arrival> arriving_;
 };
 
 }  // namespace stageforge

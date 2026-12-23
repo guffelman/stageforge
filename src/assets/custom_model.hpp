@@ -15,7 +15,7 @@ namespace stageforge {
 struct CustomModel {
     stagekit::Scene scene;
     ActorData data;
-    std::vector<stagekit::Triangle> triangles;
+    stagekit::Collision collision;
 };
 
 inline constexpr std::string_view kModelPrefix = "model:";

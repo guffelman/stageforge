@@ -13,7 +13,8 @@ namespace {
 constexpr std::string_view kUsage =
     "usage: stageforge [DISC] [--stage NAME | --new] [--projects FOLDER] [--shot FILE.png] "
     "[--select ACTOR] [--tool move|turn|scale] [--version NUMBER] [--hour HOUR] [--seconds TIME] "
-    "[--hover X,Y] [--eye X,Y,Z,YAW,PITCH] [--export] [--play] [--game PROGRAM] [--data FOLDER]\n";
+    "[--hover X,Y] [--eye X,Y,Z,YAW,PITCH] [--solids] [--export] [--play] [--game PROGRAM] [--data "
+    "FOLDER]\n";
 
 template <std::size_t Count>
 std::array<float, Count> numbers(std::string_view name, const std::string& text) {
@@ -31,8 +32,10 @@ std::array<float, Count> numbers(std::string_view name, const std::string& text)
 
 using Reader = void (*)(Options&, const std::string&);
 
-const std::map<std::string_view, bool Options::*> kFlags{
-    {"--new", &Options::create}, {"--export", &Options::exportMod}, {"--play", &Options::play}};
+const std::map<std::string_view, bool Options::*> kFlags{{"--new", &Options::create},
+                                                         {"--solids", &Options::solids},
+                                                         {"--export", &Options::exportMod},
+                                                         {"--play", &Options::play}};
 
 const std::map<std::string_view, Reader> kReaders{
     {"--projects", [](Options& out, const std::string& text) { out.projects = text; }},

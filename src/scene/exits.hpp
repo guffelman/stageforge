@@ -1,0 +1,47 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "scene/scene.hpp"
+
+namespace stageforge {
+
+inline constexpr std::string_view kExitList = "SCLS";
+
+struct Arrival {
+    unsigned room = 0;
+    unsigned spawn = 0;
+
+    bool operator==(const Arrival&) const = default;
+};
+
+[[nodiscard]] bool isExitBox(const Object& object);
+[[nodiscard]] bool isExitHole(const Object& object);
+[[nodiscard]] bool canLead(const Object& object);
+[[nodiscard]] std::optional<std::size_t> exitRow(const Object& object);
+
+[[nodiscard]] Object newExit(const stagekit::ExitRecord& destination);
+[[nodiscard]] Object newArrival();
+[[nodiscard]] unsigned arrivalNumber(const Object& spawn);
+void numberArrival(Object& spawn, const Scene& scene);
+[[nodiscard]] std::vector<Arrival> arrivalsIn(const Scene& scene);
+
+void readDestinations(std::vector<Object>& objects);
+void readDestination(Object& object, const Scene& scene);
+
+// The rows a room's exits need. The game finds a destination by its row, so rows only get added.
+class ExitRows {
+public:
+    explicit ExitRows(std::vector<Object> rows) : rows_(std::move(rows)) {}
+
+    void place(Object& object);
+    [[nodiscard]] std::vector<Object> take() { return std::move(rows_); }
+
+private:
+    std::vector<Object> rows_;
+};
+
+}  // namespace stageforge

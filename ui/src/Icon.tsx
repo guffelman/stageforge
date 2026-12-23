@@ -18,6 +18,9 @@ const PATHS = {
   actor: "M8 1.5l5.5 3v7L8 14.5l-5.5-3v-7zM2.5 4.5L8 7.5l5.5-3M8 7.5v7",
   copy: "M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3",
   remove: "M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.5 9h6l.5-9",
+  solid: "M8 1.5l5.5 3v7L8 14.5l-5.5-3v-7zM2.5 4.5L8 7.5l5.5-3M8 7.5v7M2.5 8L8 11l5.5-3",
+  exit: "M9.5 2.5h-7v11h7M6 8h8M11.5 5.5L14 8l-2.5 2.5",
+  arrival: "M8 1.5a4 4 0 0 1 4 4c0 3-4 6-4 6s-4-3-4-6a4 4 0 0 1 4-4M4.5 14.5h7",
   search: "M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.5 3.5",
 } as const;
 
@@ -30,6 +33,8 @@ export const COLORS = {
   stage: "#8fb573",
   actor: "#4cc0c6",
   remove: "#e0706c",
+  exit: "#f261cc",
+  arrival: "#4dd966",
 };
 
 export default function Icon({name, size = 14, color = COLORS.text}: {name: IconName; size?: number; color?: string}) {

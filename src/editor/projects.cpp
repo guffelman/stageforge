@@ -14,6 +14,20 @@ std::filesystem::path Projects::folder(const std::string& stage) const { return 
 
 std::vector<std::string> Projects::customStages() const { return stageforge::customStages(root_); }
 
+std::vector<std::filesystem::path> Projects::modsBeside(const std::string& stage) const {
+    std::vector<std::filesystem::path> out;
+    if (!std::filesystem::is_directory(root_)) {
+        return out;
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(root_)) {
+        const std::filesystem::path mod = entry.path() / kModFolder;
+        if (entry.path().filename() != stage && std::filesystem::is_directory(mod)) {
+            out.push_back(mod);
+        }
+    }
+    return out;
+}
+
 std::string Projects::create() const {
     for (int number = 1;; ++number) {
         const std::string name = std::format("OWN{:02}", number);

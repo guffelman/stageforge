@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <string_view>
 
+#include "scene/exit_json.hpp"
+#include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
 
 namespace stageforge {
@@ -17,16 +19,19 @@ constexpr std::array<std::string_view, 4> kGameStates{"stopped", "starting", "pl
 
 json orNull(const std::optional<unsigned>& value) { return value ? json(*value) : json(nullptr); }
 
-json listItem(const Object& object, const Scene& scene) {
+json listItem(const Object& object, const Editor& editor) {
     return {{"id", object.id},
             {"name", object.name},
             {"tag", object.tag},
-            {"room", orNull(scene.files()[object.file].room)},
-            {"script", object.script}};
+            {"room", orNull(editor.view().roomOf(object))},
+            {"script", object.script},
+            {"placed", editor.view().hasPlace(object)},
+            {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
+            {"exit", object.exit ? exitToJson(*object.exit) : json(nullptr)}};
 }
 
-json details(const Object& object, const Scene& scene) {
-    json out = listItem(object, scene);
+json details(const Object& object, const Editor& editor) {
+    json out = listItem(object, editor);
     out["params"] = std::format("{:08X}", object.params);
     out["position"] = {object.position.x, object.position.y, object.position.z};
     out["angle"] = object.angle;
@@ -57,6 +62,14 @@ json actorsMessage(const std::vector<ActorEntry>& actors) {
             {{"name", entry.sample.name}, {"uses", entry.uses}, {"stages", entry.stages}});
     }
     return {{"type", "actors"}, {"actors", std::move(items)}};
+}
+
+json arrivalsMessage(const ArrivalList& list) {
+    json arrivals = json::array();
+    for (const Arrival& arrival : list.arrivals) {
+        arrivals.push_back({{"room", arrival.room}, {"spawn", arrival.spawn}});
+    }
+    return {{"type", "arrivals"}, {"stage", list.stage}, {"arrivals", std::move(arrivals)}};
 }
 
 json clipsMessage(const Animations& animations, const std::string& key) {
@@ -94,25 +107,26 @@ json playMessage(const Playtest& playtest) {
             {"problems", playtest.game().problems()}};
 }
 
-json sceneMessage(const Scene& scene) {
+json sceneMessage(const Editor& editor) {
     json objects = json::array();
-    for (const auto& [id, object] : scene.objects()) {
-        objects.push_back(listItem(object, scene));
+    for (const auto& [id, object] : editor.scene().objects()) {
+        objects.push_back(listItem(object, editor));
     }
-    return {{"type", "scene"}, {"stage", scene.stage()}, {"objects", std::move(objects)}};
+    return {{"type", "scene"}, {"stage", editor.scene().stage()}, {"objects", std::move(objects)}};
 }
 
 json stateMessage(Editor& editor) {
     const Object* object = editor.selection().object();
     const History& history = editor.document().history();
     return {{"type", "state"},
-            {"selected", object != nullptr ? details(*object, editor.scene()) : json(nullptr)},
+            {"selected", object != nullptr ? details(*object, editor) : json(nullptr)},
             {"tool", kToolNames[static_cast<std::size_t>(editor.handles().tool())]},
             {"snapping", editor.handles().snapping()},
             {"speed", editor.navigator().camera().speed()},
             {"hour", editor.navigator().hour()},
             {"layer", orNull(editor.view().layer())},
             {"room", orNull(editor.view().rooms().current())},
+            {"solids", editor.view().solids()},
             {"canUndo", history.canUndo()},
             {"canRedo", history.canRedo()},
             {"unsaved", editor.document().unsaved()}};
@@ -125,11 +139,18 @@ std::optional<unsigned> readNumber(const json& in) {
     return in.get<unsigned>();
 }
 
-Object readEdit(Object object, const json& in) {
+Object readEdit(Object object, const json& in, const Scene& scene) {
     object.name = in.value("name", object.name);
     if (in.contains("params")) {
+        const auto row = exitRow(object);
         object.params =
             static_cast<std::uint32_t>(std::stoul(in.at("params").get<std::string>(), nullptr, 16));
+        if (exitRow(object) != row) {
+            readDestination(object, scene);
+        }
+    }
+    if (in.contains("exit") && canLead(object)) {
+        object.exit = readExit(in.at("exit"));
     }
     if (in.contains("position")) {
         const auto position = in.at("position").get<std::array<float, 3>>();

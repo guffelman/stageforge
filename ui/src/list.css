@@ -146,3 +146,11 @@
 .chosen .quiet {
   color: #ffffff;
 }
+
+.dot.exit {
+  background: #f261cc;
+}
+
+.dot.story {
+  background: #8b5f80;
+}

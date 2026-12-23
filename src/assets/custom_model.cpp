@@ -4,9 +4,10 @@ namespace stageforge {
 namespace {
 
 void addTriangles(const stagekit::SceneObject& object, CustomModel& out) {
+    out.collision.surfaces.rows.resize(1);
     for (const stagekit::Mesh& mesh : object.model.meshes) {
         for (std::size_t at = 0; at + 2 < mesh.vertices.size(); at += 3) {
-            stagekit::Triangle& triangle = out.triangles.emplace_back();
+            stagekit::Triangle& triangle = out.collision.triangles.emplace_back();
             for (std::size_t corner = 0; corner < 3; ++corner) {
                 const stagekit::Vec3 point =
                     object.matrix.point(mesh.vertices[at + corner].position);

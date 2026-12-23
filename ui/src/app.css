@@ -304,3 +304,14 @@ body {
 .gap {
   height: 8px;
 }
+
+.legend {
+  position: absolute;
+  left: 54px;
+  bottom: 10px;
+  display: flex;
+  gap: 12px;
+  padding: 5px 10px;
+  background: rgba(27, 28, 31, 0.85);
+  border-radius: 4px;
+}

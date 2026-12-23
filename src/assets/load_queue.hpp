@@ -26,7 +26,7 @@ public:
     explicit LoadQueue(std::function<void()> wake) : wake_(std::move(wake)) {}
 
     void setStage(Task task);
-    void addClip(Task task);
+    void addQuery(Task task);
     void addModel(Task task);
     void cancel();
     void stop();
@@ -50,7 +50,7 @@ private:
     std::mutex mutex_;
     std::condition_variable changed_;
     Task stage_;
-    std::deque<Task> clips_;
+    std::deque<Task> queries_;
     std::vector<Task> models_;
     std::set<std::string> claimed_;
     std::vector<LoadEvent> events_;

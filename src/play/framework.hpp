@@ -23,6 +23,7 @@ struct StartPoint {
 
 struct Launch {
     Mod mod;
+    std::vector<std::filesystem::path> otherMods;
     StartPoint start;
     std::filesystem::path program;
     std::filesystem::path disc;

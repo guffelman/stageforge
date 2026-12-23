@@ -38,6 +38,19 @@ void Navigator::goToStart() {
     }
 }
 
+void Navigator::goToArrival(const Arrival& arrival) {
+    const Object* spawn = findSpawn(scene_, [&](const Object& object) {
+        return view_.roomOf(object) == arrival.room && arrivalNumber(object) == arrival.spawn;
+    });
+    if (spawn == nullptr) {
+        goToStart();
+        return;
+    }
+    view_.setRoom(arrival.room);
+    standAt(*spawn);
+    selection_.set(spawn->id);
+}
+
 void Navigator::goToRoom(unsigned room) {
     showRoom(room);
     const auto inRoom = [&](const Object& object) { return view_.roomOf(object) == room; };
@@ -75,7 +88,7 @@ void Navigator::reveal(ObjectId id) {
 }
 
 void Navigator::frameSelected() {
-    if (const Object* object = selection_.object()) {
+    if (const Object* object = selection_.object(); object != nullptr && view_.hasPlace(*object)) {
         const auto [center, half] = view_.boundingBox(*object);
         stagekit::Bounds bounds;
         bounds.add(center - half);

@@ -11,6 +11,7 @@
 #include "editor/stage_builder.hpp"
 #include "play/framework.hpp"
 #include "scene/history.hpp"
+#include "scene/project_file.hpp"
 
 namespace stageforge {
 
@@ -24,6 +25,10 @@ public:
     void setCustomStage(const StageBuilt& built) { builder_.setStage(folder(), built); }
     Mod save(const IFramework& framework);
     void watchFiles();
+
+    void listArrivals(const std::string& stage) {
+        loader_.listArrivals(stage, projects_.folder(stage));
+    }
 
     ObjectId insert(Object object, std::size_t file);
     void remove(ObjectId id);
@@ -43,11 +48,10 @@ public:
     [[nodiscard]] bool previewing() const { return beforePreview_.has_value(); }
     [[nodiscard]] bool unsaved() const { return history_.unsaved() || animations_.unsaved(); }
     [[nodiscard]] unsigned revision() const { return revision_; }
-    [[nodiscard]] std::optional<std::size_t> findFile(std::string_view list,
-                                                      std::optional<unsigned> room) const;
+    [[nodiscard]] std::size_t roomFile(std::optional<unsigned> room) const;
 
 private:
-    [[nodiscard]] std::filesystem::path projectFile() const { return folder() / "stage.json"; }
+    [[nodiscard]] std::filesystem::path projectFile() const { return folder() / kProjectFile; }
     void apply(Change change);
     void changed();
 
