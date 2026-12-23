@@ -18,16 +18,18 @@ constexpr float kDropHeight = 60;
 constexpr float kAddDistance = 600;
 constexpr float kCopyOffset = 105;
 constexpr float kStepBack = 60;
+constexpr float kMinFlat = 0.1F;
+constexpr float kRoomToSee = 1.2F;
 constexpr float kHalfTurn = 32768;
 
 std::string fullPath(const std::filesystem::path& file) {
     return localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
 }
 
-Object modelFrom(const std::filesystem::path& file, ModelUse use) {
+Object modelFrom(const std::filesystem::path& file, std::string name, ModelUse use) {
     Object out;
     out.tag = kModelList;
-    out.name = file.stem().string();
+    out.name = std::move(name);
     out.model = file.string();
     out.use = use;
     return out;
@@ -41,9 +43,16 @@ void ObjectTools::requireCustom(std::string_view name) const {
     }
 }
 
-void ObjectTools::add(Object object) { place({std::move(object)}); }
+void ObjectTools::add(Object object) { place({std::move(object)}, {}); }
 
-void ObjectTools::place(std::vector<Object> objects, float height) {
+stagekit::Vec3 ObjectTools::inView(float distance, float away) const {
+    const stagekit::Vec3 forward = camera_.forward();
+    const float flat = std::hypot(forward.x, forward.z);
+    const float missing = std::fmax(away - distance * flat, 0.0F) / std::fmax(flat, kMinFlat);
+    return camera_.eye() + forward * distance + stagekit::Vec3{forward.x, 0, forward.z} * missing;
+}
+
+void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     const Ray ray{camera_.eye(), camera_.forward()};
     auto room = view_.rooms().current();
     float distance = kAddDistance;
@@ -52,8 +61,8 @@ void ObjectTools::place(std::vector<Object> objects, float height) {
         distance = hit->distance;
     }
     Object first = objects.front();
-    first.position = ray.origin + ray.direction * std::fmax(distance - kStepBack, 0.0F);
-    first.position.y = floorBelow(first).value_or(first.position.y) + height;
+    first.position = inView(std::fmax(distance - kStepBack, 0.0F), spot.away);
+    first.position.y = floorBelow(first).value_or(first.position.y) + spot.height;
     const stagekit::Vec3 shift = first.position - objects.front().position;
     const std::size_t file = document_.roomFile(room);
     for (Object& object : objects) {
@@ -76,15 +85,21 @@ std::string ObjectTools::modelPath(const std::filesystem::path& file) const {
     return (inside ? local : full).generic_string();
 }
 
-void ObjectTools::addModel(const std::filesystem::path& file, ModelUse use) {
-    add(modelFrom(file, use));
+void ObjectTools::addModel(const std::filesystem::path& file) {
+    add(modelFrom(file, file.stem().string(), ModelUse::Solid));
+}
+
+void ObjectTools::addPiece(const PieceMade& piece) {
+    const ModelUse use = piece.solid ? ModelUse::Solid : ModelUse::Shown;
+    place({modelFrom(piece.file, piece.title, use)},
+          {.height = 0, .away = piece.size * kRoomToSee});
 }
 
 void ObjectTools::addShape(const Shape& shape) {
     requireCustom(shape.name);
-    place({modelFrom(document_.projects().addShape(document_.scene().stage(), shape.file),
-                     shape.use)},
-          shape.height);
+    const auto file = document_.projects().addShape(document_.scene().stage(), shape.file);
+    place({modelFrom(file, std::string(shape.title), shape.use)},
+          {.height = shape.height, .away = 0});
 }
 
 void ObjectTools::addExit() {
@@ -150,7 +165,7 @@ void ObjectTools::copy() {
 
 void ObjectTools::paste() {
     if (canPaste()) {
-        place(clipboard_);
+        place(clipboard_, {});
     }
 }
 

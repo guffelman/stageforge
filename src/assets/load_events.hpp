@@ -49,9 +49,6 @@ struct ArrivalList {
     std::string stage;
     std::vector<Arrival> arrivals;
 };
-struct PieceMade {
-    std::filesystem::path file;
-};
 struct PieceDrawn {};
 struct StageFinished {};
 struct LoadFailed {

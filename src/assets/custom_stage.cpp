@@ -55,6 +55,7 @@ Object readModel(const json& in) {
     out.model = localPath(file.get<std::string>());
     out.name = fs::path(out.model).stem().string();
     if (in.is_object()) {
+        out.name = in.value("name", out.name);
         out.position = readVec3(in.at("position"));
         out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
         out.scale = readVec3(in.at("scale"));
@@ -65,6 +66,7 @@ Object readModel(const json& in) {
 
 json toJson(const Object& object) {
     return {{"file", object.model},
+            {"name", object.name},
             {"use", nameOf(object.use)},
             {"position", {object.position.x, object.position.y, object.position.z}},
             {"angle", object.angle},

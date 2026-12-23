@@ -79,7 +79,7 @@ void Editor::receive(LoadEvent event) {
         [&](ClipLoaded& clip) { document_.animations().setClip(clip); },
         [&](ClipImported& clip) { document_.animations().useFile(clip); },
         [&](PiecePicked& picked) { pieceTool_.setChosen(picked); },
-        [&](PieceMade& piece) { tools_.addModel(piece.file); },
+        [&](PieceMade& piece) { tools_.addPiece(piece); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList&) { shelf_.drawMissing(); },
         [](ActorList&) {},

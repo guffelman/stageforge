@@ -6,6 +6,7 @@
 #include <string>
 
 #include "assets/actor_models.hpp"
+#include "assets/piece_file.hpp"
 #include "assets/room_parts.hpp"
 
 namespace stageforge {
@@ -17,13 +18,21 @@ struct PiecePicked {
     ActorData shown;
 };
 
+struct PieceMade {
+    std::string title;
+    std::filesystem::path file;
+    float size = 0;
+    bool solid = true;
+};
+
 class PieceSource {
 public:
     explicit PieceSource(stagekit::GameData& game) : game_(game) {}
 
     [[nodiscard]] PiecePicked pick(const std::string& stage, const Ray& ray,
                                    const std::set<unsigned>& rooms, Piece chosen);
-    [[nodiscard]] stagekit::Bytes archive(const Piece& piece);
+    [[nodiscard]] PieceData read(const Piece& piece);
+    [[nodiscard]] PieceMade make(const Piece& piece, const std::filesystem::path& file);
     void draw(const Piece& piece, const std::filesystem::path& picture);
 
 private:

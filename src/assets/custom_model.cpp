@@ -50,6 +50,9 @@ CustomModel readModel(const std::filesystem::path& file, const std::string& mode
         out.shape.append(stagekit::shapes::toCollision(object.model), object.matrix);
         object.solid = false;
     }
+    if (out.solid.triangles.empty()) {
+        out.solid = out.shape;
+    }
     for (const stagekit::Triangle& triangle : out.shape.triangles) {
         std::ranges::for_each(triangle.corners,
                               [&](const stagekit::Vec3& corner) { out.data.bounds.add(corner); });

@@ -1,9 +1,8 @@
 #include "assets/piece_source.hpp"
 
-#include "assets/piece_file.hpp"
 #include "scene/game_stage.hpp"
 #include "stagekit/preview/renderer.hpp"
-#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
 
 namespace stageforge {
 namespace {
@@ -64,10 +63,18 @@ PiecePicked PieceSource::pick(const std::string& stage, const Ray& ray,
     return out;
 }
 
-stagekit::Bytes PieceSource::archive(const Piece& piece) {
+PieceData PieceSource::read(const Piece& piece) {
     const RoomParts& source = room(piece.stage, piece.room);
     const stagekit::Matrix place = toOrigin(source.bounds(piece.parts));
-    return writePiece({source.model(piece.parts, place), source.collision(piece.parts, place)});
+    return {source.model(piece.parts, place), source.collision(piece.parts, place)};
+}
+
+PieceMade PieceSource::make(const Piece& piece, const std::filesystem::path& file) {
+    const PieceData data = read(piece);
+    std::filesystem::create_directories(file.parent_path());
+    stagekit::writeFile(file, writePiece(data));
+    const stagekit::Vec3 size = room(piece.stage, piece.room).bounds(piece.parts).size();
+    return {piece.title, file, stagekit::length(size), !data.collision.triangles.empty()};
 }
 
 void PieceSource::draw(const Piece& piece, const std::filesystem::path& picture) {

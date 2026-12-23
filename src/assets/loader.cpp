@@ -127,9 +127,7 @@ void Loader::pickPiece(const Ray& ray, std::set<unsigned> rooms, Piece chosen) {
 
 void Loader::makePiece(const Piece& piece, const fs::path& file) {
     addPieceTask([this, piece, file](unsigned request) {
-        fs::create_directories(file.parent_path());
-        stagekit::writeFile(file, pieces_->archive(piece));
-        queue_.send(request, PieceMade{file});
+        queue_.send(request, pieces_->make(piece, file));
     });
 }
 

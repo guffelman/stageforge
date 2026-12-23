@@ -25,7 +25,8 @@ public:
           camera_(camera) {}
 
     void add(Object object);
-    void addModel(const std::filesystem::path& file, ModelUse use = ModelUse::Solid);
+    void addModel(const std::filesystem::path& file);
+    void addPiece(const PieceMade& piece);
     void addShape(const Shape& shape);
     void addExit();
     void addArrival();
@@ -40,7 +41,13 @@ public:
     std::filesystem::path newScript(std::string_view text);
 
 private:
-    void place(std::vector<Object> objects, float height = 0);
+    struct Spot {
+        float height;
+        float away;
+    };
+
+    void place(std::vector<Object> objects, const Spot& spot);
+    [[nodiscard]] stagekit::Vec3 inView(float distance, float away) const;
     void requireCustom(std::string_view name) const;
     [[nodiscard]] std::string modelPath(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<const Object*> movable() const;
