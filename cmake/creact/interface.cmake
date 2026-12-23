@@ -12,6 +12,8 @@ add_custom_command(
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${_ui}/dist" "${_ui_out}"
     COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_CURRENT_BINARY_DIR}/ui.stamp"
     DEPENDS ${_ui_sources}
+        "${CMAKE_CURRENT_SOURCE_DIR}/data/actor_settings.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/data/items.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/data/names.json"
         "${_ui}/package.json"
         "${_ui}/bun.lock"

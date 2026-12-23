@@ -8,7 +8,6 @@
 
 #include "assets/custom_stage.hpp"
 #include "assets/loader.hpp"
-#include "utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -27,17 +26,16 @@ public:
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files();
 
 private:
-    [[nodiscard]] std::vector<Object> models() const;
+    [[nodiscard]] std::vector<Object> ownObjects() const;
     void rebuild();
-    void readTimes();
 
     Loader& loader_;
     const Scene& scene_;
     std::filesystem::path folder_;
     std::shared_ptr<const CustomStage> stage_;
     std::vector<Object> built_;
-    std::map<std::filesystem::path, FileTime> times_;
-    ModelCache cache_;
+    FileTimes times_;
+    StageCache cache_;
 };
 
 }  // namespace stageforge

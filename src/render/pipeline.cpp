@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-#include "render/instance.hpp"
+#include "scene/instance.hpp"
 #include "shaders/mesh_frag.hpp"
 #include "shaders/mesh_vert.hpp"
 

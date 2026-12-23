@@ -13,7 +13,6 @@ namespace stageforge {
 struct ActorEntry {
     Object sample;
     std::size_t uses = 0;
-    std::vector<std::string> stages;
 };
 
 [[nodiscard]] std::vector<ActorEntry> knownActors();

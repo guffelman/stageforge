@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/hit.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -30,7 +32,7 @@ std::optional<float> heightIn(const Triangle& triangle, const Vec3& point) {
     const float whole = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
     const float v = ((point.x - a.x) * (c.z - a.z) - (c.x - a.x) * (point.z - a.z)) / whole;
     const float w = ((b.x - a.x) * (point.z - a.z) - (point.x - a.x) * (b.z - a.z)) / whole;
-    const bool inside = v >= 0 && w >= 0 && v + w <= 1;
+    const bool inside = v >= -kSeam && w >= -kSeam && v + w <= 1 + kSeam;
     if (!inside) {
         return std::nullopt;
     }

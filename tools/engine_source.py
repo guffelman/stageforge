@@ -13,6 +13,9 @@ TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\{|\}|,|[^,{}"]+')
 INTEGER = re.compile(r"^-?(?:0[xX][0-9a-fA-F]+|\d+)[uUlL]*$")
 CAST = re.compile(r"^\(\s*(?:const\s+)?(?:unsigned\s+)?\w+\s*\**\s*\)\s*(?=[\w(\"-])")
 
+OBJECT_NAME = re.compile(r'OBJNAME\("([^"]+)",\s*fpcNm_(\w+)_e,\s*(-?\w+)\)')
+PROFILE = re.compile(r"g_profile_(\w+)\s*=\s*\{(.*?)\};", re.S)
+
 
 def strip_comments(text):
     pattern = r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/'
@@ -115,6 +118,26 @@ def read_tables(text):
         else:
             out[match[1]] = text[start : text.find(";", start)].strip()
     return out
+
+
+def source_paths(engine):
+    named, listed = {}, {}
+    for path in sorted((engine / "src/d").rglob("*.cpp")):
+        text = path.read_text(errors="replace")
+        for name, body in PROFILE.findall(text):
+            named.setdefault(name.lower(), path)
+            process = re.search(r"fpcNm_(\w+)_e", body)
+            if process:
+                listed.setdefault(process[1].lower(), path)
+    return {**listed, **named}
+
+
+def actor_names(engine):
+    text = strip_comments((engine / "src/d/d_stage.cpp").read_text(errors="replace"))
+    names = {}
+    for name, process, _ in OBJECT_NAME.findall(text):
+        names.setdefault(name, process)
+    return names
 
 
 class Resources:

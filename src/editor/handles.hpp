@@ -1,50 +1,58 @@
 #pragma once
 
 #include <optional>
+#include <variant>
 #include <vector>
 
+#include "editor/box_select.hpp"
 #include "editor/document.hpp"
 #include "editor/drag.hpp"
+#include "editor/picker.hpp"
+#include "editor/pointer_tool.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 
 namespace stageforge {
 
-struct Pointer {
-    Ray ray;
-    bool snap = false;
-};
-
-class Handles {
+class Handles final : public IPointerTool {
 public:
-    Handles(Document& document, const SceneView& view, Selection& selection, const Camera& camera)
-        : document_(document), view_(view), selection_(selection), camera_(camera) {}
+    Handles(Document& document, const SceneView& view, const Picker& picker, Selection& selection,
+            const Camera& camera)
+        : document_(document),
+          view_(view),
+          picker_(picker),
+          selection_(selection),
+          camera_(camera) {}
 
     void setTool(Tool tool) { tool_ = tool; }
     void setSnapping(bool on) { snapping_ = on; }
 
-    void hover(const Pointer& pointer);
-    bool press(const Pointer& pointer);
-    void drag(const Pointer& pointer);
-    void release();
-    void reset();
+    void hover(const Pointer& pointer) override;
+    void press(const Pointer& pointer) override;
+    void drag(const Pointer& pointer) override;
+    void release() override;
+    void reset() override;
 
     [[nodiscard]] Tool tool() const { return tool_; }
     [[nodiscard]] bool snapping() const { return snapping_; }
-    [[nodiscard]] bool dragging() const { return drag_.has_value(); }
-    [[nodiscard]] std::vector<Instance> instances() const;
+    [[nodiscard]] bool dragging() const override { return gesture_.index() != 0; }
+    [[nodiscard]] std::optional<ScreenBox> box() const;
+    [[nodiscard]] std::vector<Instance> instances() const override;
 
 private:
     [[nodiscard]] std::optional<Gizmo> gizmo() const;
+    void pick(const Pointer& pointer);
+    void moveObjects(const Drag& drag, const Pointer& pointer);
 
     Document& document_;
     const SceneView& view_;
+    const Picker& picker_;
     Selection& selection_;
     const Camera& camera_;
     Tool tool_ = Tool::Move;
     bool snapping_ = false;
     std::optional<Handle> hovered_;
-    std::optional<Drag> drag_;
+    std::variant<std::monostate, Drag, BoxSelect> gesture_;
 };
 
 }  // namespace stageforge

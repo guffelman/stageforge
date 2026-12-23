@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-#include "app/commands.hpp"
+#include "app/headless_run.hpp"
 #include "app/window.hpp"
 #include "stagekit/utility/process.hpp"
 
@@ -13,7 +13,7 @@ int main(int count, char** arguments) {
             stageforge::Options::parse({arguments, static_cast<std::size_t>(count)});
         stageforge::Window window(options);
         if (options.hidden()) {
-            return stageforge::Commands(window, options).run();
+            return stageforge::HeadlessRun(window, options).run();
         }
         window.run();
         return 0;

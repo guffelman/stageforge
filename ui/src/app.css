@@ -28,6 +28,8 @@ body {
 }
 
 .toolbar {
+  position: relative;
+  z-index: 10;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -151,6 +153,13 @@ body {
   background: var(--accent);
 }
 
+.select-box {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgba(63, 127, 224, 0.18);
+  border: 1px solid var(--accent);
+}
+
 .view-note {
   position: absolute;
   right: 10px;
@@ -203,13 +212,13 @@ body {
   width: 36px;
 }
 
-.time-track {
+.slider {
   position: relative;
   height: 22px;
   cursor: pointer;
 }
 
-.time-line {
+.slider-line {
   position: absolute;
   left: 0;
   right: 0;
@@ -219,7 +228,7 @@ body {
   border-radius: 2px;
 }
 
-.time-thumb {
+.slider-thumb {
   position: absolute;
   top: 5px;
   width: 11px;
@@ -229,27 +238,11 @@ body {
 }
 
 .versions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  position: relative;
 }
 
-.version {
-  min-width: 14px;
-  padding: 3px 5px;
-  border-radius: 3px;
-  color: var(--quiet);
-  text-align: center;
-  cursor: pointer;
-}
-
-.version:hover {
-  background: var(--raised);
-}
-
-.version.active {
-  background: var(--accent);
-  color: #ffffff;
+.versions .menu-items {
+  top: 30px;
 }
 
 .tip {
@@ -294,6 +287,20 @@ body {
   background: var(--raised);
 }
 
+.room-all {
+  padding: 2px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.room-all:hover {
+  background: var(--raised);
+}
+
+.room-all.active {
+  background: var(--accent);
+}
+
 .room-name {
   max-width: 220px;
   overflow: hidden;
@@ -303,4 +310,15 @@ body {
 
 .gap {
   height: 8px;
+}
+
+.legend {
+  position: absolute;
+  left: 54px;
+  bottom: 10px;
+  display: flex;
+  gap: 12px;
+  padding: 5px 10px;
+  background: rgba(27, 28, 31, 0.85);
+  border-radius: 4px;
 }

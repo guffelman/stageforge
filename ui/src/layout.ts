@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 
 import type {Send} from "./protocol";
 
+const MENU_BAR = 24;
 const TOOLBAR = 38;
 const STATUS = 24;
 const SPLITTER = 4;
@@ -11,7 +12,7 @@ const MIN_VIEW = 240;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, Math.max(low, high)));
 
-export function useLayout(send: Send) {
+export function useLayout(send: Send, menuBar: boolean) {
   const [size, setSize] = useState({width: window.innerWidth, height: window.innerHeight});
   const [left, setLeft] = useState(250);
   const [right, setRight] = useState(290);
@@ -23,9 +24,9 @@ export function useLayout(send: Send) {
   }, []);
 
   const x = left + SPLITTER;
-  const y = TOOLBAR;
+  const y = TOOLBAR + (menuBar ? MENU_BAR : 0);
   const width = size.width - left - right - SPLITTER * 2;
-  const height = size.height - TOOLBAR - STATUS - bottom - SPLITTER;
+  const height = size.height - y - STATUS - bottom - SPLITTER;
   useEffect(() => send({type: "viewport", x, y, width, height}), [send, x, y, width, height]);
 
   return {
@@ -36,6 +37,6 @@ export function useLayout(send: Send) {
     view: {x, y, width, height},
     setLeft: (value: number) => setLeft(clamp(value, MIN_DOCK, size.width - right - MIN_VIEW)),
     setRight: (value: number) => setRight(clamp(value, MIN_DOCK, size.width - left - MIN_VIEW)),
-    setBottom: (value: number) => setBottom(clamp(value, MIN_BOTTOM, size.height - TOOLBAR - STATUS - MIN_VIEW)),
+    setBottom: (value: number) => setBottom(clamp(value, MIN_BOTTOM, size.height - y - STATUS - MIN_VIEW)),
   };
 }

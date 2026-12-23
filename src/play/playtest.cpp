@@ -1,22 +1,45 @@
 #include "play/playtest.hpp"
 
 #include <algorithm>
+#include <iostream>
 #include <nlohmann/json.hpp>
 #include <utility>
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
 
 namespace stageforge {
 
 using nlohmann::json;
 namespace fs = std::filesystem;
+namespace {
+
+fs::path defaultProgram(const IFramework& framework) {
+    for (const fs::path& path : framework.defaultPaths()) {
+        try {
+            if (fs::exists(path)) {
+                return framework.findProgram(path);
+            }
+        } catch (const stagekit::Error& error) {
+            std::cerr << error.what() << '\n';
+        }
+    }
+    return {};
+}
+
+}  // namespace
 
 Playtest::Playtest(Frameworks frameworks, PlayPaths paths)
     : frameworks_(std::move(frameworks)),
       paths_(std::move(paths)),
       framework_(frameworks_.at(0).get()) {
-    read();
+    try {
+        read();
+    } catch (const std::exception& error) {
+        programs_.clear();
+        std::cerr << settingsFile().string() << ": " << error.what() << '\n';
+    }
 }
 
 fs::path Playtest::program() const {
@@ -27,12 +50,7 @@ fs::path Playtest::program() const {
     if (known != programs_.end() && fs::is_regular_file(known->second)) {
         return known->second;
     }
-    for (const fs::path& path : framework_->defaultPaths()) {
-        if (fs::exists(path)) {
-            return framework_->findProgram(path);
-        }
-    }
-    return {};
+    return defaultProgram(*framework_);
 }
 
 void Playtest::setFramework(const std::string& id) {
@@ -52,8 +70,9 @@ void Playtest::setProgram(const fs::path& chosen) {
     write();
 }
 
-void Playtest::start(Mod mod, const StartPoint& from, const fs::path& program) {
-    game_.start(*framework_, {std::move(mod), from, program, paths_.disc,
+void Playtest::start(Mod mod, std::vector<fs::path> otherMods, const StartPoint& from,
+                     const fs::path& program) {
+    game_.start(*framework_, {std::move(mod), std::move(otherMods), from, program, paths_.disc,
                               paths_.data / "play" / framework_->id()});
 }
 
@@ -71,9 +90,8 @@ void Playtest::read() {
 }
 
 void Playtest::write() const {
-    stagekit::writeText(
-        settingsFile(),
-        json{{"framework", framework_->id()}, {"programs", programs_}}.dump(2) + "\n");
+    const json out{{"framework", framework_->id()}, {"programs", programs_}};
+    replaceText(settingsFile(), out.dump(2) + "\n");
 }
 
 }  // namespace stageforge

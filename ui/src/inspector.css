@@ -19,6 +19,10 @@
   padding: 7px 8px;
 }
 
+.section {
+  flex-shrink: 0;
+}
+
 .section-head {
   display: flex;
   align-items: center;
@@ -65,4 +69,14 @@
 .problem {
   color: #e98a80;
   overflow-wrap: anywhere;
+}
+
+.setting {
+  color: var(--quiet);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

@@ -5,7 +5,9 @@ export default function TextField({value, onCommit}: {value: string; onCommit: (
   useEffect(() => setDraft(value), [value]);
 
   const commit = () => {
-    if (draft !== value) onCommit(draft);
+    if (draft === value) return;
+    setDraft(value);
+    onCommit(draft);
   };
 
   return (

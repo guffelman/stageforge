@@ -21,10 +21,12 @@ constexpr std::string_view kErrorMark = "[error] ";
 constexpr std::string_view kLuauMark = "[luau] ";
 constexpr std::string_view kNotLoadedMark = " was not loaded: ";
 
+#if !defined(_WIN32)
 fs::path homeFolder() {
     const char* home = std::getenv("HOME");
     return home != nullptr ? fs::path(home) : fs::path();
 }
+#endif
 
 #if defined(__APPLE__)
 constexpr std::string_view kApplicationData = "Library/Application Support";
@@ -73,12 +75,6 @@ void configure(const fs::path& data) {
 
 }  // namespace
 
-Frameworks builtInFrameworks() {
-    Frameworks out;
-    out.push_back(std::make_unique<CourageReborn>());
-    return out;
-}
-
 ScriptTemplates CourageReborn::templates() const {
     return {courage::kActorTemplate, courage::kStageTemplate};
 }
@@ -112,6 +108,9 @@ stagekit::Command CourageReborn::prepare(const Launch& launch) const {
     }
     const fs::path mods = data / "mods";
     fs::remove_all(mods);
+    for (const fs::path& other : launch.otherMods) {
+        courage::installMod(other, mods);
+    }
     writeMod(launch.mod, mods / courage::modId(launch.mod));
     courage::writeStartMod(launch.mod.stage, launch.start, mods);
     configure(data);
@@ -134,7 +133,7 @@ std::optional<Report> CourageReborn::parseLog(std::string_view line) const {
         if (text.starts_with(kLuauMark)) {
             return Report{Report::Kind::Problem, std::string(text.substr(kLuauMark.size()))};
         }
-        if (text.starts_with("[Stageforge")) {
+        if (text.starts_with(std::format("[{}", courage::kIdPrefix))) {
             return Report{Report::Kind::Problem, std::string(text.substr(text.find(']') + 2))};
         }
     }

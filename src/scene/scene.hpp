@@ -3,19 +3,29 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "scene/model_use.hpp"
+#include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/bytes.hpp"
 #include "stagekit/utility/math.hpp"
 
 namespace stageforge {
 
+class Land;
+struct StageLight;
+
 using ObjectId = std::uint32_t;
 
 inline constexpr std::string_view kModelList = "MODL";
+inline constexpr std::string_view kLightList = "LIGHT";
+inline constexpr std::string_view kExitList = "SCLS";
+inline constexpr std::string_view kSpawnList = "PLYR";
+inline constexpr std::string_view kScaledList = "SCOB";
 
 struct Object {
     ObjectId id = 0;
@@ -29,10 +39,18 @@ struct Object {
     std::uint16_t setId = 0xFFFF;
     stagekit::Vec3 scale{1, 1, 1};
     std::string model;
+    ModelUse use = ModelUse::Solid;
+    std::shared_ptr<const Land> land;
+    std::shared_ptr<const StageLight> light;
     std::string script;
+    std::optional<stagekit::ExitRecord> exit;
 
-    [[nodiscard]] bool isSpawn() const { return tag == "PLYR"; }
+    [[nodiscard]] bool isSpawn() const { return tag == kSpawnList; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
+    [[nodiscard]] bool isLight() const { return tag == kLightList; }
+    [[nodiscard]] bool isExitRow() const { return tag == kExitList; }
+    [[nodiscard]] bool isOwn() const { return isModel() || isLight(); }
+    [[nodiscard]] bool isFixed() const { return isExitRow() || isLight(); }
     [[nodiscard]] stagekit::Placement placement() const;
     bool operator==(const Object&) const = default;
 };

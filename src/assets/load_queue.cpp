@@ -10,9 +10,15 @@ void LoadQueue::setStage(Task task) {
     changed_.notify_one();
 }
 
-void LoadQueue::addClip(Task task) {
+void LoadQueue::setDraft(Task task) {
     const std::scoped_lock lock(mutex_);
-    clips_.push_back(std::move(task));
+    draft_ = std::move(task);
+    changed_.notify_one();
+}
+
+void LoadQueue::addQuery(Task task) {
+    const std::scoped_lock lock(mutex_);
+    queries_.push_back(std::move(task));
     changed_.notify_one();
 }
 
@@ -25,7 +31,8 @@ void LoadQueue::addModel(Task task) {
 void LoadQueue::cancel() {
     const std::scoped_lock lock(mutex_);
     stage_ = nullptr;
-    clips_.clear();
+    draft_ = nullptr;
+    queries_.clear();
     models_.clear();
     claimed_.clear();
     ++request_;
@@ -42,7 +49,9 @@ void LoadQueue::stop() {
     changed_.notify_one();
 }
 
-bool LoadQueue::pending() const { return stage_ || !clips_.empty() || !models_.empty(); }
+bool LoadQueue::pending() const {
+    return draft_ || stage_ || !queries_.empty() || !models_.empty();
+}
 
 std::optional<LoadQueue::Job> LoadQueue::next(bool wait) {
     std::unique_lock lock(mutex_);
@@ -53,11 +62,13 @@ std::optional<LoadQueue::Job> LoadQueue::next(bool wait) {
         return std::nullopt;
     }
     Task task;
-    if (stage_) {
+    if (draft_) {
+        task = std::exchange(draft_, nullptr);
+    } else if (stage_) {
         task = std::exchange(stage_, nullptr);
-    } else if (!clips_.empty()) {
-        task = std::move(clips_.front());
-        clips_.pop_front();
+    } else if (!queries_.empty()) {
+        task = std::move(queries_.front());
+        queries_.pop_front();
     } else {
         task = std::move(models_.back());
         models_.pop_back();

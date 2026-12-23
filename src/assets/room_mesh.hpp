@@ -63,7 +63,8 @@ struct MeshData {
 struct RoomData {
     unsigned room = 0;
     MeshData mesh;
-    std::vector<stagekit::Triangle> solid;
+    stagekit::Collision collision;
+    MeshData solid;
 };
 
 [[nodiscard]] std::array<std::int8_t, 4> packNormal(const stagekit::Vec3& normal);

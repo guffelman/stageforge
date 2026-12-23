@@ -1,7 +1,5 @@
 #include "assets/sky_models.hpp"
 
-#include <format>
-
 #include "stagekit/formats/layout.hpp"
 
 namespace stageforge {
@@ -31,17 +29,28 @@ bool showsSun(const stagekit::Archive& archive) {
 
 }  // namespace
 
-std::optional<SkyData> loadSky(stagekit::GameData& game, const std::string& stage) {
-    const std::string path = std::format("/res/Stage/{}/STG_00.arc", stage);
-    const stagekit::Archive& archive = game.archive(path);
-    if (archive.find(kDome) == nullptr) {
-        return std::nullopt;
-    }
-    const auto part = [&](std::string_view file) { return skyMesh(game.model(path, file, stage)); };
+bool hasSky(const stagekit::Archive& archive) { return archive.find(kDome) != nullptr; }
+
+SkyData readSky(const stagekit::Archive& archive) {
+    const auto part = [&](std::string_view file) {
+        return skyMesh(stagekit::Model::read(archive.get(file)));
+    };
     SkyData out{part(kDome), part("vrbox_kasumim.bmd"), part("vrbox_kumo.bmd"), std::nullopt};
-    if (archive.find("vrbox_sun.bmd") != nullptr && showsSun(archive)) {
+    if (archive.find("vrbox_sun.bmd") != nullptr) {
         out.sun = part("vrbox_sun.bmd");
         out.sun->addUvAnimation(stagekit::TextureAnimation::read(archive.get("vrbox_sun.btk")), 0);
+    }
+    return out;
+}
+
+std::optional<SkyData> loadSky(stagekit::GameData& game, const std::string& stage) {
+    const stagekit::Archive& archive = game.archive(stagekit::stageArchive(stage));
+    if (!hasSky(archive)) {
+        return std::nullopt;
+    }
+    SkyData out = readSky(archive);
+    if (!showsSun(archive)) {
+        out.sun.reset();
     }
     return out;
 }

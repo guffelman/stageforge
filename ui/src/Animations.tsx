@@ -4,8 +4,6 @@ import type {Clip, Clips, Send} from "./protocol";
 import Section from "./Section";
 import {Tip, useTip} from "./Tip";
 
-const ROW = 22;
-const MOST_ROWS = 8;
 const FRAMES_PER_SECOND = 30;
 
 const pathOf = ({archive, file}: Clip) => `${archive}/${file}`;
@@ -30,7 +28,7 @@ export default function Animations({clips, send}: {clips: Clips; send: Send}) {
   return (
     <Section title={`Animation (${clips.clips.length})`}>
       <div className="well" onMouseLeave={hide}>
-        <List items={clips.clips} height={Math.min(clips.clips.length, MOST_ROWS) * ROW} keyOf={pathOf}>
+        <List items={clips.clips} keyOf={pathOf}>
           {(clip) => (
             <div
               {...tipProps(`${stemOf(clip.file)}, ${clip.loops ? "loops" : "plays once"}`)}
@@ -49,7 +47,7 @@ export default function Animations({clips, send}: {clips: Clips; send: Send}) {
       {playing !== undefined && playing.source !== null && <span className="quiet">{sourceLabel(playing.source)}</span>}
       {clips.motions.length > 1 && (
         <div className="well">
-          <List items={clips.motions} height={Math.min(clips.motions.length, MOST_ROWS) * ROW} keyOf={(name) => name}>
+          <List items={clips.motions} keyOf={(name) => name}>
             {(name) => (
               <div
                 className={name === motion ? "line clip chosen" : "line clip"}

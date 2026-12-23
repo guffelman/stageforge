@@ -1,11 +1,13 @@
 #include "editor/document.hpp"
 
+#include <algorithm>
 #include <utility>
 
-#include "scene/layout_patch.hpp"
+#include "assets/land_file.hpp"
+#include "assets/stage_file.hpp"
+#include "scene/exits.hpp"
 #include "scene/project_file.hpp"
 #include "scene/scripts.hpp"
-#include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -30,7 +32,7 @@ void Document::setScene(Scene scene) {
     scene_ = original_;
     history_ = {};
     builder_.clear();
-    beforePreview_.reset();
+    beforePreview_.clear();
     readable_ = false;
     animations_.open(folder(), {});
     ++revision_;
@@ -38,7 +40,7 @@ void Document::setScene(Scene scene) {
 
 void Document::loadChanges() {
     Project project;
-    if (!scene_.stage().empty() && std::filesystem::exists(projectFile())) {
+    if (isOpen() && std::filesystem::exists(projectFile())) {
         project = loadProject(scene_, projectFile());
         scene_.replace(project.change.before, project.change.after);
         loader_.requestModels(project.change.after);
@@ -47,10 +49,20 @@ void Document::loadChanges() {
     readable_ = true;
 }
 
-Mod Document::save(const IFramework& framework) {
-    if (scene_.stage().empty()) {
+void Document::requireOpen() const {
+    if (!isOpen()) {
         stagekit::fail("open a stage first");
     }
+}
+
+void Document::requireCustom(std::string_view name) const {
+    if (!isCustom()) {
+        stagekit::fail("make a new stage first, then add {} to it", name);
+    }
+}
+
+Mod Document::save(const IFramework& framework) {
+    requireOpen();
     if (!readable_) {
         stagekit::fail("{} could not be read, and saving would replace it", projectFile().string());
     }
@@ -68,7 +80,7 @@ Mod Document::save(const IFramework& framework) {
     mod.overrides = mod.isNew ? builder_.files() : exportLayouts(scene_);
     mod.overrides.merge(animations_.files());
     readScripts(folder(), scene_, mod);
-    framework.writeMod(mod, folder() / "mod");
+    framework.writeMod(mod, modFolder());
     return mod;
 }
 
@@ -88,50 +100,72 @@ void Document::apply(Change change) {
     changed();
 }
 
-ObjectId Document::insert(Object object, std::size_t file) {
+std::vector<ObjectId> Document::insert(std::vector<Object> objects) {
     finishPreview();
-    const ObjectId id = scene_.nextId();
-    object.id = id;
-    object.file = file;
-    object.slot.reset();
-    apply({{}, {std::move(object)}});
-    return id;
-}
-
-void Document::remove(ObjectId id) {
-    finishPreview();
-    if (const Object* object = scene_.find(id)) {
-        apply({{*object}, {}});
+    std::vector<Object> added;
+    std::vector<ObjectId> ids;
+    for (Object& object : objects) {
+        object.id = scene_.nextId();
+        object.slot.reset();
+        if (object.isSpawn()) {
+            numberArrival(object, scene_, added);
+        }
+        if (object.land) {
+            projects_.addPaints(scene_.stage());
+            object.model = freeLandFile(scene_, added);
+        }
+        ids.push_back(object.id);
+        added.push_back(std::move(object));
     }
+    apply({{}, std::move(added)});
+    return ids;
 }
 
-void Document::edit(const Object& after) {
+void Document::remove(const std::vector<const Object*>& objects) {
+    std::vector<Object> before;
+    for (const Object* object : objects) {
+        before.push_back(*object);
+    }
+    finishPreview();
+    apply({std::move(before), {}});
+}
+
+void Document::edit(const std::vector<Object>& after) {
     preview(after);
     finishPreview();
 }
 
-void Document::preview(const Object& after) {
-    if (beforePreview_ && beforePreview_->id != after.id) {
+std::vector<Object> Document::current(const std::vector<Object>& objects) const {
+    std::vector<Object> out;
+    for (const Object& object : objects) {
+        if (const Object* found = scene_.find(object.id)) {
+            out.push_back(*found);
+        }
+    }
+    return out;
+}
+
+void Document::preview(const std::vector<Object>& after) {
+    if (!std::ranges::equal(beforePreview_, after, {}, &Object::id, &Object::id)) {
         finishPreview();
     }
-    const Object* current = scene_.find(after.id);
-    if (current == nullptr || *current == after) {
+    std::vector<Object> before = current(after);
+    if (before.size() != after.size() || before == after) {
         return;
     }
-    if (!beforePreview_) {
-        beforePreview_ = *current;
+    if (beforePreview_.empty()) {
+        beforePreview_ = std::move(before);
     }
-    loader_.requestModels({after});
-    scene_.replace({after}, {after});
+    loader_.requestModels(after);
+    scene_.replace(after, after);
     ++revision_;
 }
 
 void Document::finishPreview() {
-    if (const auto before = std::exchange(beforePreview_, std::nullopt)) {
-        const Object after = *scene_.find(before->id);
-        if (after != *before) {
-            apply({{*before}, {after}});
-        }
+    std::vector<Object> before = std::exchange(beforePreview_, {});
+    std::vector<Object> after = current(before);
+    if (after != before) {
+        apply({std::move(before), std::move(after)});
     }
 }
 
@@ -148,25 +182,19 @@ void Document::redo() {
 }
 
 std::filesystem::path Document::stageScript(std::string_view text) {
-    if (scene_.stage().empty()) {
-        stagekit::fail("open a stage first");
-    }
+    requireOpen();
     createStageScript(folder(), text);
     return scriptFile(folder(), kStageScript);
 }
 
-std::optional<std::size_t> Document::findFile(std::string_view list,
-                                              std::optional<unsigned> room) const {
-    for (std::size_t file = 0; file < scene_.files().size(); ++file) {
-        const LayoutFile& layout = scene_.files()[file];
-        if (!layout.room || (room && layout.room != room)) {
-            continue;
-        }
-        if (list == kModelList || stagekit::Layout::read(layout.original).find(list) != nullptr) {
-            return file;
-        }
+std::size_t Document::roomFile(std::optional<unsigned> room) const {
+    const auto found = std::ranges::find_if(scene_.files(), [&](const LayoutFile& file) {
+        return file.room && (!room || file.room == room);
+    });
+    if (found == scene_.files().end()) {
+        stagekit::fail("open a stage first");
     }
-    return std::nullopt;
+    return static_cast<std::size_t>(found - scene_.files().begin());
 }
 
 }  // namespace stageforge

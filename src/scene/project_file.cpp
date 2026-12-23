@@ -1,13 +1,16 @@
 #include "scene/project_file.hpp"
 
 #include <algorithm>
-#include <array>
 #include <format>
 #include <nlohmann/json.hpp>
 
+#include "scene/exit_json.hpp"
+#include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/json_numbers.hpp"
+#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -31,15 +34,13 @@ json toJson(const Object& object, const Scene& scene) {
     if (!object.script.empty()) {
         out["script"] = object.script;
     }
+    if (object.exit) {
+        out["exit"] = exitToJson(*object.exit);
+    }
     if (object.slot) {
         out["slot"] = *object.slot;
     }
     return out;
-}
-
-stagekit::Vec3 readVec3(const json& in) {
-    const auto [x, y, z] = in.get<std::array<float, 3>>();
-    return {x, y, z};
 }
 
 Object readObject(const json& in, const Scene& scene) {
@@ -53,17 +54,21 @@ Object readObject(const json& in, const Scene& scene) {
     }
     out.file = static_cast<std::size_t>(file - scene.files().begin());
     out.name = in.at("name").get<std::string>();
-    out.params =
-        static_cast<std::uint32_t>(std::stoul(in.at("params").get<std::string>(), nullptr, 16));
+    out.params = readParams(in.at("params"));
     out.position = readVec3(in.at("position"));
-    out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
-    out.setId = in.at("setId").get<std::uint16_t>();
+    out.angle = readAngle(in.at("angle"));
+    out.setId = checkedNumber<std::uint16_t>(in.at("setId"));
     if (in.contains("scale")) {
         out.scale = readVec3(in.at("scale"));
     }
     out.script = in.value("script", "");
     if (in.contains("slot")) {
-        out.slot = in.at("slot").get<std::size_t>();
+        out.slot = checkedNumber<std::uint32_t>(in.at("slot"));
+    }
+    if (in.contains("exit")) {
+        out.exit = readExit(in.at("exit"));
+    } else {
+        readDestination(out, scene);
     }
     return out;
 }
@@ -114,7 +119,7 @@ void saveProject(const Scene& original, const Scene& scene, const Swaps& swaps,
     json added = json::array();
     json removed = json::array();
     for (const auto& [id, object] : scene.objects()) {
-        if (object.isModel()) {
+        if (object.isOwn()) {
             continue;
         }
         const Object* before = original.find(id);
@@ -125,16 +130,13 @@ void saveProject(const Scene& original, const Scene& scene, const Swaps& swaps,
         }
     }
     for (const auto& [id, object] : original.objects()) {
-        if (!object.isModel() && scene.find(id) == nullptr) {
+        if (!object.isOwn() && scene.find(id) == nullptr) {
             removed.push_back(toJson(object, original));
         }
     }
     const json out{{"version", kVersion}, {"stage", scene.stage()}, {"changed", changed},
                    {"added", added},      {"removed", removed},     {"animations", toJson(swaps)}};
-    std::filesystem::create_directories(file.parent_path());
-    const std::filesystem::path draft = file.string() + ".new";
-    stagekit::writeText(draft, out.dump(2) + "\n");
-    std::filesystem::rename(draft, file);
+    replaceText(file, out.dump(2) + "\n");
 }
 
 Project loadProject(Scene& scene, const std::filesystem::path& file) {
@@ -157,10 +159,22 @@ Project loadProject(Scene& scene, const std::filesystem::path& file) {
     }
     for (const json& item : in.at("added")) {
         Object object = readObject(item, scene);
+        if (object.isExitRow()) {
+            stagekit::fail("the project adds an exit with no box or door");
+        }
         object.id = scene.nextId();
+        object.slot.reset();
         out.after.push_back(std::move(object));
     }
     return project;
+}
+
+Scene withChanges(Scene scene, const std::filesystem::path& folder) {
+    if (std::filesystem::exists(folder / kProjectFile)) {
+        const Project project = loadProject(scene, folder / kProjectFile);
+        scene.replace(project.change.before, project.change.after);
+    }
+    return scene;
 }
 
 std::map<std::string, stagekit::Bytes> exportLayouts(const Scene& scene) {

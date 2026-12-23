@@ -2,15 +2,16 @@ import {useState, type ReactNode} from "react";
 
 const ROW = 22;
 const OVERSCAN = 6;
+const MOST_ROWS = 8;
 
 interface Props<T> {
   items: readonly T[];
-  height: number;
+  height?: number;
   keyOf: (item: T) => string | number;
   children: (item: T) => ReactNode;
 }
 
-export default function List<T>({items, height, keyOf, children}: Props<T>) {
+export default function List<T>({items, height = Math.min(items.length, MOST_ROWS) * ROW, keyOf, children}: Props<T>) {
   const [top, setTop] = useState(0);
   const first = Math.max(0, Math.floor(top / ROW) - OVERSCAN);
   const last = Math.ceil((top + height) / ROW) + OVERSCAN;

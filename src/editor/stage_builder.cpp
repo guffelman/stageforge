@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "assets/stage_file.hpp"
+
 namespace stageforge {
 
 void StageBuilder::clear() {
@@ -13,37 +15,29 @@ void StageBuilder::setStage(const std::filesystem::path& folder, const StageBuil
     folder_ = folder;
     stage_ = built.stage;
     if (built.scene) {
-        built_ = models();
+        built_ = ownObjects();
+        times_ = built.stage->times;
     }
-    readTimes();
 }
 
-std::vector<Object> StageBuilder::models() const {
+std::vector<Object> StageBuilder::ownObjects() const {
     std::vector<Object> out;
     for (const auto& [id, object] : scene_.objects()) {
-        if (object.isModel()) {
+        if (object.isOwn()) {
             out.push_back(object);
         }
     }
     return out;
 }
 
-void StageBuilder::readTimes() {
-    times_.clear();
-    for (const Object& model : models()) {
-        const std::filesystem::path file = folder_ / model.model;
-        times_[file] = fileTime(file);
-    }
-}
-
 void StageBuilder::rebuild() {
-    built_ = models();
+    built_ = ownObjects();
+    times_ = modelTimes(folder_, built_);
     loader_.rebuild(folder_, built_);
-    readTimes();
 }
 
 void StageBuilder::rebuildIfChanged() {
-    if (stage_ && models() != built_) {
+    if (stage_ && ownObjects() != built_) {
         rebuild();
     }
 }
@@ -58,10 +52,10 @@ void StageBuilder::watch() {
     }
 }
 
-void StageBuilder::save() const { writeModels(folder_, models()); }
+void StageBuilder::save() const { writeOwnObjects(folder_, ownObjects()); }
 
 std::map<std::string, stagekit::Bytes> StageBuilder::files() {
-    return exportFiles(buildStage(folder_, models(), cache_), scene_);
+    return exportFiles(buildStage(folder_, ownObjects(), cache_), scene_);
 }
 
 }  // namespace stageforge

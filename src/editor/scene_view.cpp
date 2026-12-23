@@ -1,96 +1,85 @@
 #include "editor/scene_view.hpp"
 
-#include <algorithm>
-#include <array>
 #include <cmath>
-#include <limits>
 #include <utility>
 
-#include "editor/gizmo.hpp"
+#include "scene/angles.hpp"
+#include "scene/exits.hpp"
+#include "scene/stage_light.hpp"
 
 namespace stageforge {
 namespace {
 
 using stagekit::Vec3;
-using Tint = std::array<float, 4>;
 
 constexpr float kMarkerHalf = 35;
 constexpr float kHiddenMarkerHalf = 18;
 constexpr float kMinHalf = 8;
-constexpr Tint kSelectedTint{1, 0.55F, 0.12F, 0.4F};
 
-constexpr Tint kActorTint{0.18F, 0.78F, 0.80F, 0.9F};
-constexpr std::array<std::pair<std::string_view, Tint>, 6> kMarkerTints{{
-    {"PLYR", {0.30F, 0.85F, 0.40F, 0.9F}},
-    {kModelList, {0.56F, 0.71F, 0.45F, 0.9F}},
-    {"TRE", {0.95F, 0.72F, 0.20F, 0.9F}},
-    {"Doo", {0.36F, 0.56F, 0.98F, 0.9F}},
-    {"SCO", {0.72F, 0.46F, 0.95F, 0.9F}},
-    {"TGSC", {0.72F, 0.46F, 0.95F, 0.9F}},
-}};
-
-Tint markerTint(const std::string& list) {
-    const auto found = std::ranges::find_if(
-        kMarkerTints, [&](const auto& entry) { return list.starts_with(entry.first); });
-    return found != kMarkerTints.end() ? found->second : kActorTint;
-}
-
-Instance toInstance(const Clump& clump, const Tint& tint) {
-    const auto& [r, g, b] = clump.ambient;
-    return {stagekit::Placement{clump.position, {}, clump.scale}.matrix().cells(),
-            tint,
-            {r, g, b, static_cast<float>(clump.phase + 1)}};
-}
-
-std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
-                             const std::vector<stagekit::Triangle>& triangles) {
-    // The margin keeps a flat floor from being a box without height.
-    if (!hitBox(ray, bounds.center(), bounds.size() * 0.5F + Vec3{1, 1, 1})) {
-        return std::nullopt;
-    }
-    std::optional<float> nearest;
-    for (const stagekit::Triangle& triangle : triangles) {
-        const auto distance = hitTriangle(ray, triangle);
-        if (distance && (!nearest || *distance < *nearest)) {
-            nearest = distance;
-        }
-    }
-    return nearest;
-}
-
+constexpr float kBoxExitHalf = 75;
+constexpr float kHoleExitRadius = 100;
 }  // namespace
-
-float yawDegrees(const Object& object) {
-    return static_cast<float>(object.angle[1]) * stagekit::kDegreesPerUnit;
-}
 
 void SceneView::reset() {
     collision_.clear();
+    exitFloors_.clear();
     models_.clear();
     plants_ = {};
+    pieceRoom_.reset();
     rooms_ = Rooms(scene_);
     setLayer(scene_.firstLayer());
 }
 
 void SceneView::addRoom(RoomData room) {
-    plants_.setGround(room.room, room.solid);
-    collision_[room.room] = {std::move(room.solid), room.mesh.bounds};
+    plants_.setGround(room.room, room.collision.triangles);
+    findExitFloors(room.room, room.collision);
+    collision_[room.room] = {std::move(room.collision), room.mesh.bounds};
 }
 
 void SceneView::addActor(const ActorData& actor) {
     models_[actor.key] = {actor.bounds, actor.scale, nullptr};
 }
 
+void SceneView::addModel(const std::shared_ptr<const CustomModel>& model) {
+    models_[model->data.key] = {model->data.bounds, 1, model};
+}
+
 void SceneView::setCustomStage(const CustomStage& stage) {
     for (const auto& [key, model] : stage.models) {
-        models_[key] = {model->data.bounds, 1, model};
+        addModel(model);
     }
-    plants_.setGround(0, stage.solid());
+    plants_.setGround(0, stage.collision().triangles);
+    findExitFloors(0, stage.collision());
+}
+
+void SceneView::findExitFloors(unsigned room, const stagekit::Collision& collision) {
+    std::erase_if(exitFloors_, [&](const auto& entry) { return entry.first.first == room; });
+    for (const stagekit::Triangle& triangle : collision.triangles) {
+        const unsigned exit = collision.surfaces.rows.at(triangle.surface).exit();
+        if (exit == stagekit::kNoExit) {
+            continue;
+        }
+        for (const Vec3& corner : triangle.corners) {
+            exitFloors_[{room, exit}].add(corner);
+        }
+    }
+    ++revision_;
 }
 
 void SceneView::setLayer(std::optional<unsigned> layer) {
     layer_ = layer;
+    light_.reset();
     lighting_ = Lighting(scene_, layer.value_or(0));
+}
+
+const Lighting& SceneView::lighting() const {
+    const Object* object = findLight(scene_);
+    const auto light = object != nullptr ? object->light : nullptr;
+    if (light != light_) {
+        light_ = light;
+        lighting_ = light ? Lighting(light->day) : Lighting(scene_, layer_.value_or(0));
+    }
+    return lighting_;
 }
 
 std::optional<unsigned> SceneView::roomOf(const Object& object) const {
@@ -104,7 +93,34 @@ const stagekit::Bounds* SceneView::roomBounds(unsigned room) const {
 
 bool SceneView::shows(const Object& object) const {
     const auto layer = layerOf(object.tag);
-    return (!layer || !layer_ || layer == layer_) && rooms_.shows(roomOf(object));
+    return (!layer || !layer_ || layer == layer_) && rooms_.shows(roomOf(object)) &&
+           hasPlace(object);
+}
+
+bool SceneView::hasPlace(const Object& object) const {
+    return !object.isFixed() || areaBox(object);
+}
+
+std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
+    if (object.isExitRow()) {
+        const auto found = exitFloors_.find({roomOf(object).value_or(0), *object.slot});
+        if (!roomOf(object) || found == exitFloors_.end()) {
+            return std::nullopt;
+        }
+        const Vec3 half = found->second.size() * 0.5F;
+        return Box{found->second.center(),
+                   {std::fmax(half.x, kMinHalf), std::fmax(half.y, kMinHalf),
+                    std::fmax(half.z, kMinHalf)}};
+    }
+    if (isExitBox(object)) {
+        const Vec3 half = object.scale * kBoxExitHalf;
+        return Box{object.position + Vec3{0, half.y, 0}, half};
+    }
+    if (isExitHole(object)) {
+        const float radius = object.scale.x * kHoleExitRadius;
+        return Box{object.position + Vec3{0, kMarkerHalf, 0}, {radius, kMarkerHalf, radius}};
+    }
+    return std::nullopt;
 }
 
 std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object) const {
@@ -141,6 +157,9 @@ const PlantGroup& SceneView::plants(const Object& object) const {
 }
 
 SceneView::Box SceneView::boundingBox(const Object& object) const {
+    if (const auto area = areaBox(object)) {
+        return *area;
+    }
     if (showsPlants(object)) {
         const stagekit::Bounds& bounds = plants(object).bounds;
         return {bounds.center(), bounds.size() * 0.5F};
@@ -159,104 +178,11 @@ SceneView::Box SceneView::boundingBox(const Object& object) const {
              std::fmax(half.z * scale.z, kMinHalf)}};
 }
 
-std::optional<SceneView::Hit> SceneView::ground(const Ray& ray,
-                                                std::optional<ObjectId> skipped) const {
-    std::optional<Hit> best;
-    const auto offer = [&](std::optional<float> distance, unsigned room,
-                           std::optional<ObjectId> model) {
-        if (distance && (!best || *distance < best->distance)) {
-            best = Hit{*distance, room, model};
-        }
-    };
-    for (const auto& [id, object] : scene_.objects()) {
-        if (!object.isModel() || id == skipped) {
-            continue;
-        }
-        if (const auto placed = findModel(object)) {
-            const stagekit::Matrix inverse = object.placement().matrix().inverse();
-            const Ray local{inverse.point(ray.origin), inverse.direction(ray.direction)};
-            offer(hitMesh(local, placed->model->bounds, placed->model->custom->triangles), 0, id);
-        }
-    }
-    for (const auto& [room, collision] : collision_) {
-        if (rooms_.shows(room)) {
-            offer(hitMesh(ray, collision.bounds, collision.triangles), room, std::nullopt);
-        }
-    }
-    return best;
-}
-
-std::optional<ObjectId> SceneView::pick(const Ray& ray) const {
-    float nearest = std::numeric_limits<float>::infinity();
-    std::optional<ObjectId> best;
-    if (const auto wall = ground(ray)) {
-        // A marker half inside the ground can still be clicked.
-        nearest = wall->distance + kMarkerHalf * 2;
-        best = wall->model;
-    }
-    for (const auto& [id, object] : scene_.objects()) {
-        if (!shows(object) || (object.isModel() && findModel(object))) {
-            continue;
-        }
-        const Box box = boundingBox(object);
-        const auto distance =
-            hitBox(ray, box.center, box.half, showsPlants(object) ? 0 : yawDegrees(object));
-        if (distance && *distance < nearest) {
-            nearest = *distance;
-            best = id;
-        }
-    }
-    return best;
-}
-
-std::vector<InstanceGroup> SceneView::groups(std::optional<ObjectId> selected) const {
-    std::map<std::pair<std::string_view, unsigned>, std::vector<Instance>> models;
-    std::map<std::pair<Plant, unsigned>, std::vector<Instance>> plantModels;
-    for (const auto& [id, object] : scene_.objects()) {
-        if (!shows(object)) {
-            continue;
-        }
-        const Tint tint = id == selected ? kSelectedTint : Tint{};
-        const unsigned light = lightRoom(object);
-        if (showsPlants(object)) {
-            for (const Clump& clump : plants(object).clumps) {
-                plantModels[{clump.plant, light}].push_back(toInstance(clump, tint));
-            }
-        } else if (const auto placed = findModel(object)) {
-            stagekit::Placement placement = object.placement();
-            placement.scale = placed->scale;
-            models[{placed->key, light}].push_back({placement.matrix().cells(), tint});
-        }
-    }
-    std::vector<InstanceGroup> out;
-    out.reserve(models.size() + plantModels.size());
-    for (auto& [group, instances] : models) {
-        const auto& [key, room] = group;
-        out.push_back({std::string(key), room, std::move(instances),
-                       key.starts_with(kModelPrefix) ? LightKind::Ground : LightKind::Actor});
-    }
-    for (auto& [group, instances] : plantModels) {
-        const auto& [plant, room] = group;
-        const bool grass = plant == Plant::Grass || plant == Plant::WaterGrass;
-        out.push_back({plantKey(plant), room, std::move(instances),
-                       grass ? LightKind::Grass : LightKind::Actor});
-    }
-    return out;
-}
-
-std::vector<Instance> SceneView::markers(std::optional<ObjectId> selected) const {
-    std::vector<Instance> out;
-    for (const auto& [id, object] : scene_.objects()) {
-        if (!shows(object) || showsPlants(object) || findModel(object)) {
-            continue;
-        }
-        const Tint tint = id == selected ? kSelectedTint : markerTint(object.tag);
-        const float yaw = yawDegrees(object);
-        const Box marker = boundingBox(object);
-        const Vec3 nose =
-            stagekit::Placement{{}, {0, yaw, 0}}.matrix().direction({0, 0, marker.half.z * 1.4F});
-        out.push_back(box(marker.center, marker.half, tint, yaw, kWireMode));
-        out.push_back(box(marker.center + nose, marker.half * 0.2F, tint, yaw));
+stagekit::Bounds SceneView::boundsOf(const std::vector<const Object*>& objects) const {
+    stagekit::Bounds out;
+    for (const Object* object : objects) {
+        const auto [center, half] = boundingBox(*object);
+        out.merge({center - half, center + half});
     }
     return out;
 }

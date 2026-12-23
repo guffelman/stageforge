@@ -25,6 +25,7 @@ struct LightState {
     Float4 shine{};
     std::array<Lamp, 8> lamps{};
 };
+static_assert(sizeof(LightState) == 768);
 
 struct Sun {
     stagekit::Vec3 toward{0, 1, 0};
@@ -46,12 +47,16 @@ struct RoomLight {
 };
 
 inline constexpr float kNoon = 12;
+inline constexpr float kDegreesPerHour = 15;
+
+[[nodiscard]] std::size_t timeOfDay(float hour);
 
 class Lighting {
 public:
     Lighting() = default;
     explicit Lighting(const Scene& scene, unsigned layer = 0)
         : environment_(readEnvironment(scene, layer)) {}
+    explicit Lighting(const stagekit::Daylight& light) : environment_(readEnvironment(light)) {}
 
     [[nodiscard]] RoomLight at(unsigned room, float hour, const stagekit::Vec3& eye) const;
 

@@ -45,6 +45,7 @@ const uint FOG_TO_WHITE = 6u;
 const uint FOG_TO_BLACK = 7u;
 const float TINT_SOLID = 2.0;
 const float TINT_WIRE = 3.0;
+const float TINT_SURFACE = 4.0;
 const float WIRE_PIXELS = 1.6;
 
 vec4 registers[4];
@@ -246,7 +247,20 @@ void applyEffect(uint effect) {
     }
 }
 
+vec4 solidSurface() {
+    vec3 corner = vec3(raster1.xy, 1.0 - raster1.x - raster1.y);
+    vec3 width = fwidth(corner);
+    vec3 away = smoothstep(vec3(0.0), width * WIRE_PIXELS, corner);
+    float edge = 1.0 - min(min(away.x, away.y), away.z);
+    edge *= clamp(1.0 - 4.0 * max(max(width.x, width.y), width.z), 0.0, 1.0);
+    return vec4(raster0.rgb * (1.0 - 0.5 * edge), mix(raster0.a, 0.9, edge));
+}
+
 void main() {
+    if (tint.a >= TINT_SURFACE) {
+        outColor = solidSurface();
+        return;
+    }
     if (tint.a >= TINT_WIRE) {
         vec2 width = fwidth(raster1.xy) * WIRE_PIXELS;
         vec2 inset = min(raster1.xy, 1.0 - raster1.xy);

@@ -27,7 +27,8 @@ public:
 
     void setFramework(const std::string& id);
     void setProgram(const std::filesystem::path& chosen);
-    void start(Mod mod, const StartPoint& from, const std::filesystem::path& program);
+    void start(Mod mod, std::vector<std::filesystem::path> otherMods, const StartPoint& from,
+               const std::filesystem::path& program);
     void stop() { game_.stop(); }
     void update() { game_.update(); }
 

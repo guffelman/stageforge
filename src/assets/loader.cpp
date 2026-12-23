@@ -3,7 +3,10 @@
 #include <format>
 
 #include "assets/plant_models.hpp"
+#include "assets/stage_file.hpp"
 #include "scene/game_stage.hpp"
+#include "scene/project_file.hpp"
+#include "stagekit/utility/files.hpp"
 
 namespace stageforge {
 
@@ -42,24 +45,36 @@ void Loader::rebuild(const fs::path& folder, std::vector<Object> models) {
     });
 }
 
+void Loader::draftModel(const fs::path& folder, const Object& object) {
+    queue_.setDraft([this, folder, object](unsigned request) {
+        queue_.send(request, ModelBuilt{cache_.models.load(folder, object)});
+    });
+}
+
 void Loader::requestModels(const std::vector<Object>& objects) {
     if (!hasGame_) {
         return;
     }
     for (const Object& object : objects) {
         const ActorModel* model = actorModels_.find(object);
-        if (model != nullptr && queue_.claim(model->key, queue_.request())) {
+        if (model != nullptr && claim(model->key)) {
             queue_.addModel([this, model](unsigned request) { loadModel(*model, request); });
         }
     }
 }
 
-void Loader::addClipTask(LoadQueue::Task task) {
+void Loader::addGameTask(std::string_view what, LoadQueue::Task task) {
     if (!hasGame_) {
-        stagekit::fail("game animations need the game disc");
+        stagekit::fail("{} need the game disc", what);
     }
-    queue_.addClip(std::move(task));
+    queue_.addQuery([this, task = std::move(task)](unsigned request) {
+        if (game_) {
+            task(request);
+        }
+    });
 }
+
+void Loader::addClipTask(LoadQueue::Task task) { addGameTask("game animations", std::move(task)); }
 
 void Loader::listClips(const ActorModel& model) {
     addClipTask([this, model](unsigned request) {
@@ -97,6 +112,58 @@ void Loader::importClip(const std::string& key, const GameFile& clip, const fs::
     addClipTask([this, key, clip, file, folder](unsigned request) {
         queue_.send(request, ClipImported{key, clip, importFile(file, folder), {}});
     });
+}
+
+void Loader::listArrivals(const std::string& stage, const fs::path& folder) {
+    queue_.addQuery([this, stage, folder](unsigned request) {
+        queue_.send(request, ArrivalList{stage, arrivalsIn(readScene(stage, folder))});
+    });
+}
+
+void Loader::addPieceTask(LoadQueue::Task task) {
+    addGameTask("pieces of the game", std::move(task));
+}
+
+void Loader::takeSky(const std::string& stage, const fs::path& folder) {
+    addGameTask("skies of the game", [this, stage, folder](unsigned request) {
+        queue_.send(request, SkyTaken{stageforge::takeSky(*game_, stage, folder)});
+    });
+}
+
+void Loader::pickPiece(const Ray& ray, std::set<unsigned> rooms, std::shared_ptr<Piece> choice) {
+    addPieceTask(
+        [this, ray, rooms = std::move(rooms), choice = std::move(choice)](unsigned request) {
+            PiecePicked picked = pieces_->pick(stage_, ray, rooms, *choice);
+            *choice = picked.piece;
+            picked.choice = choice;
+            queue_.send(request, std::move(picked));
+        });
+}
+
+void Loader::makePiece(const Piece& piece, const fs::path& file) {
+    addPieceTask([this, piece, file](unsigned request) {
+        queue_.send(request, pieces_->make(piece, file));
+    });
+}
+
+void Loader::drawPiece(const Piece& piece, const fs::path& picture) {
+    addPieceTask([this, piece, picture](unsigned) {
+        if (!fs::exists(picture)) {
+            pieces_->draw(piece, picture);
+        }
+        queue_.announce(PieceDrawn{});
+    });
+}
+
+Scene Loader::readScene(const std::string& stage, const fs::path& folder) {
+    if (!isCustomStage(folder)) {
+        if (!game_) {
+            stagekit::fail("reading {} needs the game disc", stage);
+        }
+        return withChanges(openStage(game_->disc(), stage), folder);
+    }
+    const std::vector<Object> models = readOwnObjects(folder);
+    return withChanges(makeScene(buildStage(folder, models, cache_), models), folder);
 }
 
 GameFile Loader::bodyFile(const ActorModel& model) const {
@@ -159,9 +226,8 @@ void Loader::loadStage(const std::string& stage, unsigned request) {
 
 void Loader::loadCustomStage(const fs::path& folder,
                              const std::optional<std::vector<Object>>& models, unsigned request) {
-    const std::vector<Object> objects = models ? *models : readModels(folder);
-    const auto stage =
-        std::make_shared<const CustomStage>(buildStage(folder, objects, customModels_));
+    const std::vector<Object> objects = models ? *models : readOwnObjects(folder);
+    const auto stage = std::make_shared<const CustomStage>(buildStage(folder, objects, cache_));
     std::optional<Scene> scene;
     if (!models) {
         scene = makeScene(*stage, objects);
@@ -195,14 +261,15 @@ void Loader::openDisc(const fs::path& disc) {
     if (hasGame_) {
         try {
             game_ = std::make_unique<GameData>(disc);
+            pieces_ = std::make_unique<PieceSource>(*game_);
+            queue_.announce(StageList{stageNames(game_->disc())});
+            return;
         } catch (const std::exception& error) {
             hasGame_ = false;
+            pieces_.reset();
+            game_.reset();
             queue_.announce(LoadFailed{error.what()});
         }
-    }
-    if (game_) {
-        queue_.announce(StageList{stageNames(game_->disc())});
-        return;
     }
     queue_.announce(StageList{});
     queue_.announce(ActorList{knownActors()});

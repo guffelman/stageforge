@@ -1,46 +1,20 @@
 #include "assets/custom_stage.hpp"
 
-#include <algorithm>
-#include <array>
-#include <nlohmann/json.hpp>
-
+#include "assets/land_file.hpp"
+#include "assets/solid_mesh.hpp"
+#include "assets/stage_file.hpp"
 #include "scene/layout_patch.hpp"
+#include "stagekit/stage/hidden_faces.hpp"
 #include "stagekit/utility/error.hpp"
-#include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
 
 namespace stageforge {
 namespace {
 
-using nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr std::string_view kSettings = "models.json";
 constexpr std::string_view kRoom = "R00_00.arc";
 constexpr std::string_view kCommon = "Stg_00.arc";
 constexpr std::string_view kLayout = "room.dzr";
-constexpr std::size_t kRoomFile = 1;
-constexpr std::array<std::string_view, 4> kLists{"ACTR", "SCOB", "TRES", "Door"};
-
-json readSettings(const fs::path& folder) {
-    return json::parse(stagekit::readText(folder / kSettings));
-}
-
-void writeSettings(const fs::path& folder, const json& settings) {
-    const fs::path draft = folder / (std::string(kSettings) + ".new");
-    stagekit::writeText(draft, settings.dump(2) + "\n");
-    fs::rename(draft, folder / kSettings);
-}
-
-stagekit::Bytes addMissingLists(const stagekit::Bytes& data) {
-    stagekit::Layout layout = stagekit::Layout::read(data);
-    for (const std::string_view list : kLists) {
-        if (layout.find(list) == nullptr) {
-            layout.add(list, 0, {});
-        }
-    }
-    return layout.write();
-}
 
 Scene readLayouts(const std::string& name, const stagekit::Archive& common,
                   const stagekit::Archive& room) {
@@ -48,108 +22,59 @@ Scene readLayouts(const std::string& name, const stagekit::Archive& common,
     std::vector<LayoutFile> files;
     files.push_back(
         {folder + std::string(kCommon), "dzs/stage.dzs", std::nullopt, common.get("stage.dzs")});
-    files.push_back(
-        {folder + std::string(kRoom), "dzr/room.dzr", 0U, addMissingLists(room.get(kLayout))});
+    files.push_back({folder + std::string(kRoom), "dzr/room.dzr", 0U, room.get(kLayout)});
     return {name, std::move(files)};
 }
 
-stagekit::Vec3 readVec3(const json& in) {
-    const auto [x, y, z] = in.get<std::array<float, 3>>();
-    return {x, y, z};
+void setLight(const fs::path& folder, const StageLight& light, SkyCache& skies, CustomStage& out) {
+    out.sky = skies.load(folder, light.sky);
+    out.stage.setEnvironment(stagekit::makeEnvironment(light.day, out.sky->files));
 }
 
-Object readModel(const json& in) {
-    const json& file = in.is_string() ? in : in.at("file");
-    Object out;
-    out.tag = kModelList;
-    out.file = kRoomFile;
-    out.model = localPath(file.get<std::string>());
-    out.name = fs::path(out.model).stem().string();
-    if (in.is_object()) {
-        out.position = readVec3(in.at("position"));
-        out.angle = in.at("angle").get<std::array<std::int16_t, 3>>();
-        out.scale = readVec3(in.at("scale"));
+void place(const CustomModel& model, const Object& object, stagekit::Room& room) {
+    const stagekit::Matrix matrix = object.placement().matrix();
+    stagekit::Scene scene = model.scene;
+    for (stagekit::SceneObject& part : scene.objects) {
+        part.matrix = matrix * part.matrix;
+        part.drawn = part.drawn && object.use != ModelUse::Barrier;
     }
-    return out;
-}
-
-json toJson(const Object& object) {
-    return {{"file", object.model},
-            {"position", {object.position.x, object.position.y, object.position.z}},
-            {"angle", object.angle},
-            {"scale", {object.scale.x, object.scale.y, object.scale.z}}};
-}
-
-stagekit::Scene movedBy(stagekit::Scene scene, const stagekit::Matrix& place) {
-    for (stagekit::SceneObject& object : scene.objects) {
-        object.matrix = place * object.matrix;
-    }
-    return scene;
+    scene.addTo(room);
+    room.addCollisionAt(model.collision(object.use), matrix);
 }
 
 }  // namespace
 
-bool isCustomStage(const fs::path& folder) { return fs::is_regular_file(folder / kSettings); }
+const stagekit::Collision& CustomStage::collision() const {
+    return stage.rooms().front().collision();
+}
 
-std::vector<std::string> customStages(const fs::path& projects) {
-    std::vector<std::string> out;
-    if (!fs::is_directory(projects)) {
-        return out;
-    }
-    for (const auto& entry : fs::directory_iterator(projects)) {
-        if (isCustomStage(entry.path())) {
-            out.push_back(entry.path().filename().string());
+FileTimes modelTimes(const fs::path& folder, const std::vector<Object>& objects) {
+    FileTimes out;
+    for (const Object& object : objects) {
+        if (object.isModel()) {
+            const fs::path file =
+                folder / (object.land ? kPaintsFile : std::string_view(object.model));
+            out[file] = fileTime(file);
         }
     }
-    std::ranges::sort(out);
     return out;
 }
 
-void createStage(const fs::path& folder, const fs::path& ground) {
-    if (fs::exists(folder)) {
-        stagekit::fail("{} already exists", folder.string());
-    }
+CustomStage buildStage(const fs::path& folder, const std::vector<Object>& objects,
+                       StageCache& cache) {
     const std::string name = folder.filename().string();
-    // Refuses a name the game cannot load.
-    (void)stagekit::Stage(name, name);
-    fs::create_directories(folder / "models");
-    fs::copy_file(ground, folder / "models/ground.glb");
-    writeSettings(folder, {{"title", name}, {"models", {"models/ground.glb"}}});
-}
-
-const std::vector<stagekit::Triangle>& CustomStage::solid() const {
-    return stage.rooms().front().collision().triangles;
-}
-
-std::vector<Object> readModels(const fs::path& folder) {
-    const json settings = readSettings(folder);
-    std::vector<Object> out;
-    for (const json& model : settings.at("models")) {
-        out.push_back(readModel(model));
-    }
-    return out;
-}
-
-void writeModels(const fs::path& folder, const std::vector<Object>& models) {
-    json settings = readSettings(folder);
-    json list = json::array();
-    for (const Object& model : models) {
-        list.push_back(toJson(model));
-    }
-    settings["models"] = std::move(list);
-    writeSettings(folder, settings);
-}
-
-CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models,
-                       ModelCache& cache) {
-    const std::string name = folder.filename().string();
-    CustomStage out{stagekit::Stage(name, readSettings(folder).value("title", name)), {}, {}};
+    CustomStage out{
+        stagekit::Stage(name, stageTitle(folder)), {}, {}, {}, {}, modelTimes(folder, objects)};
     out.stage.setKind(stagekit::StageKind::Field);
     stagekit::Room& room = out.stage.room(0);
-    for (const Object& object : models) {
+    for (const Object& object : objects) {
         try {
-            const auto loaded = cache.load(folder / object.model, object.model);
-            movedBy(loaded->scene, object.placement().matrix()).addTo(room);
+            if (object.light) {
+                setLight(folder, *object.light, cache.skies, out);
+                continue;
+            }
+            const auto loaded = cache.models.load(folder, object);
+            place(*loaded, object, room);
             out.models[modelKey(object.model)] = loaded;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());
@@ -158,15 +83,21 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models
     if (room.spawns().empty()) {
         room.addSpawn({});
     }
+    std::vector<const stagekit::Model*> drawn;
+    for (const stagekit::ModelBatch& batch : room.models()) {
+        drawn.push_back(&batch.model());
+    }
+    out.solid = solidMesh(room.collision(), stagekit::findHiddenFaces(room.collision(), drawn));
     return out;
 }
 
-Scene makeScene(const CustomStage& custom, const std::vector<Object>& models) {
-    const auto files = custom.stage.build();
-    Scene out =
-        readLayouts(custom.stage.name(), stagekit::Archive::read(files.at(std::string(kCommon))),
-                    stagekit::Archive::read(files.at(std::string(kRoom))));
-    for (const Object& object : models) {
+Scene makeScene(const CustomStage& custom, const std::vector<Object>& objects) {
+    stagekit::Archive common;
+    common.add("dzs", "stage.dzs", custom.stage.stageLayout());
+    stagekit::Archive room;
+    room.add("dzr", std::string(kLayout), custom.stage.roomLayout(custom.stage.rooms().front()));
+    Scene out = readLayouts(custom.stage.name(), common, room);
+    for (const Object& object : objects) {
         out.add(object);
     }
     return out;

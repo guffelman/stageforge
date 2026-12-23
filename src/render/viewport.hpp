@@ -9,33 +9,15 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "render/frame.hpp"
 #include "render/gpu_buffer.hpp"
-#include "render/instance.hpp"
 #include "render/mesh.hpp"
 #include "render/sky.hpp"
 #include "scene/camera.hpp"
+#include "scene/instance.hpp"
 #include "scene/lighting.hpp"
 
 namespace stageforge {
-
-struct Frame {
-    SDL_GPUCommandBuffer* commands = nullptr;
-    SDL_GPUTexture* target = nullptr;
-    Uint32 width = 0;
-    Uint32 height = 0;
-};
-
-struct Area {
-    float x = 0;
-    float y = 0;
-    float width = 1;
-    float height = 1;
-
-    [[nodiscard]] float aspect() const { return width / height; }
-    [[nodiscard]] bool contains(float px, float py) const {
-        return px >= x && py >= y && px < x + width && py < y + height;
-    }
-};
 
 struct View {
     CameraView camera;
@@ -48,6 +30,7 @@ struct View {
     std::span<const Instance> handles;
     std::set<unsigned> rooms;
     std::optional<unsigned> mainRoom;
+    bool solids = false;
 };
 
 class Viewport {
@@ -58,9 +41,14 @@ public:
         rooms_.erase(room);
         rooms_.try_emplace(room, device_, data);
     }
+    void addSolid(unsigned room, const MeshData& data) {
+        solids_.erase(room);
+        solids_.try_emplace(room, device_, data);
+    }
     void addActor(const ActorData& data);
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
     void setSky(const SkyData& data) { sky_.emplace(device_, data); }
+    void clearSky() { sky_.reset(); }
     void clear();
     [[nodiscard]] bool animated() const;
     void draw(const Frame& frame, const View& view);
@@ -98,6 +86,7 @@ private:
     void buildDraws(const Frame& frame, const View& view);
     void addSky(const Frame& frame, const View& view, std::vector<Instance>& instances);
     void addRooms(const View& view);
+    void addSolids(const View& view, std::vector<Instance>& instances);
     void addGroups(const View& view, std::vector<Instance>& instances);
     [[nodiscard]] Draw addBoxes(std::span<const Instance> boxes,
                                 std::vector<Instance>& instances) const;
@@ -119,6 +108,7 @@ private:
     Targets targets_;
     Mesh box_;
     std::map<unsigned, Mesh> rooms_;
+    std::map<unsigned, Mesh> solids_;
     std::map<std::string, Actor> actors_;
     std::optional<Sky> sky_;
     std::map<unsigned, RoomLight> lights_;

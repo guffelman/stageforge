@@ -7,10 +7,10 @@
 
 #include "scene/scene.hpp"
 #include "scene/wind.hpp"
+#include "stagekit/stage/daylight.hpp"
+#include "utility/float4.hpp"
 
 namespace stageforge {
-
-using Float4 = std::array<float, 4>;
 
 struct SkyColors {
     Float4 dome{};
@@ -64,5 +64,6 @@ struct Environment {
 };
 
 [[nodiscard]] Environment readEnvironment(const Scene& scene, unsigned layer);
+[[nodiscard]] Environment readEnvironment(const stagekit::Daylight& light);
 
 }  // namespace stageforge

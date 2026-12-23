@@ -19,6 +19,11 @@ constexpr float kDollyStep = 0.06F;
 
 }  // namespace
 
+Ray Ray::inside(const stagekit::Matrix& place) const {
+    const stagekit::Matrix inverse = place.inverse();
+    return {inverse.point(origin), inverse.direction(direction)};
+}
+
 Vec3 Camera::forward() const {
     return {-std::sin(yaw_) * std::cos(pitch_), std::sin(pitch_),
             -std::cos(yaw_) * std::cos(pitch_)};
@@ -85,6 +90,18 @@ CameraView Camera::view(float aspect) const {
     out.rows = {{{x.x, x.y, x.z, 0}, {y.x, y.y, y.z, 0}, {-z.x, -z.y, -z.z, 0}}};
     out.eye = eye_;
     return out;
+}
+
+std::optional<ScreenPoint> CameraView::project(const Vec3& point) const {
+    const auto row = [&](std::size_t index) {
+        return projection[index] * point.x + projection[4 + index] * point.y +
+               projection[8 + index] * point.z + projection[12 + index];
+    };
+    const float depth = row(3);
+    if (depth < kNear) {
+        return std::nullopt;
+    }
+    return ScreenPoint{row(0) / depth, row(1) / depth};
 }
 
 Ray Camera::ray(float x, float y, float aspect) const {

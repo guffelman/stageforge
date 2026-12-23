@@ -5,21 +5,23 @@
 #include <string_view>
 #include <vector>
 
-#include "render/instance.hpp"
 #include "scene/camera.hpp"
+#include "scene/instance.hpp"
 #include "stagekit/formats/collision.hpp"
+#include "utility/names.hpp"
 
 namespace stageforge {
 
 inline constexpr std::array<stagekit::Vec3, 3> kAxes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 
-// mesh.frag picks its mode from the tint's alpha: below 2 it blends over the material.
-inline constexpr float kSolidMode = 2;
-inline constexpr float kWireMode = 3;
-
 enum class Tool { Move, Turn, Scale };
 inline constexpr std::array<std::string_view, 3> kToolNames{"move", "turn", "scale"};
-[[nodiscard]] Tool readTool(std::string_view name);
+[[nodiscard]] inline Tool readTool(std::string_view name) {
+    return fromName<Tool>(kToolNames, "tool", name);
+}
+[[nodiscard]] constexpr std::string_view nameOf(Tool value) {
+    return kToolNames[static_cast<std::size_t>(value)];
+}
 
 enum class Handle { X, Y, Z, Center };
 
@@ -51,8 +53,5 @@ private:
 [[nodiscard]] Instance box(const stagekit::Vec3& center, const stagekit::Vec3& half,
                            const std::array<float, 4>& tint, float yawDegrees = 0,
                            float mode = kSolidMode);
-[[nodiscard]] std::optional<float> hitBox(const Ray& ray, const stagekit::Vec3& center,
-                                          const stagekit::Vec3& half, float yawDegrees = 0);
-[[nodiscard]] std::optional<float> hitTriangle(const Ray& ray, const stagekit::Triangle& triangle);
 
 }  // namespace stageforge

@@ -4,9 +4,9 @@
 #include <vector>
 
 #include "assets/sky_models.hpp"
-#include "render/instance.hpp"
 #include "render/mesh.hpp"
 #include "scene/camera.hpp"
+#include "scene/instance.hpp"
 #include "scene/lighting.hpp"
 
 namespace stageforge {
