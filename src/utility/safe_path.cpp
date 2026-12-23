@@ -13,7 +13,9 @@ bool isSlash(char letter) { return letter == '/' || letter == '\\'; }
 
 std::filesystem::path safePath(const std::filesystem::path& folder,
                                const std::filesystem::path& name) {
-    if (name.empty() || name.has_root_path() || std::ranges::find(name, "..") != name.end()) {
+    const bool cutShort = std::ranges::find(name.native(), '\0') != name.native().end();
+    if (name.empty() || cutShort || name.has_root_path() ||
+        std::ranges::find(name, "..") != name.end()) {
         stagekit::fail("\"{}\" is not a file inside {}", name.string(), folder.string());
     }
     return folder / name;
