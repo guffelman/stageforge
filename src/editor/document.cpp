@@ -30,7 +30,7 @@ void Document::setScene(Scene scene) {
     scene_ = original_;
     history_ = {};
     builder_.clear();
-    beforePreview_.reset();
+    beforePreview_.clear();
     readable_ = false;
     animations_.open(folder(), {});
     ++revision_;
@@ -38,7 +38,7 @@ void Document::setScene(Scene scene) {
 
 void Document::loadChanges() {
     Project project;
-    if (!scene_.stage().empty() && std::filesystem::exists(projectFile())) {
+    if (isOpen() && std::filesystem::exists(projectFile())) {
         project = loadProject(scene_, projectFile());
         scene_.replace(project.change.before, project.change.after);
         loader_.requestModels(project.change.after);
@@ -48,7 +48,7 @@ void Document::loadChanges() {
 }
 
 Mod Document::save(const IFramework& framework) {
-    if (scene_.stage().empty()) {
+    if (!isOpen()) {
         stagekit::fail("open a stage first");
     }
     if (!readable_) {
@@ -68,7 +68,7 @@ Mod Document::save(const IFramework& framework) {
     mod.overrides = mod.isNew ? builder_.files() : exportLayouts(scene_);
     mod.overrides.merge(animations_.files());
     readScripts(folder(), scene_, mod);
-    framework.writeMod(mod, folder() / kModFolder);
+    framework.writeMod(mod, modFolder());
     return mod;
 }
 
@@ -88,53 +88,68 @@ void Document::apply(Change change) {
     changed();
 }
 
-ObjectId Document::insert(Object object, std::size_t file) {
+std::vector<ObjectId> Document::insert(std::vector<Object> objects) {
     finishPreview();
-    const ObjectId id = scene_.nextId();
-    object.id = id;
-    object.file = file;
-    object.slot.reset();
-    if (object.isSpawn()) {
-        numberArrival(object, scene_);
+    std::vector<Object> added;
+    std::vector<ObjectId> ids;
+    for (Object& object : objects) {
+        object.id = scene_.nextId();
+        object.slot.reset();
+        if (object.isSpawn()) {
+            numberArrival(object, scene_, added);
+        }
+        ids.push_back(object.id);
+        added.push_back(std::move(object));
     }
-    apply({{}, {std::move(object)}});
-    return id;
+    apply({{}, std::move(added)});
+    return ids;
 }
 
-void Document::remove(ObjectId id) {
-    finishPreview();
-    if (const Object* object = scene_.find(id)) {
-        apply({{*object}, {}});
+void Document::remove(const std::vector<const Object*>& objects) {
+    std::vector<Object> before;
+    for (const Object* object : objects) {
+        before.push_back(*object);
     }
+    finishPreview();
+    apply({std::move(before), {}});
 }
 
-void Document::edit(const Object& after) {
+void Document::edit(const std::vector<Object>& after) {
     preview(after);
     finishPreview();
 }
 
-void Document::preview(const Object& after) {
-    if (beforePreview_ && beforePreview_->id != after.id) {
+std::vector<Object> Document::current(const std::vector<Object>& objects) const {
+    std::vector<Object> out;
+    for (const Object& object : objects) {
+        if (const Object* found = scene_.find(object.id)) {
+            out.push_back(*found);
+        }
+    }
+    return out;
+}
+
+void Document::preview(const std::vector<Object>& after) {
+    if (!std::ranges::equal(beforePreview_, after, {}, &Object::id, &Object::id)) {
         finishPreview();
     }
-    const Object* current = scene_.find(after.id);
-    if (current == nullptr || *current == after) {
+    std::vector<Object> before = current(after);
+    if (before.size() != after.size() || before == after) {
         return;
     }
-    if (!beforePreview_) {
-        beforePreview_ = *current;
+    if (beforePreview_.empty()) {
+        beforePreview_ = std::move(before);
     }
-    loader_.requestModels({after});
-    scene_.replace({after}, {after});
+    loader_.requestModels(after);
+    scene_.replace(after, after);
     ++revision_;
 }
 
 void Document::finishPreview() {
-    if (const auto before = std::exchange(beforePreview_, std::nullopt)) {
-        const Object after = *scene_.find(before->id);
-        if (after != *before) {
-            apply({{*before}, {after}});
-        }
+    std::vector<Object> before = std::exchange(beforePreview_, {});
+    std::vector<Object> after = current(before);
+    if (after != before) {
+        apply({std::move(before), std::move(after)});
     }
 }
 
@@ -151,7 +166,7 @@ void Document::redo() {
 }
 
 std::filesystem::path Document::stageScript(std::string_view text) {
-    if (scene_.stage().empty()) {
+    if (!isOpen()) {
         stagekit::fail("open a stage first");
     }
     createStageScript(folder(), text);

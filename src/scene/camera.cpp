@@ -87,6 +87,18 @@ CameraView Camera::view(float aspect) const {
     return out;
 }
 
+std::optional<ScreenPoint> CameraView::project(const Vec3& point) const {
+    const auto row = [&](std::size_t index) {
+        return projection[index] * point.x + projection[4 + index] * point.y +
+               projection[8 + index] * point.z + projection[12 + index];
+    };
+    const float depth = row(3);
+    if (depth < kNear) {
+        return std::nullopt;
+    }
+    return ScreenPoint{row(0) / depth, row(1) / depth};
+}
+
 Ray Camera::ray(float x, float y, float aspect) const {
     const Vec3 up = stagekit::cross(right(), forward());
     return {eye_,

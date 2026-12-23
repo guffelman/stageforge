@@ -1,0 +1,79 @@
+.menu-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0 6px;
+  pointer-events: auto;
+  background: var(--base);
+}
+
+.menu-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+}
+
+.menu {
+  position: relative;
+  z-index: 20;
+}
+
+.menu-title {
+  height: 24px;
+  padding: 0 9px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.menu-title:hover,
+.menu-title.open {
+  background: var(--raised);
+}
+
+.menu-items {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  top: 24px;
+  width: 260px;
+  padding: 4px 0;
+  background: var(--dock);
+  border: 1px solid var(--line);
+  border-radius: 0 4px 4px 4px;
+}
+
+.menu-item {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px 0 8px;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--accent);
+}
+
+.menu-item.off {
+  opacity: 0.4;
+  background: transparent;
+}
+
+.menu-mark {
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.menu-line {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+.menu-name {
+  flex-shrink: 0;
+}

@@ -10,6 +10,7 @@
 #include "scene/layout_patch.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -141,10 +142,7 @@ void saveProject(const Scene& original, const Scene& scene, const Swaps& swaps,
     }
     const json out{{"version", kVersion}, {"stage", scene.stage()}, {"changed", changed},
                    {"added", added},      {"removed", removed},     {"animations", toJson(swaps)}};
-    std::filesystem::create_directories(file.parent_path());
-    const std::filesystem::path draft = file.string() + ".new";
-    stagekit::writeText(draft, out.dump(2) + "\n");
-    std::filesystem::rename(draft, file);
+    replaceText(file, out.dump(2) + "\n");
 }
 
 Project loadProject(Scene& scene, const std::filesystem::path& file) {

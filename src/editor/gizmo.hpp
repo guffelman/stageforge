@@ -7,6 +7,7 @@
 
 #include "render/instance.hpp"
 #include "scene/camera.hpp"
+#include "scene/hit.hpp"
 #include "stagekit/formats/collision.hpp"
 
 namespace stageforge {
@@ -51,8 +52,5 @@ private:
 [[nodiscard]] Instance box(const stagekit::Vec3& center, const stagekit::Vec3& half,
                            const std::array<float, 4>& tint, float yawDegrees = 0,
                            float mode = kSolidMode);
-[[nodiscard]] std::optional<float> hitBox(const Ray& ray, const stagekit::Vec3& center,
-                                          const stagekit::Vec3& half, float yawDegrees = 0);
-[[nodiscard]] std::optional<float> hitTriangle(const Ray& ray, const stagekit::Triangle& triangle);
 
 }  // namespace stageforge

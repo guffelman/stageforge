@@ -9,6 +9,7 @@
 #include "stagekit/stage/hidden_faces.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -28,9 +29,7 @@ json readSettings(const fs::path& folder) {
 }
 
 void writeSettings(const fs::path& folder, const json& settings) {
-    const fs::path draft = folder / (std::string(kSettings) + ".new");
-    stagekit::writeText(draft, settings.dump(2) + "\n");
-    fs::rename(draft, folder / kSettings);
+    replaceText(folder / kSettings, settings.dump(2) + "\n");
 }
 
 Scene readLayouts(const std::string& name, const stagekit::Archive& common,
@@ -139,7 +138,9 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& models
     for (const Object& object : models) {
         try {
             const auto loaded = cache.load(folder / object.model, object.model);
-            movedBy(loaded->scene, object.placement().matrix()).addTo(room);
+            const stagekit::Matrix place = object.placement().matrix();
+            movedBy(loaded->scene, place).addTo(room);
+            room.addCollisionAt(loaded->solid, place);
             out.models[modelKey(object.model)] = loaded;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());

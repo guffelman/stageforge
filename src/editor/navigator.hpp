@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "editor/picker.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 #include "play/framework.hpp"
@@ -12,8 +13,8 @@ namespace stageforge {
 
 class Navigator {
 public:
-    Navigator(const Scene& scene, SceneView& view, Selection& selection)
-        : scene_(scene), view_(view), selection_(selection) {}
+    Navigator(const Scene& scene, SceneView& view, const Picker& picker, Selection& selection)
+        : scene_(scene), view_(view), picker_(picker), selection_(selection) {}
 
     void goToStart();
     void goToArrival(const Arrival& arrival);
@@ -35,6 +36,7 @@ private:
 
     const Scene& scene_;
     SceneView& view_;
+    const Picker& picker_;
     Selection& selection_;
     Camera camera_;
     float hour_ = kNoon;

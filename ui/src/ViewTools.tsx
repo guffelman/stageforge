@@ -17,7 +17,12 @@ const SURFACES = [
   ["#e6d278", "Link walks through"],
 ] as const;
 
-export default function ViewTools({state, send}: {state: EditorState; send: Send}) {
+interface Props {
+  state: EditorState;
+  send: Send;
+}
+
+export default function ViewTools({state, send}: Props) {
   const {tip, tipProps} = useTip();
   const button = (name: IconName, text: string, on: boolean, click: () => void) => (
     <button key={name} {...tipProps(text)} className={on ? "strip-button active" : "strip-button"} onClick={click}>
@@ -28,12 +33,14 @@ export default function ViewTools({state, send}: {state: EditorState; send: Send
   return (
     <>
       <div className="strip">
-        {TOOLS.map(([tool, text]) => button(tool, text, tool === state.tool, () => send({type: "tool", tool})))}
-        <div className="gap" />
-        {button("magnet", "Snap to steps", state.snapping, () => send({type: "snap", on: !state.snapping}))}
-        {button("drop", "Drop to the ground (G)", false, () => send({type: "ground"}))}
-        <div className="gap" />
-        {button("solid", "Show what is solid (B)", state.solids, () => send({type: "solids", on: !state.solids}))}
+        {TOOLS.map(([tool, text]) =>
+          button(tool, text, state.mode === "edit" && tool === state.tool, () => send({type: "tool", tool})),
+        )}
+        {state.canPick && <div className="gap" />}
+        {state.canPick &&
+          button("piece", "Pick pieces for your own stages (P)", state.mode === "pieces", () =>
+            send({type: "mode", mode: state.mode === "pieces" ? "edit" : "pieces"}),
+          )}
       </div>
       {state.solids && (
         <div className="legend">

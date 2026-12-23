@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include "stagekit/utility/math.hpp"
 
@@ -22,10 +23,27 @@ struct FlyInput {
     [[nodiscard]] bool moving() const { return forward != 0 || right != 0 || up != 0; }
 };
 
+struct ScreenPoint {
+    float x = 0;
+    float y = 0;
+};
+
+// Both across and up run from -1 to 1.
+struct ScreenBox {
+    ScreenPoint low;
+    ScreenPoint high;
+
+    [[nodiscard]] bool contains(const ScreenPoint& point) const {
+        return point.x >= low.x && point.x <= high.x && point.y >= low.y && point.y <= high.y;
+    }
+};
+
 struct CameraView {
     Mat4 projection{};
     std::array<std::array<float, 4>, 3> rows{};
     stagekit::Vec3 eye;
+
+    [[nodiscard]] std::optional<ScreenPoint> project(const stagekit::Vec3& point) const;
 };
 
 class Camera {

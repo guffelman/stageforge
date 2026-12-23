@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "render/frame.hpp"
 #include "render/gpu_buffer.hpp"
 #include "render/instance.hpp"
 #include "render/mesh.hpp"
@@ -17,25 +18,6 @@
 #include "scene/lighting.hpp"
 
 namespace stageforge {
-
-struct Frame {
-    SDL_GPUCommandBuffer* commands = nullptr;
-    SDL_GPUTexture* target = nullptr;
-    Uint32 width = 0;
-    Uint32 height = 0;
-};
-
-struct Area {
-    float x = 0;
-    float y = 0;
-    float width = 1;
-    float height = 1;
-
-    [[nodiscard]] float aspect() const { return width / height; }
-    [[nodiscard]] bool contains(float px, float py) const {
-        return px >= x && py >= y && px < x + width && py < y + height;
-    }
-};
 
 struct View {
     CameraView camera;

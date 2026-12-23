@@ -12,6 +12,7 @@ class Projects {
 public:
     explicit Projects(std::filesystem::path root, std::filesystem::path groundModel = {});
 
+    [[nodiscard]] const std::filesystem::path& root() const { return root_; }
     [[nodiscard]] std::filesystem::path folder(const std::string& stage) const;
     [[nodiscard]] std::vector<std::string> customStages() const;
     [[nodiscard]] std::vector<std::filesystem::path> modsBeside(const std::string& stage) const;

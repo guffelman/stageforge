@@ -7,6 +7,7 @@
 
 #include "editor/editor.hpp"
 #include "play/playtest.hpp"
+#include "ui/menu.hpp"
 
 namespace stageforge {
 
@@ -15,6 +16,8 @@ namespace stageforge {
 [[nodiscard]] nlohmann::json clipsMessage(const Animations& animations, const std::string& key);
 [[nodiscard]] nlohmann::json playMessage(const Playtest& playtest);
 [[nodiscard]] nlohmann::json sceneMessage(const Editor& editor);
+[[nodiscard]] nlohmann::json menusMessage(const std::vector<Menu>& menus);
+[[nodiscard]] nlohmann::json piecesMessage(const PieceShelf& shelf);
 [[nodiscard]] nlohmann::json stateMessage(Editor& editor);
 
 [[nodiscard]] std::optional<unsigned> readNumber(const nlohmann::json& in);

@@ -14,10 +14,14 @@ export interface Exit extends Arrival {
   fadeSpeed: number;
 }
 
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit";
+
 export interface ListedObject {
   id: number;
+  kind: Kind;
   name: string;
   tag: string;
+  layer: number | null;
   room: number | null;
   params: string;
   angle: Triple;
@@ -32,6 +36,12 @@ export interface SceneObject extends ListedObject {
   setId: number;
   scale: Triple | null;
   model: string;
+}
+
+export interface Places {
+  stages: string[];
+  own: string[];
+  arrivals: Record<string, Arrival[]>;
 }
 
 export interface Clip {
@@ -52,12 +62,27 @@ export interface Clips {
 
 export interface Actor {
   name: string;
-  tag: string;
+  kind: Kind;
   uses: number;
 }
 
+export type Tab = "stages" | "basics" | "pieces" | "actors";
+export type Mode = "edit" | "pieces";
+
+export interface Piece {
+  title: string;
+  stage: string;
+  own: boolean;
+  picture: string | null;
+}
+
 export interface EditorState {
+  mode: Mode;
+  canPick: boolean;
+  pickedParts: number;
   selected: SceneObject | null;
+  chosen: number[];
+  box: {left: number; top: number; width: number; height: number} | null;
   tool: Tool;
   snapping: boolean;
   speed: number;
@@ -83,9 +108,18 @@ export interface Message {
   failed: boolean;
 }
 
+export interface Menu {
+  title: string;
+  items: {title: string; command: Command | null; keys: string; enabled: boolean; checked: boolean}[];
+}
+
 export type Event =
+  | {type: "show"; tab: Tab}
+  | {type: "confirm"; command: LeaveCommand}
+  | {type: "menus"; menus: Menu[]}
   | {type: "stages"; names: string[]; own: string[]}
   | {type: "actors"; actors: Actor[]}
+  | {type: "pieces"; pieces: Piece[]}
   | {type: "scene"; stage: string; objects: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
@@ -93,25 +127,28 @@ export type Event =
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | {type: "loading"; active: boolean}
-  | {type: "quitting"}
   | ({type: "message"} & Message);
 
-export type Edit = Partial<Omit<SceneObject, "id" | "tag" | "room" | "placed" | "arrival">> & {live?: boolean};
+export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "layer" | "room" | "placed" | "arrival">> & {live?: boolean};
 
 export type LeaveCommand = ({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean};
 
 export type Command =
+  | {type: "selectAll" | "copy" | "paste" | "frame" | "deselect"}
+  | {type: "show"; tab: Tab}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
-  | {type: "addExit" | "addArrival"}
+  | {type: "addExit" | "addArrival" | "clearPiece"}
+  | {type: "mode"; mode: Mode}
+  | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
   | {type: "arrivals"; stage: string}
   | {type: "playGame" | "stopGame" | "chooseGame"}
   | {type: "framework"; id: string}
   | {type: "play"; archive: string; file: string}
   | {type: "setScript" | "openScript" | "chooseMotion"; name: string}
-  | {type: "snap" | "solids"; on: boolean}
+  | {type: "snap" | "solids"; on?: boolean}
   | LeaveCommand
-  | {type: "select"; id: number; frame?: boolean}
+  | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}
   | {type: "hour"; hour: number}
   | {type: "layer"; layer: number | null}

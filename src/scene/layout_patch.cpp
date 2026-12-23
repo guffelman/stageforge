@@ -19,6 +19,7 @@ using stagekit::ByteView;
 using stagekit::Reader;
 using stagekit::Writer;
 
+constexpr float kMaxModelScale = 1000;
 constexpr std::size_t kNodeSize = 12;
 constexpr std::size_t kNameSize = 8;
 
@@ -75,7 +76,7 @@ Bytes encode(const Object& object, ByteView original) {
         return encodeExit(*object.exit, original);
     }
     Writer out;
-    if (object.name.empty() || object.name.size() >= kNameSize) {
+    if (!nameFits(object)) {
         stagekit::fail("actor name '{}' must be 1 to 7 characters", object.name);
     }
     if (!original.empty() && Reader(original).text(0, kNameSize) == object.name) {
@@ -174,6 +175,20 @@ std::size_t recordSize(std::string_view tag) {
 
 bool hasScale(std::string_view tag) {
     return tag == kModelList || recordSize(tag) == stagekit::kScaledActorSize;
+}
+
+bool nameFits(const Object& object) {
+    return !object.name.empty() && (object.isModel() || object.name.size() < kNameSize);
+}
+
+stagekit::Vec3 fitScale(const Object& object, const stagekit::Vec3& scale) {
+    const auto fit = [&](float size) {
+        if (object.isModel()) {
+            return std::clamp(size, kScaleStep, kMaxModelScale);
+        }
+        return std::clamp(std::round(size / kScaleStep) * kScaleStep, kScaleStep, kMaxScale);
+    };
+    return {fit(scale.x), fit(scale.y), fit(scale.z)};
 }
 
 std::string everyLayerList(std::string_view tag) {

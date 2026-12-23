@@ -73,12 +73,6 @@ void configure(const fs::path& data) {
 
 }  // namespace
 
-Frameworks builtInFrameworks() {
-    Frameworks out;
-    out.push_back(std::make_unique<CourageReborn>());
-    return out;
-}
-
 ScriptTemplates CourageReborn::templates() const {
     return {courage::kActorTemplate, courage::kStageTemplate};
 }

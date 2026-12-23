@@ -16,6 +16,8 @@ struct CustomModel {
     stagekit::Scene scene;
     ActorData data;
     stagekit::Collision collision;
+    // How the game made a piece solid. Other models are as solid as they look.
+    stagekit::Collision solid;
 };
 
 inline constexpr std::string_view kModelPrefix = "model:";

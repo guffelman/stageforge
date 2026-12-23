@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 project(Stageforge VERSION 0.1.0 LANGUAGES C CXX)
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
@@ -20,13 +23,23 @@ target_include_directories(stageforge_core PUBLIC src)
 target_link_libraries(stageforge_core PUBLIC stagekit::stagekit PRIVATE nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
+if(WIN32)
+    list(APPEND _app_sources src/platform/windows/menu_bar.cpp)
+elseif(APPLE)
+    list(APPEND _app_sources src/platform/macos/menu_bar.mm)
+    set_source_files_properties(src/platform/macos/menu_bar.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+else()
+    list(APPEND _app_sources src/platform/linux/menu_bar.cpp)
+endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag)
 target_link_libraries(stageforge PRIVATE
     stageforge_core creact::creact creact::module_browser_layout
-    creact::module_svg_raster SDL3::SDL3 nlohmann_json::nlohmann_json)
+    creact::module_svg_raster SDL3::SDL3 nlohmann_json::nlohmann_json
+    $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa>")
 configure_file(data/ground.glb "${CMAKE_CURRENT_BINARY_DIR}/data/ground.glb" COPYONLY)
 configure_file(data/actor_models.json "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
+configure_file(data/pieces.json "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
 include(cmake/creact/interface.cmake)
 
 foreach(_target stageforge_core stageforge)

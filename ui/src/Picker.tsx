@@ -17,8 +17,6 @@ interface Props {
   onPick: (key: string) => void;
 }
 
-const ROW = 22;
-const MOST_ROWS = 8;
 const SEARCHED = 12;
 
 export default function Picker({value, options, chosen, onPick}: Props) {
@@ -45,7 +43,7 @@ export default function Picker({value, options, chosen, onPick}: Props) {
       {open && (
         <div className="well">
           {options.length > SEARCHED && <Search hint="Search" value={search} onChange={setSearch} />}
-          <List items={shown} height={Math.min(shown.length, MOST_ROWS) * ROW} keyOf={({key}) => key}>
+          <List items={shown} keyOf={({key}) => key}>
             {({key, title, note}) => (
               <div className={key === chosen ? "line clip chosen" : "line clip"} onClick={() => pick(key)}>
                 <span className="line-name">{title}</span>

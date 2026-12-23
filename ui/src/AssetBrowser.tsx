@@ -1,35 +1,25 @@
 import {useEffect, useMemo, useState} from "react";
 
-import {actorTile, basicTiles} from "./basics";
-import type {Places} from "./ExitSection";
-import Icon, {COLORS, type IconName} from "./Icon";
-import {stageTitle, withCode} from "./names";
-import type {Actor, Command, Send} from "./protocol";
+import Icon, {COLORS} from "./Icon";
+import {withCode} from "./names";
+import type {Actor, Piece, Places, Send, Tab} from "./protocol";
 import Search from "./Search";
+import {tilesOf, type Tile} from "./tiles";
 import {Tip, useTip} from "./Tip";
 
-export const TABS = [
+export const TABS: {key: Tab; title: string; hint: string}[] = [
   {key: "stages", title: "Stages", hint: "stages"},
   {key: "basics", title: "Basics", hint: "basics, click one to place it"},
+  {key: "pieces", title: "Pieces", hint: "pieces, click one to place it in your stage"},
   {key: "actors", title: "Actors", hint: "actors, click one to place it"},
-] as const;
-
-export type Tab = (typeof TABS)[number]["key"];
-
-export interface Tile {
-  name: string;
-  title: string;
-  note: string;
-  icon: IconName;
-  color: string;
-  command: Command;
-}
+];
 
 interface Props {
   tab: Tab;
   stage: string;
   places: Places;
   actors: Actor[];
+  pieces: Piece[];
   width: number;
   height: number;
   send: Send;
@@ -39,36 +29,34 @@ const TILE_WIDTH = 134;
 const TILE_HEIGHT = 74;
 const SEARCH_HEIGHT = 34;
 
-function stageTiles({stages, own}: Places): Tile[] {
-  const tile = (name: string, title: string, note: string): Tile => ({
-    name,
-    title,
-    note,
-    icon: "stage",
-    color: COLORS.stage,
-    command: {type: "open", stage: name},
-  });
-  return [
-    ...own.map((name) => tile(name, name, "yours")),
-    ...stages.map((name) => tile(name, stageTitle(name), name)),
-  ];
+function TileFace({tile, send}: {tile: Tile; send: Send}) {
+  const {title, note, icon, color, picture, onRemove} = tile;
+  return (
+    <>
+      {picture ? <img className="tile-picture" src={picture} /> : <Icon name={icon} size={24} color={color} />}
+      <span className="tile-name">{title}</span>
+      {!picture && <span className="quiet">{note}</span>}
+      {onRemove !== undefined && (
+        <button
+          className="tile-remove"
+          onClick={(event) => {
+            event.stopPropagation();
+            send(onRemove);
+          }}
+        >
+          <Icon name="remove" size={11} color={COLORS.quiet} />
+        </button>
+      )}
+    </>
+  );
 }
 
-const actorTiles = (actors: Actor[]) =>
-  actors.map((actor) => actorTile(actor, actor.uses > 0 ? `${actor.name}, ${actor.uses}x` : actor.name));
-
-export default function AssetBrowser({tab, stage, places, actors, width, height, send}: Props) {
+export default function AssetBrowser({tab, stage, places, actors, pieces, width, height, send}: Props) {
   const [search, setSearch] = useState("");
   const [top, setTop] = useState(0);
   const {tip, tipProps, hide} = useTip();
   useEffect(() => setTop(0), [tab]);
-  const all = useMemo<Tile[]>(() => {
-    switch (tab) {
-      case "stages": return stageTiles(places);
-      case "basics": return basicTiles(actors);
-      case "actors": return actorTiles(actors);
-    }
-  }, [tab, places, actors]);
+  const all = useMemo(() => tilesOf(tab, places, actors, pieces), [tab, places, actors, pieces]);
   const tiles = useMemo(() => {
     const words = search.trim().toLowerCase();
     return all.filter(({name, title}) => `${name} ${title}`.toLowerCase().includes(words));
@@ -93,19 +81,17 @@ export default function AssetBrowser({tab, stage, places, actors, width, height,
         }}
       >
         <div style={{height: Math.ceil(tiles.length / across) * TILE_HEIGHT, position: "relative", flexShrink: 0}}>
-          {shown.map(({name, title, note, icon, color, command}, index) => {
+          {shown.map((tile, index) => {
             const at = firstRow * across + index;
             return (
               <div
-                key={name}
-                {...tipProps(withCode(title, name))}
-                className={tab === "stages" && name === stage ? "tile current" : "tile"}
+                key={tile.name}
+                {...tipProps(withCode(tile.title, tile.name))}
+                className={tab === "stages" && tile.name === stage ? "tile current" : "tile"}
                 style={{left: 8 + (at % across) * TILE_WIDTH, top: Math.floor(at / across) * TILE_HEIGHT}}
-                onClick={() => send(command)}
+                onClick={() => send(tile.command)}
               >
-                <Icon name={icon} size={24} color={color} />
-                <span className="tile-name">{title}</span>
-                <span className="quiet">{note}</span>
+                <TileFace tile={tile} send={send} />
               </div>
             );
           })}

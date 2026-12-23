@@ -5,6 +5,7 @@
 #include "assets/plant_models.hpp"
 #include "scene/game_stage.hpp"
 #include "scene/project_file.hpp"
+#include "stagekit/utility/files.hpp"
 
 namespace stageforge {
 
@@ -103,6 +104,41 @@ void Loader::importClip(const std::string& key, const GameFile& clip, const fs::
 void Loader::listArrivals(const std::string& stage, const fs::path& folder) {
     queue_.addQuery([this, stage, folder](unsigned request) {
         queue_.send(request, ArrivalList{stage, arrivalsIn(readScene(stage, folder))});
+    });
+}
+
+void Loader::addPieceTask(LoadQueue::Task task) {
+    if (!hasGame_) {
+        stagekit::fail("pieces of the game need the game disc");
+    }
+    queue_.addQuery([this, task = std::move(task)](unsigned request) {
+        if (pieces_) {
+            task(request);
+        }
+    });
+}
+
+void Loader::pickPiece(const Ray& ray, std::set<unsigned> rooms, Piece chosen) {
+    addPieceTask(
+        [this, ray, rooms = std::move(rooms), chosen = std::move(chosen)](unsigned request) {
+            queue_.send(request, pieces_->pick(stage_, ray, rooms, chosen));
+        });
+}
+
+void Loader::makePiece(const Piece& piece, const fs::path& file) {
+    addPieceTask([this, piece, file](unsigned request) {
+        fs::create_directories(file.parent_path());
+        stagekit::writeFile(file, pieces_->archive(piece));
+        queue_.send(request, PieceMade{file});
+    });
+}
+
+void Loader::drawPiece(const Piece& piece, const fs::path& picture) {
+    addPieceTask([this, piece, picture](unsigned) {
+        if (!fs::exists(picture)) {
+            pieces_->draw(piece, picture);
+        }
+        queue_.announce(PieceDrawn{});
     });
 }
 
@@ -213,6 +249,7 @@ void Loader::openDisc(const fs::path& disc) {
     if (hasGame_) {
         try {
             game_ = std::make_unique<GameData>(disc);
+            pieces_ = std::make_unique<PieceSource>(*game_);
         } catch (const std::exception& error) {
             hasGame_ = false;
             queue_.announce(LoadFailed{error.what()});

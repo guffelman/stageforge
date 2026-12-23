@@ -1,5 +1,8 @@
 #include "assets/custom_model.hpp"
 
+#include "assets/piece_file.hpp"
+#include "stagekit/utility/files.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -18,9 +21,25 @@ void addTriangles(const stagekit::SceneObject& object, CustomModel& out) {
     }
 }
 
+stagekit::Scene sceneOf(const stagekit::Model& model) {
+    stagekit::SceneObject object;
+    object.name = "piece";
+    object.model = model;
+    object.solid = false;
+    stagekit::Scene out;
+    out.objects.push_back(std::move(object));
+    return out;
+}
+
 CustomModel readModel(const std::filesystem::path& file, const std::string& model) {
     CustomModel out;
-    out.scene = stagekit::Scene::read(file, stagekit::Lighting::World);
+    if (file.extension() == kPieceExtension) {
+        PieceData piece = readPiece(stagekit::readFile(file));
+        out.scene = sceneOf(piece.model);
+        out.solid = std::move(piece.collision);
+    } else {
+        out.scene = stagekit::Scene::read(file, stagekit::Lighting::World);
+    }
     out.data.key = modelKey(model);
     ActorBody& body = out.data.bodies.emplace_back();
     for (const stagekit::SceneObject& object : out.scene.objects) {

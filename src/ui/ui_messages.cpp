@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <string_view>
 
 #include "scene/exit_json.hpp"
 #include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/object_kind.hpp"
+#include "stagekit/utility/error.hpp"
+#include "ui/ui_assets.hpp"
 
 namespace stageforge {
 namespace {
@@ -19,8 +23,16 @@ constexpr std::array<std::string_view, 4> kGameStates{"stopped", "starting", "pl
 
 json orNull(const std::optional<unsigned>& value) { return value ? json(*value) : json(nullptr); }
 
+ObjectKind shownKind(const Object& object, const Editor& editor) {
+    const ObjectKind kind = kindOf(object);
+    const bool onGround = kind == ObjectKind::NumberedExit && editor.view().hasPlace(object);
+    return onGround ? ObjectKind::Exit : kind;
+}
+
 json listItem(const Object& object, const Editor& editor) {
     return {{"id", object.id},
+            {"kind", nameOf(shownKind(object, editor))},
+            {"layer", orNull(layerOf(object.tag))},
             {"name", object.name},
             {"tag", object.tag},
             {"room", orNull(editor.view().roomOf(object))},
@@ -53,13 +65,32 @@ json clipItem(const ClipInfo& clip, const Swaps& swaps) {
             {"source", swap != swaps.end() ? json(swap->second.source) : json(nullptr)}};
 }
 
+json toJson(const std::optional<ScreenBox>& box) {
+    if (!box) {
+        return nullptr;
+    }
+    return {{"left", (box->low.x + 1) / 2},
+            {"top", (1 - box->high.y) / 2},
+            {"width", (box->high.x - box->low.x) / 2},
+            {"height", (box->high.y - box->low.y) / 2}};
+}
+
+json toJson(const MenuItem& item) {
+    return {{"title", item.title},
+            {"command", item.isLine() ? json(nullptr) : json::parse(item.command)},
+            {"keys", item.shortcut ? item.shortcut->text() : ""},
+            {"enabled", item.isEnabled()},
+            {"checked", item.isChecked()}};
+}
+
 }  // namespace
 
 json actorsMessage(const std::vector<ActorEntry>& actors) {
     json items = json::array();
     for (const ActorEntry& entry : actors) {
-        items.push_back(
-            {{"name", entry.sample.name}, {"tag", entry.sample.tag}, {"uses", entry.uses}});
+        items.push_back({{"name", entry.sample.name},
+                         {"kind", nameOf(kindOf(entry.sample))},
+                         {"uses", entry.uses}});
     }
     return {{"type", "actors"}, {"actors", std::move(items)}};
 }
@@ -116,10 +147,12 @@ json sceneMessage(const Editor& editor) {
 }
 
 json stateMessage(Editor& editor) {
-    const Object* object = editor.selection().object();
+    const Object* object = editor.selection().only();
     const History& history = editor.document().history();
     return {{"type", "state"},
             {"selected", object != nullptr ? details(*object, editor) : json(nullptr)},
+            {"chosen", editor.selection().ids()},
+            {"box", toJson(editor.handles().box())},
             {"tool", kToolNames[static_cast<std::size_t>(editor.handles().tool())]},
             {"snapping", editor.handles().snapping()},
             {"speed", editor.navigator().camera().speed()},
@@ -127,9 +160,40 @@ json stateMessage(Editor& editor) {
             {"layer", orNull(editor.view().layer())},
             {"room", orNull(editor.view().rooms().current())},
             {"solids", editor.view().solids()},
+            {"mode", kModeNames[static_cast<std::size_t>(editor.mode())]},
+            {"canPick", editor.canPick()},
+            {"pickedParts", editor.pieceTool().chosen().parts.size()},
             {"canUndo", history.canUndo()},
             {"canRedo", history.canRedo()},
             {"unsaved", editor.document().unsaved()}};
+}
+
+json menusMessage(const std::vector<Menu>& menus) {
+    json out = json::array();
+    for (const Menu& menu : menus) {
+        json items = json::array();
+        std::ranges::transform(menu.items, std::back_inserter(items),
+                               [](const MenuItem& item) { return toJson(item); });
+        out.push_back({{"title", menu.title}, {"items", std::move(items)}});
+    }
+    return {{"type", "menus"}, {"menus", std::move(out)}};
+}
+
+json piecesMessage(const PieceShelf& shelf) {
+    json pieces = json::array();
+    const auto add = [&](const std::vector<Piece>& from, bool own) {
+        for (const Piece& piece : from) {
+            const auto picture = shelf.picture(piece);
+            pieces.push_back({{"title", piece.title},
+                              {"stage", piece.stage},
+                              {"own", own},
+                              {"picture", picture ? json(std::string(kPictureFolder) + *picture)
+                                                  : json(nullptr)}});
+        }
+    };
+    add(shelf.library().own(), true);
+    add(shelf.library().builtIn(), false);
+    return {{"type", "pieces"}, {"pieces", std::move(pieces)}};
 }
 
 std::optional<unsigned> readNumber(const json& in) {
@@ -141,6 +205,9 @@ std::optional<unsigned> readNumber(const json& in) {
 
 Object readEdit(Object object, const json& in, const Scene& scene) {
     object.name = in.value("name", object.name);
+    if (!nameFits(object)) {
+        stagekit::fail("a name in the game has 1 to 7 letters");
+    }
     if (in.contains("params")) {
         const auto row = exitRow(object);
         object.params =
@@ -158,9 +225,7 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     }
     if (in.contains("scale")) {
         const auto scale = in.at("scale").get<std::array<float, 3>>();
-        const float largest = object.isModel() ? kMaxModelScale : kMaxScale;
-        const auto clamp = [&](float value) { return std::clamp(value, kScaleStep, largest); };
-        object.scale = {clamp(scale[0]), clamp(scale[1]), clamp(scale[2])};
+        object.scale = fitScale(object, {scale[0], scale[1], scale[2]});
     }
     object.angle = in.value("angle", object.angle);
     object.setId = in.value("setId", object.setId);

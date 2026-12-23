@@ -80,31 +80,27 @@
   font-size: 11px;
 }
 
+.tile-picture {
+  width: 80px;
+  height: 48px;
+  border-radius: 3px;
+}
+
+.tile-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 3px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
 .dot {
   width: 8px;
   height: 8px;
   flex-shrink: 0;
   border-radius: 2px;
-}
-
-.dot.spawn {
-  background: #4dd966;
-}
-
-.dot.chest {
-  background: #f2b833;
-}
-
-.dot.door {
-  background: #5c8ffa;
-}
-
-.dot.area {
-  background: #b875f2;
-}
-
-.dot.actor {
-  background: #2ec7cc;
 }
 
 .code {
@@ -120,10 +116,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.dot.model {
-  background: #8fb573;
 }
 
 .well {
@@ -145,12 +137,4 @@
 .chosen .edited,
 .chosen .quiet {
   color: #ffffff;
-}
-
-.dot.exit {
-  background: #f261cc;
-}
-
-.dot.story {
-  background: #8b5f80;
 }

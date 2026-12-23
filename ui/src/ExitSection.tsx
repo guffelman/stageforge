@@ -2,14 +2,8 @@ import {useEffect, useMemo, useState} from "react";
 
 import {roomTitle, stageTitle, versionTitle} from "./names";
 import Picker, {type Option} from "./Picker";
-import type {Arrival, Exit, Send} from "./protocol";
+import type {Arrival, Exit, Places, Send} from "./protocol";
 import Section from "./Section";
-
-export interface Places {
-  stages: string[];
-  own: string[];
-  arrivals: Record<string, Arrival[]>;
-}
 
 interface Props {
   exit: Exit;

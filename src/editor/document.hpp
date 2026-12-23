@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "assets/loader.hpp"
 #include "editor/animations.hpp"
@@ -30,10 +31,10 @@ public:
         loader_.listArrivals(stage, projects_.folder(stage));
     }
 
-    ObjectId insert(Object object, std::size_t file);
-    void remove(ObjectId id);
-    void edit(const Object& after);
-    void preview(const Object& after);
+    std::vector<ObjectId> insert(std::vector<Object> objects);
+    void remove(const std::vector<const Object*>& objects);
+    void edit(const std::vector<Object>& after);
+    void preview(const std::vector<Object>& after);
     void finishPreview();
     void undo();
     void redo();
@@ -44,14 +45,17 @@ public:
     [[nodiscard]] const History& history() const { return history_; }
     [[nodiscard]] std::filesystem::path folder() const { return projects_.folder(scene_.stage()); }
     [[nodiscard]] const Projects& projects() const { return projects_; }
+    [[nodiscard]] std::filesystem::path modFolder() const { return folder() / kModFolder; }
+    [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
     [[nodiscard]] bool isCustom() const { return builder_.active(); }
-    [[nodiscard]] bool previewing() const { return beforePreview_.has_value(); }
+    [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
     [[nodiscard]] bool unsaved() const { return history_.unsaved() || animations_.unsaved(); }
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] std::size_t roomFile(std::optional<unsigned> room) const;
 
 private:
     [[nodiscard]] std::filesystem::path projectFile() const { return folder() / kProjectFile; }
+    [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
     void apply(Change change);
     void changed();
 
@@ -62,7 +66,7 @@ private:
     History history_;
     Animations animations_;
     StageBuilder builder_;
-    std::optional<Object> beforePreview_;
+    std::vector<Object> beforePreview_;
     bool readable_ = false;
     unsigned revision_ = 0;
 };

@@ -50,6 +50,9 @@ const RowBits* rowBits(const Object& object) {
 
 bool isExitBox(const Object& object) { return object.name == kExitBox; }
 bool isExitHole(const Object& object) { return object.name == kExitHole; }
+bool isExitArea(const Object& object) {
+    return object.isExitRow() || isExitBox(object) || isExitHole(object);
+}
 bool canLead(const Object& object) { return object.isExitRow() || rowBits(object) != nullptr; }
 
 std::optional<std::size_t> exitRow(const Object& object) {
@@ -84,13 +87,19 @@ unsigned arrivalNumber(const Object& spawn) {
     return static_cast<unsigned>(spawn.angle[2]) & kNumberMask;
 }
 
-void numberArrival(Object& spawn, const Scene& scene) {
+unsigned arrivalRoom(const Object& spawn) { return spawn.params & kRoomMask; }
+
+void numberArrival(Object& spawn, const Scene& scene, const std::vector<Object>& added) {
     std::set<unsigned> used;
-    for (const auto& [id, object] : scene.objects()) {
+    const auto use = [&](const Object& object) {
         if (object.isSpawn() && object.file == spawn.file) {
             used.insert(arrivalNumber(object));
         }
+    };
+    for (const auto& [id, object] : scene.objects()) {
+        use(object);
     }
+    std::ranges::for_each(added, use);
     unsigned number = 0;
     while (used.contains(number)) {
         ++number;

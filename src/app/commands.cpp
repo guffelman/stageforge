@@ -92,7 +92,7 @@ int Commands::exportMod() {
     window_.finishLoading();
     Document& document = window_.editor().document();
     document.save(window_.playtest().framework());
-    std::cout << (document.folder() / "mod").string() << '\n';
+    std::cout << document.modFolder().string() << '\n';
     return window_.failed() ? 1 : 0;
 }
 

@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useState} from "react";
 
 import Icon from "./Icon";
-import {kindOf} from "./kinds";
+import KindDot from "./KindDot";
 import List from "./List";
 import {objectTitle} from "./names";
 import type {ListedObject, Send} from "./protocol";
@@ -12,20 +12,22 @@ interface Props {
   stage: string;
   objects: ListedObject[];
   selected: ListedObject | null;
+  chosen: number[];
   height: number;
   send: Send;
 }
 
 const SEARCH_HEIGHT = 34;
 
-export default function SceneTree({stage, objects, selected, height, send}: Props) {
+export default function SceneTree({stage, objects, selected, chosen, height, send}: Props) {
   const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(
     () => treeRows(stage, filterObjects(objects, search), opened, search !== ""),
     [stage, objects, search, opened],
   );
-  const group = selected === null ? null : kindKey(selected.room, kindOf(selected));
+  const marked = useMemo(() => new Set(chosen), [chosen]);
+  const group = selected === null ? null : kindKey(selected.room, selected.kind);
   useEffect(() => {
     if (group !== null) setOpened((before) => (before.has(group) ? before : new Set(before).add(group)));
   }, [group]);
@@ -56,11 +58,11 @@ export default function SceneTree({stage, objects, selected, height, send}: Prop
           const coded = exit === null && arrival === null && title !== name;
           return (
             <div
-              className={id === selected?.id ? "line chosen" : "line"}
+              className={marked.has(id) ? "line chosen" : "line"}
               style={{paddingLeft: 38}}
-              onClick={() => send({type: "select", id, frame: true})}
+              onClick={({shiftKey}) => send({type: "select", id, frame: true, add: shiftKey})}
             >
-              <div className={`dot ${kindOf(row.object)}`} />
+              <KindDot kind={row.object.kind} />
               <span className="line-name">{title}</span>
               {coded && <span className="code">{`(${name})`}</span>}
             </div>

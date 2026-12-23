@@ -1,9 +1,10 @@
 import Animations from "./Animations";
-import ExitSection, {type Places} from "./ExitSection";
+import ExitSection from "./ExitSection";
 import Icon, {COLORS} from "./Icon";
-import {isExitRow, KIND_NAMES, kindOf, layerOf} from "./kinds";
+import KindDot from "./KindDot";
+import {isExitRow, KIND_NAMES} from "./kinds";
 import {objectTitle, roomTitle, versionTitle, withCode} from "./names";
-import type {Clips, Edit, ListedObject, SceneObject, Send} from "./protocol";
+import type {Clips, Edit, ListedObject, Places, SceneObject, Send} from "./protocol";
 import Script from "./Script";
 import Section from "./Section";
 import SettingsSection from "./SettingsSection";
@@ -20,11 +21,11 @@ interface Props {
   send: Send;
 }
 
-function Subject({object, isModel, edit, send}: {object: SceneObject; isModel: boolean; edit: (change: Edit) => void; send: Send}) {
+function Subject({object, edit, send}: {object: SceneObject; edit: (change: Edit) => void; send: Send}) {
   if (isExitRow(object)) {
     return (
       <div className="subject">
-        <div className={`dot ${kindOf(object)}`} />
+        <KindDot kind={object.kind} />
         <span className="strong">{objectTitle(object)}</span>
       </div>
     );
@@ -33,12 +34,10 @@ function Subject({object, isModel, edit, send}: {object: SceneObject; isModel: b
   return (
     <>
       <div className="subject">
-        <div className={`dot ${kindOf(object)}`} />
+        <KindDot kind={object.kind} />
         <TextField
           value={object.name}
-          onCommit={(name) => {
-            if (name.length > 0 && (isModel || name.length < 8)) edit({name});
-          }}
+          onCommit={(name) => edit({name})}
         />
         <button className="tool-button" onClick={() => send({type: "duplicate"})}>
           <Icon name="copy" />
@@ -56,16 +55,15 @@ const FLOOR_MEANING = "The ground itself leads here. Changing it moves every pie
 const NUMBER_MEANING = "People, events and the story use this exit by its number. Boxes and doors keep their own";
 
 export default function Inspector({stage, object, objects, places, clips, scripts, send}: Props) {
-  const {id, tag, room, exit} = object;
+  const {id, tag, room, exit, layer: version} = object;
   const isModel = tag === "MODL";
   const isRow = isExitRow(object);
   const isActor = !isModel && !isRow;
-  const version = layerOf(tag);
   const edit = (change: Edit) => send({type: "edit", id, ...change});
 
   return (
     <div className="inspector">
-      <Subject object={object} isModel={isModel} edit={edit} send={send} />
+      <Subject object={object} edit={edit} send={send} />
       {isRow && <span className="known">{object.placed ? FLOOR_MEANING : NUMBER_MEANING}</span>}
       {!isRow && <Transform object={object} isModel={isModel} edit={edit} />}
       {exit !== null && <ExitSection exit={exit} places={places} send={send} onChange={(next) => edit({exit: next})} />}
@@ -75,7 +73,7 @@ export default function Inspector({stage, object, objects, places, clips, script
       <Section title="Details">
         <div className="pair">
           <span className="label">Kind</span>
-          <span>{KIND_NAMES[kindOf(object)]}</span>
+          <span>{KIND_NAMES[object.kind].one}</span>
         </div>
         <div className="pair">
           <span className="label">{isModel ? "File" : "Room"}</span>

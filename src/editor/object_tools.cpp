@@ -26,32 +26,48 @@ std::string fullPath(const std::filesystem::path& file) {
 
 }  // namespace
 
-void ObjectTools::add(Object object) {
-    if (object.isModel() && !document_.isCustom()) {
-        stagekit::fail("make a new stage first, then add {} to it", object.name);
-    }
+void ObjectTools::add(Object object) { place({std::move(object)}); }
+
+void ObjectTools::place(std::vector<Object> objects) {
     const Ray ray{camera_.eye(), camera_.forward()};
     auto room = view_.rooms().current();
     float distance = kAddDistance;
-    if (const auto hit = view_.ground(ray)) {
+    if (const auto hit = picker_.ground(ray)) {
         room = hit->room;
         distance = hit->distance;
     }
-    object.position = ray.origin + ray.direction * std::fmax(distance - kStepBack, 0);
-    if (const auto floor = floorBelow(object)) {
-        object.position.y = *floor;
+    Object first = objects.front();
+    first.position = ray.origin + ray.direction * std::fmax(distance - kStepBack, 0.0F);
+    first.position.y = floorBelow(first).value_or(first.position.y);
+    const stagekit::Vec3 shift = first.position - objects.front().position;
+    const std::size_t file = document_.roomFile(room);
+    for (Object& object : objects) {
+        if (object.isModel() && !document_.isCustom()) {
+            stagekit::fail("make a new stage first, then add {} to it", object.name);
+        }
+        object.position = object.position + shift;
+        object.file = file;
+        if (object.isModel()) {
+            object.model = modelPath(object.model);
+        } else {
+            object.tag = everyLayerList(object.tag);
+        }
     }
-    if (!object.isModel()) {
-        object.tag = everyLayerList(object.tag);
-    }
-    selection_.set(document_.insert(std::move(object), document_.roomFile(room)));
+    selection_.set(document_.insert(std::move(objects)));
+}
+
+std::string ObjectTools::modelPath(const std::filesystem::path& file) const {
+    const std::filesystem::path full = fullPath(file);
+    const std::filesystem::path local = full.lexically_relative(fullPath(document_.folder()));
+    const bool inside = !local.empty() && *local.begin() != "..";
+    return (inside ? local : full).generic_string();
 }
 
 void ObjectTools::addModel(const std::filesystem::path& file) {
     Object model;
     model.tag = kModelList;
     model.name = file.stem().string();
-    model.model = fullPath(file);
+    model.model = file.string();
     add(std::move(model));
 }
 
@@ -76,70 +92,87 @@ Object ObjectTools::facingView(Object object) const {
     return object;
 }
 
-const Object* ObjectTools::movable() const {
-    const Object* object = selection_.object();
-    if (object != nullptr && object->isExitRow()) {
+std::vector<const Object*> ObjectTools::movable() const {
+    std::vector<const Object*> objects = selection_.objects();
+    if (std::ranges::any_of(objects, &Object::isExitRow)) {
         stagekit::fail(
             "the ground, doors and people use this exit by its number, so it has to stay");
     }
-    return object;
+    return objects;
 }
 
 void ObjectTools::remove() {
-    if (const Object* object = movable()) {
-        document_.remove(object->id);
+    if (const auto objects = movable(); !objects.empty()) {
+        document_.remove(objects);
         selection_.clear();
     }
 }
 
 void ObjectTools::duplicate() {
-    if (const Object* object = movable()) {
-        Object copy = *object;
-        copy.position.x += kCopyOffset;
-        selection_.set(document_.insert(std::move(copy), object->file));
+    std::vector<Object> copies;
+    for (const Object* object : movable()) {
+        copies.push_back(*object);
+        copies.back().position.x += kCopyOffset;
+    }
+    if (!copies.empty()) {
+        selection_.set(document_.insert(std::move(copies)));
     }
 }
 
 void ObjectTools::copy() {
-    if (const Object* object = movable()) {
-        clipboard_ = *object;
+    std::vector<Object> copies;
+    for (const Object* object : movable()) {
+        copies.push_back(*object);
         if (object->isModel()) {
-            clipboard_->model = fullPath(document_.folder() / object->model);
+            copies.back().model = fullPath(document_.folder() / object->model);
         }
+    }
+    if (!copies.empty()) {
+        clipboard_ = std::move(copies);
     }
 }
 
 void ObjectTools::paste() {
-    if (clipboard_) {
-        add(*clipboard_);
+    if (canPaste()) {
+        place(clipboard_);
     }
+}
+
+void ObjectTools::selectAll() {
+    std::vector<ObjectId> ids;
+    for (const auto& [id, object] : document_.scene().objects()) {
+        if (!object.isExitRow() && view_.shows(object)) {
+            ids.push_back(id);
+        }
+    }
+    selection_.set(ids);
 }
 
 std::optional<float> ObjectTools::floorBelow(const Object& object) const {
     const Ray down{object.position + stagekit::Vec3{0, kDropHeight, 0}, {0, -1, 0}};
-    const auto hit = view_.ground(down, object.id, SceneView::waterUnder(object));
+    const auto hit = picker_.ground(down, selection_.ids(), Picker::waterUnder(object));
     return hit ? std::optional(down.origin.y - hit->distance) : std::nullopt;
 }
 
 void ObjectTools::dropToGround() {
-    const Object* object = movable();
-    if (object == nullptr) {
-        return;
+    std::vector<Object> dropped;
+    for (const Object* object : movable()) {
+        if (const auto floor = floorBelow(*object)) {
+            dropped.push_back(*object);
+            dropped.back().position.y = *floor;
+        }
     }
-    const auto floor = floorBelow(*object);
-    if (!floor) {
+    if (dropped.empty() && selection_.object() != nullptr) {
         stagekit::fail("there is no ground below this");
     }
-    Object after = *object;
-    after.position.y = *floor;
-    document_.edit(after);
+    document_.edit(dropped);
 }
 
 void ObjectTools::setScript(const std::string& name) {
     if (const Object* object = selection_.object()) {
         Object after = *object;
         after.script = name;
-        document_.edit(after);
+        document_.edit({after});
     }
 }
 

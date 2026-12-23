@@ -20,13 +20,15 @@ struct Arrival {
 
 [[nodiscard]] bool isExitBox(const Object& object);
 [[nodiscard]] bool isExitHole(const Object& object);
+[[nodiscard]] bool isExitArea(const Object& object);
 [[nodiscard]] bool canLead(const Object& object);
 [[nodiscard]] std::optional<std::size_t> exitRow(const Object& object);
 
 [[nodiscard]] Object newExit(const stagekit::ExitRecord& destination);
 [[nodiscard]] Object newArrival();
 [[nodiscard]] unsigned arrivalNumber(const Object& spawn);
-void numberArrival(Object& spawn, const Scene& scene);
+[[nodiscard]] unsigned arrivalRoom(const Object& spawn);
+void numberArrival(Object& spawn, const Scene& scene, const std::vector<Object>& added = {});
 [[nodiscard]] std::vector<Arrival> arrivalsIn(const Scene& scene);
 
 void readDestinations(std::vector<Object>& objects);

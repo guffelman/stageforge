@@ -28,6 +28,8 @@ body {
 }
 
 .toolbar {
+  position: relative;
+  z-index: 10;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -151,6 +153,13 @@ body {
   background: var(--accent);
 }
 
+.select-box {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgba(63, 127, 224, 0.18);
+  border: 1px solid var(--accent);
+}
+
 .view-note {
   position: absolute;
   right: 10px;
@@ -229,27 +238,11 @@ body {
 }
 
 .versions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  position: relative;
 }
 
-.version {
-  min-width: 14px;
-  padding: 3px 5px;
-  border-radius: 3px;
-  color: var(--quiet);
-  text-align: center;
-  cursor: pointer;
-}
-
-.version:hover {
-  background: var(--raised);
-}
-
-.version.active {
-  background: var(--accent);
-  color: #ffffff;
+.versions .menu-items {
+  top: 30px;
 }
 
 .tip {

@@ -22,7 +22,7 @@ float snap(float value, float step) { return std::round(value / step) * step; }
 
 }  // namespace
 
-Drag::Drag(const Gizmo& gizmo, Handle handle, Object start, const Ray& ray)
+Drag::Drag(const Gizmo& gizmo, Handle handle, std::vector<Object> start, const Ray& ray)
     : gizmo_(gizmo),
       handle_(handle),
       start_(std::move(start)),
@@ -32,7 +32,7 @@ float Drag::along(const Ray& ray) const {
     return gizmo_.along(handle_ == Handle::Center ? Handle::Y : handle_, ray);
 }
 
-Object Drag::apply(const Ray& ray, bool snapping) const {
+std::vector<Object> Drag::apply(const Ray& ray, bool snapping) const {
     if (gizmo_.tool == Tool::Turn) {
         return turned(ray, snapping);
     }
@@ -42,49 +42,65 @@ Object Drag::apply(const Ray& ray, bool snapping) const {
     return moved(ray, snapping);
 }
 
-Object Drag::moved(const Ray& ray, bool snapping) const {
-    Object out = start_;
-    const float shift = along(ray) - grab_;
-    const Vec3 axis = kAxes[static_cast<std::size_t>(handle_)];
-    out.position = out.position + axis * (snapping ? snap(shift, kMoveStep) : shift);
+std::vector<Object> Drag::shifted(const Vec3& by) const {
+    std::vector<Object> out = start_;
+    for (Object& object : out) {
+        object.position = object.position + by;
+    }
     return out;
 }
 
-Object Drag::turned(const Ray& ray, bool snapping) const {
-    Object out = start_;
+std::vector<Object> Drag::moved(const Ray& ray, bool snapping) const {
+    const float shift = along(ray) - grab_;
+    return shifted(kAxes[static_cast<std::size_t>(handle_)] *
+                   (snapping ? snap(shift, kMoveStep) : shift));
+}
+
+std::vector<Object> Drag::turned(const Ray& ray, bool snapping) const {
+    std::vector<Object> out = start_;
     const float turn = gizmo_.angle(handle_, ray).value_or(grab_) - grab_;
-    const Vec3 degrees = start_.placement().degrees;
-    if (handle_ == Handle::Y) {
-        const float yaw = degrees.y + turn;
-        out.angle[1] = toAngle(snapping ? snap(yaw, kTurnStep) : yaw);
+    const Vec3 degrees = first().placement().degrees;
+    if (handle_ != Handle::Y) {
+        const Vec3 after = rotate(degrees, handle_, snapping ? snap(turn, kTurnStep) : turn);
+        out.front().angle = {toAngle(after.x), toAngle(after.y), toAngle(after.z)};
         return out;
     }
-    const Vec3 after = rotate(degrees, handle_, snapping ? snap(turn, kTurnStep) : turn);
-    out.angle = {toAngle(after.x), toAngle(after.y), toAngle(after.z)};
+    const float by = snapping ? snap(degrees.y + turn, kTurnStep) - degrees.y : turn;
+    for (Object& object : out) {
+        object.angle[1] = toAngle(object.placement().degrees.y + by);
+        if (isGroup()) {
+            object.position = gizmo_.center + rotateY(object.position - gizmo_.center, by);
+        }
+    }
     return out;
 }
 
-Object Drag::scaled(const Ray& ray, bool snapping) const {
-    Object out = start_;
+std::vector<Object> Drag::scaled(const Ray& ray, bool snapping) const {
+    std::vector<Object> out = start_;
     const bool all = handle_ == Handle::Center;
     const float reach = along(ray);
-    float ratio = reach / std::fmax(grab_, 1.0F);
-    if (all) {
-        ratio = std::exp((reach - grab_) / gizmo_.size);
-    }
-    // The game stores an actor's scale in tenths.
-    const bool rounded = !out.isModel() || snapping;
-    const float largest = out.isModel() ? kMaxModelScale : kMaxScale;
-    const auto scale = [&](float& value, Handle axis) {
-        if (all || handle_ == axis) {
-            const float size = value * ratio;
-            value = std::clamp(rounded ? snap(size, kScaleStep) : size, kScaleStep, largest);
+    const float ratio =
+        all ? std::exp((reach - grab_) / gizmo_.size) : reach / std::fmax(grab_, 1.0F);
+    for (Object& object : out) {
+        object = resized(std::move(object), ratio, snapping);
+        if (isGroup() && all) {
+            object.position = gizmo_.center + (object.position - gizmo_.center) * ratio;
         }
-    };
-    scale(out.scale.x, Handle::X);
-    scale(out.scale.y, Handle::Y);
-    scale(out.scale.z, Handle::Z);
+    }
     return out;
+}
+
+Object Drag::resized(Object object, float ratio, bool snapping) const {
+    const auto resize = [&](float size, Handle axis) {
+        if (handle_ != Handle::Center && handle_ != axis) {
+            return size;
+        }
+        return snapping ? snap(size * ratio, kScaleStep) : size * ratio;
+    };
+    const Vec3& size = object.scale;
+    object.scale = fitScale(
+        object, {resize(size.x, Handle::X), resize(size.y, Handle::Y), resize(size.z, Handle::Z)});
+    return object;
 }
 
 }  // namespace stageforge

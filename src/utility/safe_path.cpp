@@ -27,4 +27,18 @@ std::string localPath(std::string path) {
     return path;
 }
 
+std::string plainName(std::string_view title, std::string_view fallback) {
+    std::string out;
+    for (const char c : title) {
+        const bool digit = c >= '0' && c <= '9';
+        const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        if ((lower >= 'a' && lower <= 'z') || (digit && !out.empty())) {
+            out += lower;
+        } else if (!out.empty() && out.back() != '_') {
+            out += '_';
+        }
+    }
+    return out.empty() ? std::string(fallback) : out;
+}
+
 }  // namespace stageforge

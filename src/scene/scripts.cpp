@@ -11,20 +11,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-std::string scriptName(const std::string& title) {
-    std::string out;
-    for (const char c : title) {
-        const bool digit = c >= '0' && c <= '9';
-        const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-        if ((lower >= 'a' && lower <= 'z') || (digit && !out.empty())) {
-            out += lower;
-        } else if (!out.empty() && out.back() != '_') {
-            out += '_';
-        }
-    }
-    return out.empty() ? "script" : out;
-}
-
 }  // namespace
 
 fs::path scriptFile(const fs::path& folder, std::string_view name) {
@@ -46,7 +32,7 @@ std::vector<std::string> scriptsIn(const fs::path& folder) {
 }
 
 std::string createScript(const fs::path& folder, const std::string& title, std::string_view text) {
-    const std::string base = scriptName(title);
+    const std::string base = plainName(title, "script");
     std::string name = base;
     for (int number = 2; name == kStageScript || fs::exists(scriptFile(folder, name)); ++number) {
         name = std::format("{}_{}", base, number);

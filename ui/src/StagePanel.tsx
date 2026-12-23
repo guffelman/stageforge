@@ -7,12 +7,11 @@ import Section from "./Section";
 interface Props {
   stage: string;
   scripts: string[];
-  scripted: number;
   play: Play;
   send: Send;
 }
 
-export default function StagePanel({stage, scripts, scripted, play, send}: Props) {
+export default function StagePanel({stage, scripts, play, send}: Props) {
   if (stage === "") {
     return <span className="empty">Open a stage below, or make a new one</span>;
   }
@@ -30,20 +29,6 @@ export default function StagePanel({stage, scripts, scripted, play, send}: Props
           <button className={hasScript ? "action" : "action primary"} onClick={() => send({type: "stageScript"})}>
             <Icon name="script" color={hasScript ? COLORS.text : COLORS.white} />
             <span>{hasScript ? "Edit stage.luau" : "New stage script"}</span>
-          </button>
-        </div>
-      </Section>
-      <Section title="Mod">
-        <span className="quiet">
-          {`Saving writes the whole mod. ${scripted} ${scripted === 1 ? "actor has" : "actors have"} a script`}
-        </span>
-        <div className="actions">
-          <button className="action" onClick={() => send({type: "save"})}>
-            <Icon name="save" />
-            <span>Save and export</span>
-          </button>
-          <button className="action" onClick={() => send({type: "showMod"})}>
-            Show folder
           </button>
         </div>
       </Section>

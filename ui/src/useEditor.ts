@@ -10,14 +10,22 @@ import type {
   Event,
   LeaveCommand,
   ListedObject,
+  Menu,
   Message,
+  Piece,
   Play,
   Send,
+  Tab,
 } from "./protocol";
 
 const MESSAGE_TIME = 5000;
 const INITIAL_STATE: EditorState = {
   selected: null,
+  chosen: [],
+  box: null,
+  mode: "edit",
+  canPick: false,
+  pickedParts: 0,
   tool: "move",
   snapping: false,
   speed: 0,
@@ -38,9 +46,12 @@ function arrivalsIn(objects: ListedObject[]): Arrival[] {
 
 export function useEditor() {
   const bridge = useBridge<Command, Event>();
+  const [tab, setTab] = useState<Tab>("stages");
+  const [menus, setMenus] = useState<Menu[]>([]);
   const [stages, setStages] = useState<string[]>([]);
   const [own, setOwn] = useState<string[]>([]);
   const [actors, setActors] = useState<Actor[]>([]);
+  const [pieces, setPieces] = useState<Piece[]>([]);
   const [stage, setStage] = useState("");
   const [objects, setObjects] = useState<ListedObject[]>([]);
   const [elsewhere, setElsewhere] = useState<Record<string, Arrival[]>>({});
@@ -52,24 +63,32 @@ export function useEditor() {
   const [message, setMessage] = useState<Message | null>(null);
   const [leaving, setLeaving] = useState<LeaveCommand | null>(null);
 
+  const send: Send = useCallback((command) => bridge.dispatch(command), [bridge]);
+
   useBridgeEvent<Event>((event) => {
     switch (event.type) {
       case "stages":
         setStages(event.names);
         return setOwn(event.own);
       case "scene":
-        if (event.stage !== stage) setElsewhere({});
+        if (event.stage !== stage) {
+          setElsewhere({});
+          if (event.stage !== "") setTab("basics");
+        }
         setStage(event.stage);
         return setObjects(event.objects);
       case "arrivals": return setElsewhere((before) => ({...before, [event.stage]: event.arrivals}));
       case "actors": return setActors(event.actors);
+      case "pieces": return setPieces(event.pieces);
       case "state": return setState(event);
       case "clips": return setClips(event);
       case "scripts": return setScripts(event.names);
       case "play": return setPlay(event);
       case "loading": return setLoading(event.active);
       case "message": return setMessage(event);
-      case "quitting": return setLeaving({type: "quit"});
+      case "menus": return setMenus(event.menus);
+      case "show": return setTab(event.tab);
+      case "confirm": return setLeaving(event.command);
     }
   });
   useEffect(() => bridge.dispatch({type: "ready"}), [bridge]);
@@ -79,17 +98,11 @@ export function useEditor() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const {unsaved} = state;
-  const send: Send = useCallback(
-    (command) => {
-      const leaves = command.type === "open" || command.type === "create" || command.type === "follow";
-      if (leaves && unsaved && command.save === undefined) setLeaving(command);
-      else bridge.dispatch(command);
-    },
-    [bridge, unsaved],
-  );
   const arrivals = useMemo(() => ({...elsewhere, [stage]: arrivalsIn(objects)}), [elsewhere, stage, objects]);
   const places = useMemo(() => ({stages, own, arrivals}), [stages, own, arrivals]);
 
-  return {stage, objects, places, actors, state, clips, scripts, play, loading, message, leaving, setLeaving, send};
+  return {
+    stage, objects, places, actors, pieces, state, clips, scripts, play, loading, message, leaving, setLeaving, send,
+    menus, tab, setTab,
+  };
 }

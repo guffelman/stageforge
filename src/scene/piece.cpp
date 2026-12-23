@@ -1,0 +1,103 @@
+#include "scene/piece.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <nlohmann/json.hpp>
+#include <utility>
+
+#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+#include "utility/replace_file.hpp"
+#include "utility/safe_path.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+json toJson(const Piece& piece) {
+    json parts = json::array();
+    for (const auto& [slot, part] : piece.parts) {
+        parts.push_back({slot, part});
+    }
+    return {{"title", piece.title},
+            {"stage", piece.stage},
+            {"room", piece.room},
+            {"parts", std::move(parts)}};
+}
+
+std::vector<Piece> readPieces(const fs::path& file) {
+    std::vector<Piece> out;
+    if (!fs::exists(file)) {
+        return out;
+    }
+    for (const json& item : json::parse(stagekit::readText(file))) {
+        Piece& piece = out.emplace_back();
+        piece.title = item.at("title").get<std::string>();
+        piece.stage = item.at("stage").get<std::string>();
+        piece.room = item.at("room").get<unsigned>();
+        for (const auto& [slot, part] :
+             item.at("parts").get<std::vector<std::pair<unsigned, std::size_t>>>()) {
+            piece.parts.insert({slot, part});
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::string Piece::fileName() const {
+    std::uint64_t hash = 0xCBF29CE484222325;
+    for (const char letter : toJson({{}, stage, room, parts}).dump()) {
+        hash = (hash ^ static_cast<unsigned char>(letter)) * 0x100000001B3;
+    }
+    return std::format("{}_{:016x}", plainName(title, "piece"), hash);
+}
+
+PieceLibrary::PieceLibrary(const fs::path& builtIn, fs::path own)
+    : file_(std::move(own)), builtIn_(readPieces(builtIn)), own_(readPieces(file_)) {}
+
+const Piece* PieceLibrary::find(const std::string& title) const {
+    for (const auto* pieces : {&own_, &builtIn_}) {
+        const auto found = std::ranges::find(*pieces, title, &Piece::title);
+        if (found != pieces->end()) {
+            return &*found;
+        }
+    }
+    return nullptr;
+}
+
+const Piece& PieceLibrary::get(const std::string& title) const {
+    const Piece* piece = find(title);
+    if (piece == nullptr) {
+        stagekit::fail("there is no piece called {}", title);
+    }
+    return *piece;
+}
+
+void PieceLibrary::keep(Piece piece) {
+    const std::string title = piece.title;
+    for (int number = 2; find(piece.title) != nullptr; ++number) {
+        piece.title = std::format("{} {}", title, number);
+    }
+    own_.push_back(std::move(piece));
+    save();
+}
+
+void PieceLibrary::remove(const std::string& title) {
+    std::erase_if(own_, [&](const Piece& piece) { return piece.title == title; });
+    save();
+}
+
+void PieceLibrary::save() {
+    json out = json::array();
+    for (const Piece& piece : own_) {
+        out.push_back(toJson(piece));
+    }
+    replaceText(file_, out.dump() + "\n");
+    ++revision_;
+}
+
+}  // namespace stageforge

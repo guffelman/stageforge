@@ -1,20 +1,51 @@
 #include "editor/editor.hpp"
 
+#include <algorithm>
 #include <utility>
 
+#include "stagekit/utility/error.hpp"
 #include "utility/overloaded.hpp"
 
 namespace stageforge {
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects,
+Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects, PiecePaths pieces,
                Animations::Play play)
     : actorModels_(actorModels),
       document_(loader, std::move(projects), std::move(play)),
       view_(document_.scene(), actorModels),
+      picker_(document_.scene(), view_),
+      painter_(document_.scene(), view_),
       selection_(document_.scene(), actorModels),
-      navigator_(document_.scene(), view_, selection_),
-      handles_(document_, view_, selection_, navigator_.camera()),
-      tools_(document_, view_, selection_, navigator_.camera()) {}
+      navigator_(document_.scene(), view_, picker_, selection_),
+      handles_(document_, view_, picker_, selection_, navigator_.camera()),
+      tools_(document_, view_, picker_, selection_, navigator_.camera()),
+      shelf_(loader, document_, std::move(pieces)),
+      pieceTool_(loader, document_, view_, shelf_) {}
+
+Mode readMode(std::string_view name) {
+    const auto found = std::ranges::find(kModeNames, name);
+    if (found == kModeNames.end()) {
+        stagekit::fail("there is no mode called {}", name);
+    }
+    return static_cast<Mode>(found - kModeNames.begin());
+}
+
+IPointerTool& Editor::pointerTool() {
+    switch (mode_) {
+        case Mode::Pieces: return pieceTool_;
+        case Mode::Edit: break;
+    }
+    return handles_;
+}
+
+void Editor::setMode(Mode mode) {
+    if (mode == mode_) {
+        return;
+    }
+    pointerTool().reset();
+    selection_.clear();
+    mode_ = mode;
+}
 
 void Editor::open(const std::string& stage) {
     arriving_.reset();
@@ -47,11 +78,14 @@ void Editor::receive(LoadEvent event) {
         [&](ClipList& list) { document_.animations().setClipList(list); },
         [&](ClipLoaded& clip) { document_.animations().setClip(clip); },
         [&](ClipImported& clip) { document_.animations().useFile(clip); },
-        [](StageList&) {},
+        [&](PiecePicked& picked) { pieceTool_.setChosen(picked); },
+        [&](PieceMade& piece) { tools_.addModel(piece.file); },
+        [&](PieceDrawn&) { shelf_.noteDrawn(); },
+        [&](StageList&) { shelf_.drawMissing(); },
         [](ActorList&) {},
         [](ArrivalList&) {},
         [](SkyData&) {},
-        [](StageFinished&) {},
+        [&](StageFinished&) { shelf_.drawMissing(); },
         [](LoadFailed&) {},
     };
     std::visit(handler, event);
@@ -59,11 +93,11 @@ void Editor::receive(LoadEvent event) {
 
 void Editor::setScene(Scene scene) {
     selection_.clear();
-    handles_.reset();
+    pointerTool().reset();
     document_.setScene(std::move(scene));
     view_.reset();
     document_.loadChanges();
-    if (arriving_ && !document_.scene().stage().empty()) {
+    if (arriving_ && document_.isOpen()) {
         navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
     } else {
         navigator_.goToStart();
@@ -72,6 +106,7 @@ void Editor::setScene(Scene scene) {
 
 void Editor::setCustomStage(const StageBuilt& built) {
     if (built.scene) {
+        setMode(Mode::Edit);
         setScene(*built.scene);
     }
     document_.setCustomStage(built);

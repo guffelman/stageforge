@@ -1,0 +1,31 @@
+#pragma once
+
+#include <array>
+#include <limits>
+#include <optional>
+
+#include "scene/camera.hpp"
+#include "stagekit/formats/collision.hpp"
+
+namespace stageforge {
+
+template <typename Value>
+struct Nearest {
+    float distance = std::numeric_limits<float>::infinity();
+    std::optional<Value> value;
+
+    void offer(std::optional<float> at, const Value& offered) {
+        if (at && *at < distance) {
+            distance = *at;
+            value = offered;
+        }
+    }
+};
+
+[[nodiscard]] stagekit::Vec3 rotateY(const stagekit::Vec3& v, float degrees);
+[[nodiscard]] std::optional<float> hitBox(const Ray& ray, const stagekit::Vec3& center,
+                                          const stagekit::Vec3& half, float yawDegrees = 0);
+[[nodiscard]] std::optional<float> hitTriangle(const Ray& ray,
+                                               const std::array<stagekit::Vec3, 3>& corners);
+
+}  // namespace stageforge
