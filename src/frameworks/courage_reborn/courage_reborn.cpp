@@ -21,10 +21,12 @@ constexpr std::string_view kErrorMark = "[error] ";
 constexpr std::string_view kLuauMark = "[luau] ";
 constexpr std::string_view kNotLoadedMark = " was not loaded: ";
 
+#if !defined(_WIN32)
 fs::path homeFolder() {
     const char* home = std::getenv("HOME");
     return home != nullptr ? fs::path(home) : fs::path();
 }
+#endif
 
 #if defined(__APPLE__)
 constexpr std::string_view kApplicationData = "Library/Application Support";
