@@ -1,0 +1,116 @@
+#include "scene/light_json.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <format>
+#include <nlohmann/json.hpp>
+#include <string_view>
+
+#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+using stagekit::DayPart;
+using stagekit::Rgb;
+
+struct ColorField {
+    const char* name;
+    Rgb DayPart::* value;
+};
+struct ShareField {
+    const char* name;
+    std::uint8_t DayPart::* value;
+};
+struct DistanceField {
+    const char* name;
+    float DayPart::* value;
+};
+
+constexpr std::array<ColorField, 9> kColors{{{"sunlight", &DayPart::sunlight},
+                                             {"moonlight", &DayPart::moonlight},
+                                             {"shade", &DayPart::shade},
+                                             {"actorShade", &DayPart::actorShade},
+                                             {"fog", &DayPart::fog},
+                                             {"sky", &DayPart::sky},
+                                             {"horizon", &DayPart::horizon},
+                                             {"clouds", &DayPart::clouds},
+                                             {"cloudShade", &DayPart::cloudShade}}};
+constexpr std::array<ShareField, 3> kShares{{{"cloudCover", &DayPart::cloudCover},
+                                             {"cloudShadow", &DayPart::cloudShadow},
+                                             {"groundLight", &DayPart::groundLight}}};
+constexpr std::array<DistanceField, 2> kDistances{
+    {{"fogStart", &DayPart::fogStart}, {"fogEnd", &DayPart::fogEnd}}};
+
+std::string toText(const Rgb& color) {
+    return std::format("#{:02x}{:02x}{:02x}", color[0], color[1], color[2]);
+}
+
+Rgb readColor(const std::string& text) {
+    std::uint32_t value = 0;
+    const char* const end = text.data() + text.size();
+    if (text.size() != 7 || text.front() != '#' ||
+        std::from_chars(text.data() + 1, end, value, 16).ptr != end) {
+        stagekit::fail("{} is not a color like #8090a0", text);
+    }
+    return {static_cast<std::uint8_t>(value >> 16U), static_cast<std::uint8_t>(value >> 8U),
+            static_cast<std::uint8_t>(value)};
+}
+
+json toJson(const DayPart& part) {
+    json out;
+    for (const auto& [name, value] : kColors) {
+        out[name] = toText(part.*value);
+    }
+    for (const auto& [name, value] : kShares) {
+        out[name] = part.*value;
+    }
+    for (const auto& [name, value] : kDistances) {
+        out[name] = part.*value;
+    }
+    return out;
+}
+
+DayPart readPart(const json& in) {
+    DayPart out;
+    for (const auto& [name, value] : kColors) {
+        out.*value = readColor(in.at(name).get<std::string>());
+    }
+    for (const auto& [name, value] : kShares) {
+        out.*value = in.at(name).get<std::uint8_t>();
+    }
+    for (const auto& [name, value] : kDistances) {
+        out.*value = in.at(name).get<float>();
+    }
+    return out;
+}
+
+}  // namespace
+
+json lightToJson(const StageLight& light) {
+    json parts = json::array();
+    for (const DayPart& part : light.day.parts) {
+        parts.push_back(toJson(part));
+    }
+    return {{"sky", light.sky}, {"parts", std::move(parts)}};
+}
+
+StageLight readFirstLight(const std::filesystem::path& file) {
+    return readLight(json::parse(stagekit::readText(file)).at(0));
+}
+
+StageLight readLight(const json& in) {
+    StageLight out;
+    const json& parts = in.at("parts");
+    if (parts.size() != out.day.parts.size()) {
+        stagekit::fail("light needs {} times of day, not {}", out.day.parts.size(), parts.size());
+    }
+    std::ranges::transform(parts, out.day.parts.begin(), readPart);
+    out.sky = in.value("sky", "");
+    return out;
+}
+
+}  // namespace stageforge

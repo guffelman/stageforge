@@ -23,6 +23,7 @@ UiCommands::UiCommands(SDL_Window* window, Editor& editor, Playtest& playtest, U
     addExitActions();
     addPieceActions();
     addLandActions();
+    addSkyActions();
     addLeaveActions();
     addAnimationActions();
     addScriptActions();
@@ -203,6 +204,17 @@ void UiCommands::addLandActions() {
     actions_["resizeBrush"] = [this](const json& in) {
         Brush& brush = editor_.landTool().brush();
         brush.setRadius(brush.radius * in.at("by").get<float>());
+    };
+}
+
+void UiCommands::addSkyActions() {
+    actions_["addWeather"] = [this](const json&) { editor_.tools().addWeather(); };
+    actions_["addLight"] = [this](const json&) {
+        editor_.setMode(Mode::Edit);
+        editor_.tools().addLight();
+    };
+    actions_["takeSky"] = [this](const json& in) {
+        editor_.document().takeSky(in.at("stage").get<std::string>());
     };
 }
 

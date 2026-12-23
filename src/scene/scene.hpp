@@ -17,10 +17,12 @@
 namespace stageforge {
 
 class Land;
+struct StageLight;
 
 using ObjectId = std::uint32_t;
 
 inline constexpr std::string_view kModelList = "MODL";
+inline constexpr std::string_view kLightList = "LIGHT";
 
 struct Object {
     ObjectId id = 0;
@@ -36,12 +38,16 @@ struct Object {
     std::string model;
     ModelUse use = ModelUse::Solid;
     std::shared_ptr<const Land> land;
+    std::shared_ptr<const StageLight> light;
     std::string script;
     std::optional<stagekit::ExitRecord> exit;
 
     [[nodiscard]] bool isSpawn() const { return tag == "PLYR"; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
+    [[nodiscard]] bool isLight() const { return tag == kLightList; }
     [[nodiscard]] bool isExitRow() const { return tag == "SCLS"; }
+    [[nodiscard]] bool isOwn() const { return isModel() || isLight(); }
+    [[nodiscard]] bool isFixed() const { return isExitRow() || isLight(); }
     [[nodiscard]] stagekit::Placement placement() const;
     bool operator==(const Object&) const = default;
 };

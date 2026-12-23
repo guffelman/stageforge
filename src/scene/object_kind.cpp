@@ -8,10 +8,11 @@
 namespace stageforge {
 namespace {
 
-constexpr std::array<std::pair<std::string_view, ObjectKind>, 8> kLists{{
+constexpr std::array<std::pair<std::string_view, ObjectKind>, 9> kLists{{
     {"PLYR", ObjectKind::Spawn},
     {kModelList, ObjectKind::Model},
     {kExitList, ObjectKind::NumberedExit},
+    {kLightList, ObjectKind::Light},
     {"TRE", ObjectKind::Chest},
     {"Doo", ObjectKind::Door},
     {"TGDR", ObjectKind::Door},

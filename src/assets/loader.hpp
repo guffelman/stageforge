@@ -33,6 +33,7 @@ public:
                     const std::filesystem::path& folder);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
     void pickPiece(const Ray& ray, std::set<unsigned> rooms, Piece chosen);
+    void takeSky(const std::string& stage, const std::filesystem::path& folder);
     void makePiece(const Piece& piece, const std::filesystem::path& file);
     void drawPiece(const Piece& piece, const std::filesystem::path& picture);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
@@ -51,6 +52,7 @@ private:
     void loadModel(const ActorModel& model, unsigned request);
     void listActors();
     void attempt(unsigned request, const std::string& what, const std::function<void()>& load);
+    void addGameTask(std::string_view what, LoadQueue::Task task);
     void addClipTask(LoadQueue::Task task);
     void addPieceTask(LoadQueue::Task task);
 
@@ -63,7 +65,7 @@ private:
     std::unique_ptr<stagekit::GameData> game_;
     std::unique_ptr<PieceSource> pieces_;
     std::string stage_;
-    ModelCache customModels_;
+    StageCache cache_;
     std::thread thread_;
 };
 

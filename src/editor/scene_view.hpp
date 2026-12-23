@@ -54,7 +54,7 @@ public:
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
     [[nodiscard]] std::optional<unsigned> layer() const { return layer_; }
     [[nodiscard]] bool solids() const { return solids_; }
-    [[nodiscard]] const Lighting& lighting() const { return lighting_; }
+    [[nodiscard]] const Lighting& lighting() const;
     [[nodiscard]] std::optional<unsigned> roomOf(const Object& object) const;
     [[nodiscard]] const stagekit::Bounds* roomBounds(unsigned room) const;
     [[nodiscard]] bool shows(const Object& object) const;
@@ -84,7 +84,8 @@ private:
     bool solids_ = false;
     std::optional<unsigned> pieceRoom_;
     unsigned revision_ = 0;
-    Lighting lighting_;
+    mutable std::shared_ptr<const StageLight> light_;
+    mutable Lighting lighting_;
 };
 
 }  // namespace stageforge

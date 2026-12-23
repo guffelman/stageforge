@@ -11,6 +11,7 @@
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 #include "editor/shapes.hpp"
+#include "scene/stage_light.hpp"
 
 namespace stageforge {
 
@@ -30,6 +31,9 @@ public:
     void addShape(const Shape& shape);
     void addExit();
     void addArrival();
+    void addWeather();
+    void addLight();
+    void setLight(StageLight light);
     void remove();
     void duplicate();
     void copy();

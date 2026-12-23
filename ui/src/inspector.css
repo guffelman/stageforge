@@ -19,6 +19,10 @@
   padding: 7px 8px;
 }
 
+.section {
+  flex-shrink: 0;
+}
+
 .section-head {
   display: flex;
   align-items: center;

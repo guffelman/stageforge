@@ -205,3 +205,12 @@
   height: 12px;
   border-radius: 3px;
 }
+
+.swatch.wide {
+  box-sizing: border-box;
+  width: 44px;
+  height: 20px;
+  border: 1px solid #5a5f67;
+  flex-shrink: 0;
+  cursor: pointer;
+}

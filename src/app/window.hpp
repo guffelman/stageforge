@@ -65,6 +65,7 @@ private:
     std::unique_ptr<ViewInput> input_;
     std::unique_ptr<Viewport> viewport_;
     std::map<std::string, std::shared_ptr<const CustomModel>> customModels_;
+    std::shared_ptr<const OwnSky> sky_;
     float seconds_ = 0;
     Uint64 lastUpdate_ = SDL_GetTicksNS();
     bool stale_ = true;

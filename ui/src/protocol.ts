@@ -14,9 +14,31 @@ export interface Exit extends Arrival {
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit" | "light";
 
 export type ModelUse = "solid" | "shown" | "water" | "barrier";
+
+export interface DayPart {
+  sunlight: string;
+  moonlight: string;
+  shade: string;
+  actorShade: string;
+  fog: string;
+  fogStart: number;
+  fogEnd: number;
+  sky: string;
+  horizon: string;
+  clouds: string;
+  cloudShade: string;
+  cloudCover: number;
+  cloudShadow: number;
+  groundLight: number;
+}
+
+export interface StageLight {
+  sky: string;
+  parts: DayPart[];
+}
 
 export interface ListedObject {
   id: number;
@@ -39,6 +61,7 @@ export interface SceneObject extends ListedObject {
   scale: Triple | null;
   model: string;
   use: ModelUse;
+  light: StageLight | null;
 }
 
 export interface Places {
@@ -152,7 +175,8 @@ export type Command =
   | {type: "show"; tab: Tab}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
-  | {type: "addExit" | "addArrival" | "addLand" | "clearPiece"}
+  | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addWeather" | "clearPiece"}
+  | {type: "takeSky"; stage: string}
   | {type: "mode"; mode: Mode}
   | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
   | ({type: "brush"} & Partial<Omit<LandBrush, "placed">>)

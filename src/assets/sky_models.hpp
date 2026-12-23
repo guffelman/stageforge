@@ -13,6 +13,7 @@ struct SkyData {
     std::optional<MeshData> sun;
 };
 
+[[nodiscard]] SkyData readSky(const stagekit::Archive& archive);
 [[nodiscard]] std::optional<SkyData> loadSky(stagekit::GameData& game, const std::string& stage);
 
 }  // namespace stageforge

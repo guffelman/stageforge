@@ -184,4 +184,16 @@ Environment readEnvironment(const Scene& scene, unsigned layer) {
     return out;
 }
 
+Environment readEnvironment(const stagekit::Daylight& light) {
+    Layout layout;
+    for (const Layout::Chunk& chunk : stagekit::makeEnvironment(light, {}).records) {
+        layout.add(chunk.tag, chunk.count, chunk.data);
+    }
+    Environment out;
+    out.layers['0'] = readLayer(layout, '0');
+    out.settings[0].wind = Wind::of({});
+    out.outdoor = {0};
+    return out;
+}
+
 }  // namespace stageforge

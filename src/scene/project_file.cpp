@@ -125,7 +125,7 @@ void saveProject(const Scene& original, const Scene& scene, const Swaps& swaps,
     json added = json::array();
     json removed = json::array();
     for (const auto& [id, object] : scene.objects()) {
-        if (object.isModel()) {
+        if (object.isOwn()) {
             continue;
         }
         const Object* before = original.find(id);
@@ -136,7 +136,7 @@ void saveProject(const Scene& original, const Scene& scene, const Swaps& swaps,
         }
     }
     for (const auto& [id, object] : original.objects()) {
-        if (!object.isModel() && scene.find(id) == nullptr) {
+        if (!object.isOwn() && scene.find(id) == nullptr) {
             removed.push_back(toJson(object, original));
         }
     }

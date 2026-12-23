@@ -192,7 +192,7 @@
 "d_a_npc_kasi_hana": [["Switch", "switch", "params", 16, 8]],
 "d_a_obj_kwheel00": [["Switch", "switch", "params", 0, 8], ["Option 1", "number", "params", 8, 1], ["Event", "event", "params", 9, 8], ["Type", "flag", "params", 17, 1]],
 "d_a_obj_kwheel01": [["Switch", "switch", "params", 0, 8], ["Option 1", "number", "params", 8, 1], ["Event", "event", "params", 9, 8], ["Option 3", "number", "params", 17, 6], ["Arg4567", "number", "params", 23, 4], ["Out", "flag", "params", 27, 1]],
-"d_a_kytag00": [["Option 1", "number", "params", 0, 8], ["Option 2", "number", "params", 8, 8], ["Option 3", "number", "params", 16, 8], ["Option 4", "number", "params", 24, 8]],
+"d_a_kytag00": [["Weather", "choice", "params", 8, 8, [[1, "Rain"], [5, "Thunderstorm"], [4, "Thunder without rain"], [6, "Thunderstorm with mist"], [2, "Snow"], [16, "Blizzard"], [7, "Mist"], [3, "Floating seeds"], [255, "No rain or snow"]]], ["Light under it", "choice", "params", 0, 8, [[255, "Unchanged"], [1, "Dark clouds"]]], ["Fades out over", "distance", "params", 16, 8], ["Fades out above over", "distance", "params", 24, 8], ["Stops when this is on", "switch", "angleX", 0, 8], ["Starts when this is on", "switch", "angleX", 8, 8]],
 "d_a_tag_lv2prchk": [["Switch", "switch", "params", 0, 8], ["Switch 2", "switch", "params", 8, 8], ["Switch 3", "switch", "params", 16, 8]],
 "d_a_obj_lv3Water2": [["Level1", "number", "params", 4, 12], ["Event", "number", "params", 16, 8], ["Event2", "number", "params", 24, 8]],
 "d_a_obj_lv4bridge": [["Switch", "switch", "params", 0, 8], ["Event", "event", "params", 8, 8]],

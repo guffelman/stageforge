@@ -52,6 +52,7 @@ public:
     Lighting() = default;
     explicit Lighting(const Scene& scene, unsigned layer = 0)
         : environment_(readEnvironment(scene, layer)) {}
+    explicit Lighting(const stagekit::Daylight& light) : environment_(readEnvironment(light)) {}
 
     [[nodiscard]] RoomLight at(unsigned room, float hour, const stagekit::Vec3& eye) const;
 

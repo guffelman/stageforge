@@ -7,9 +7,9 @@
 
 namespace stageforge {
 
-enum class ObjectKind { Spawn, Exit, Actor, Door, Chest, Area, Model, NumberedExit };
-inline constexpr std::array<std::string_view, 8> kKindNames{
-    "spawn", "exit", "actor", "door", "chest", "area", "model", "numberedExit"};
+enum class ObjectKind { Spawn, Exit, Actor, Door, Chest, Area, Model, NumberedExit, Light };
+inline constexpr std::array<std::string_view, 9> kKindNames{
+    "spawn", "exit", "actor", "door", "chest", "area", "model", "numberedExit", "light"};
 
 [[nodiscard]] ObjectKind kindOf(const Object& object);
 [[nodiscard]] inline std::string_view nameOf(ObjectKind kind) {

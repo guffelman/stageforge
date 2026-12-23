@@ -17,7 +17,7 @@ constexpr float kMinSize = 20;
 std::optional<Gizmo> Handles::gizmo() const {
     const std::vector<const Object*> objects = selection_.objects();
     const bool fits = std::ranges::none_of(objects, [&](const Object* object) {
-        return object->isExitRow() || (tool_ == Tool::Scale && !hasScale(object->tag));
+        return object->isFixed() || (tool_ == Tool::Scale && !hasScale(object->tag));
     });
     if (objects.empty() || !fits) {
         return std::nullopt;

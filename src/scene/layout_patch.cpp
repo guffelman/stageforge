@@ -105,7 +105,7 @@ using ObjectLists = std::map<std::string, std::vector<Object>, std::less<>>;
 ObjectLists objectsByList(const Scene& scene, std::size_t file) {
     ObjectLists out;
     for (const auto& [id, object] : scene.objects()) {
-        if (object.file == file && !object.isModel()) {
+        if (object.file == file && !object.isOwn()) {
             out[object.tag].push_back(object);
         }
     }
@@ -178,7 +178,7 @@ bool hasScale(std::string_view tag) {
 }
 
 bool nameFits(const Object& object) {
-    return !object.name.empty() && (object.isModel() || object.name.size() < kNameSize);
+    return !object.name.empty() && (object.isOwn() || object.name.size() < kNameSize);
 }
 
 stagekit::Vec3 fitScale(const Object& object, const stagekit::Vec3& scale) {

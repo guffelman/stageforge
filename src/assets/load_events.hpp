@@ -52,6 +52,9 @@ struct ArrivalList {
 struct ModelBuilt {
     std::shared_ptr<const CustomModel> model;
 };
+struct SkyTaken {
+    StageLight light;
+};
 struct PieceDrawn {};
 struct StageFinished {};
 struct LoadFailed {
@@ -61,6 +64,6 @@ struct LoadFailed {
 using LoadEvent =
     std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, ClipList,
                  ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade, PieceDrawn,
-                 ModelBuilt, StageFinished, LoadFailed>;
+                 ModelBuilt, SkyTaken, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

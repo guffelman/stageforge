@@ -14,8 +14,8 @@ constexpr std::string_view kPaintsShape = "paints.glb";
 
 }  // namespace
 
-Projects::Projects(std::filesystem::path root, std::filesystem::path shapes)
-    : root_(std::move(root)), shapes_(std::move(shapes)) {}
+Projects::Projects(std::filesystem::path root, std::filesystem::path shapes, StageLight firstLight)
+    : root_(std::move(root)), shapes_(std::move(shapes)), firstLight_(std::move(firstLight)) {}
 
 std::filesystem::path Projects::folder(const std::string& stage) const {
     return stage.empty() ? root_ : safePath(root_, stage);
@@ -50,7 +50,7 @@ std::string Projects::create() const {
     for (int number = 1;; ++number) {
         const std::string name = std::format("OWN{:02}", number);
         if (!std::filesystem::exists(folder(name))) {
-            createStage(folder(name), shapes_ / kPaintsShape);
+            createStage(folder(name), shapes_ / kPaintsShape, firstLight_);
             return name;
         }
     }

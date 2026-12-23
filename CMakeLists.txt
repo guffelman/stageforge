@@ -41,6 +41,7 @@ foreach(_shape block paints water)
     configure_file(data/shapes/${_shape}.glb "${CMAKE_CURRENT_BINARY_DIR}/data/shapes/${_shape}.glb" COPYONLY)
 endforeach()
 configure_file(data/actor_models.json "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
+configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
 configure_file(data/pieces.json "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
 include(cmake/creact/interface.cmake)
 

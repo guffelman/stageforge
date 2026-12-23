@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/light_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
 #include "utility/overloaded.hpp"
@@ -54,7 +55,9 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     viewport_ =
         std::make_unique<Viewport>(device_, SDL_GetGPUSwapchainTextureFormat(device_, window_));
     editor_ = std::make_unique<Editor>(
-        *loader_, actorModels_, Projects(options_.projects, program / "data/shapes"),
+        *loader_, actorModels_,
+        Projects(options_.projects, program / "data/shapes",
+                 readFirstLight(program / "data/skies.json")),
         PiecePaths{program / "data/pieces.json", data / "pieces"},
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
@@ -168,6 +171,7 @@ void Window::receive(LoadEvent event) {
         [&](ArrivalList& list) { ui_->feed().setArrivals(list); },
         [&](PiecePicked& picked) { viewport_->addActor(picked.shown); },
         [](PieceDrawn&) {},
+        [](SkyTaken&) {},
         [](PieceMade&) {},
         [&](ModelBuilt& built) { showModel(built.model); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
@@ -193,6 +197,11 @@ void Window::showCustomStage(const StageBuilt& built) {
         viewport_->clear();
         viewport_->addRoom(0, {});
         customModels_.clear();
+        sky_.reset();
+    }
+    if (built.stage->sky != sky_) {
+        sky_ = built.stage->sky;
+        viewport_->setSky(sky_->data);
     }
     viewport_->addSolid(0, built.stage->solid);
     for (const auto& [key, model] : built.stage->models) {

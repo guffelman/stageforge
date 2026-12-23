@@ -10,6 +10,7 @@ export const KIND_NAMES: Record<Kind, {one: string; many: string}> = {
   area: {one: "Area", many: "Areas"},
   model: {one: "Model", many: "Models"},
   numberedExit: {one: "Exit by number", many: "Exits by number"},
+  light: {one: "Light and sky", many: "Light and sky"},
 };
 
 export const KINDS = Object.keys(KIND_NAMES) as Kind[];
@@ -23,6 +24,7 @@ export const KIND_COLORS: Record<Kind, string> = {
   area: COLORS.area,
   model: COLORS.stage,
   numberedExit: COLORS.exit,
+  light: COLORS.light,
 };
 
 export const isExitRow = ({tag}: {tag: string}) => tag === "SCLS";

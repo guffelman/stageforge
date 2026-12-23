@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "scene/exits.hpp"
+#include "scene/stage_light.hpp"
 
 namespace stageforge {
 namespace {
@@ -71,7 +72,18 @@ void SceneView::findExitFloors(unsigned room, const stagekit::Collision& collisi
 
 void SceneView::setLayer(std::optional<unsigned> layer) {
     layer_ = layer;
+    light_.reset();
     lighting_ = Lighting(scene_, layer.value_or(0));
+}
+
+const Lighting& SceneView::lighting() const {
+    const Object* object = findLight(scene_);
+    const auto light = object != nullptr ? object->light : nullptr;
+    if (light != light_) {
+        light_ = light;
+        lighting_ = light ? Lighting(light->day) : Lighting(scene_, layer_.value_or(0));
+    }
+    return lighting_;
 }
 
 std::optional<unsigned> SceneView::roomOf(const Object& object) const {
@@ -90,7 +102,7 @@ bool SceneView::shows(const Object& object) const {
 }
 
 bool SceneView::hasPlace(const Object& object) const {
-    return !object.isExitRow() || areaBox(object);
+    return !object.isFixed() || areaBox(object);
 }
 
 std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {

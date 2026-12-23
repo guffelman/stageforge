@@ -8,6 +8,7 @@
 #include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
 #include "scene/scripts.hpp"
+#include "scene/weather.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/safe_path.hpp"
 
@@ -115,6 +116,25 @@ void ObjectTools::addExit() {
 
 void ObjectTools::addArrival() { add(facingView(newArrival())); }
 
+void ObjectTools::addWeather() { add(newWeather()); }
+
+void ObjectTools::addLight() {
+    requireCustom("light");
+    if (const Object* light = findLight(document_.scene())) {
+        selection_.set(light->id);
+    } else {
+        selection_.set(document_.insert({newLight(document_.projects().firstLight())}));
+    }
+}
+
+void ObjectTools::setLight(StageLight light) {
+    if (const Object* object = findLight(document_.scene())) {
+        Object after = *object;
+        after.light = std::make_shared<const StageLight>(std::move(light));
+        document_.edit({after});
+    }
+}
+
 Object ObjectTools::facingView(Object object) const {
     const stagekit::Vec3 forward = camera_.forward();
     const float turn = std::atan2(forward.x, forward.z) / std::numbers::pi_v<float>;
@@ -128,6 +148,9 @@ std::vector<const Object*> ObjectTools::movable() const {
     if (std::ranges::any_of(objects, &Object::isExitRow)) {
         stagekit::fail(
             "the ground, doors and people use this exit by its number, so it has to stay");
+    }
+    if (std::ranges::any_of(objects, &Object::isLight)) {
+        stagekit::fail("a stage has one light and sky, so it has to stay");
     }
     return objects;
 }
@@ -172,7 +195,7 @@ void ObjectTools::paste() {
 void ObjectTools::selectAll() {
     std::vector<ObjectId> ids;
     for (const auto& [id, object] : document_.scene().objects()) {
-        if (!object.isExitRow() && view_.shows(object)) {
+        if (!object.isFixed() && view_.shows(object)) {
             ids.push_back(id);
         }
     }

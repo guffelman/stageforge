@@ -126,7 +126,7 @@ std::optional<ObjectId> Picker::pick(const Ray& ray) const {
 std::vector<ObjectId> Picker::inside(const ScreenBox& area, const CameraView& camera) const {
     std::vector<ObjectId> out;
     for (const auto& [id, object] : scene_.objects()) {
-        if (object.isExitRow() || !view_.shows(object)) {
+        if (object.isFixed() || !view_.shows(object)) {
             continue;
         }
         const auto box = view_.boundingBox(object);

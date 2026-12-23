@@ -46,7 +46,7 @@ void Loader::rebuild(const fs::path& folder, std::vector<Object> models) {
 
 void Loader::draftModel(const fs::path& folder, const Object& object) {
     queue_.setDraft([this, folder, object](unsigned request) {
-        queue_.send(request, ModelBuilt{customModels_.load(folder, object)});
+        queue_.send(request, ModelBuilt{cache_.models.load(folder, object)});
     });
 }
 
@@ -62,12 +62,18 @@ void Loader::requestModels(const std::vector<Object>& objects) {
     }
 }
 
-void Loader::addClipTask(LoadQueue::Task task) {
+void Loader::addGameTask(std::string_view what, LoadQueue::Task task) {
     if (!hasGame_) {
-        stagekit::fail("game animations need the game disc");
+        stagekit::fail("{} need the game disc", what);
     }
-    queue_.addQuery(std::move(task));
+    queue_.addQuery([this, task = std::move(task)](unsigned request) {
+        if (game_) {
+            task(request);
+        }
+    });
 }
+
+void Loader::addClipTask(LoadQueue::Task task) { addGameTask("game animations", std::move(task)); }
 
 void Loader::listClips(const ActorModel& model) {
     addClipTask([this, model](unsigned request) {
@@ -114,13 +120,12 @@ void Loader::listArrivals(const std::string& stage, const fs::path& folder) {
 }
 
 void Loader::addPieceTask(LoadQueue::Task task) {
-    if (!hasGame_) {
-        stagekit::fail("pieces of the game need the game disc");
-    }
-    queue_.addQuery([this, task = std::move(task)](unsigned request) {
-        if (pieces_) {
-            task(request);
-        }
+    addGameTask("pieces of the game", std::move(task));
+}
+
+void Loader::takeSky(const std::string& stage, const fs::path& folder) {
+    addGameTask("skies of the game", [this, stage, folder](unsigned request) {
+        queue_.send(request, SkyTaken{stageforge::takeSky(*game_, stage, folder)});
     });
 }
 
@@ -153,8 +158,8 @@ Scene Loader::readScene(const std::string& stage, const fs::path& folder) {
         }
         return withChanges(openStage(game_->disc(), stage), folder);
     }
-    const std::vector<Object> models = readModels(folder);
-    return withChanges(makeScene(buildStage(folder, models, customModels_), models), folder);
+    const std::vector<Object> models = readOwnObjects(folder);
+    return withChanges(makeScene(buildStage(folder, models, cache_), models), folder);
 }
 
 GameFile Loader::bodyFile(const ActorModel& model) const {
@@ -217,9 +222,8 @@ void Loader::loadStage(const std::string& stage, unsigned request) {
 
 void Loader::loadCustomStage(const fs::path& folder,
                              const std::optional<std::vector<Object>>& models, unsigned request) {
-    const std::vector<Object> objects = models ? *models : readModels(folder);
-    const auto stage =
-        std::make_shared<const CustomStage>(buildStage(folder, objects, customModels_));
+    const std::vector<Object> objects = models ? *models : readOwnObjects(folder);
+    const auto stage = std::make_shared<const CustomStage>(buildStage(folder, objects, cache_));
     std::optional<Scene> scene;
     if (!models) {
         scene = makeScene(*stage, objects);

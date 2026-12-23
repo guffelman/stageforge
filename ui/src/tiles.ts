@@ -26,6 +26,25 @@ const LINKS: Tile[] = [
   },
 ];
 
+const SURROUNDINGS: Tile[] = [
+  {
+    name: "light",
+    title: "Light and sky",
+    note: "for your stages",
+    icon: "light",
+    color: COLORS.light,
+    command: {type: "addLight"},
+  },
+  {
+    name: "weather",
+    title: "Weather",
+    note: "rain, snow, mist",
+    icon: "weather",
+    color: COLORS.water,
+    command: {type: "addWeather"},
+  },
+];
+
 const SHAPES: Tile[] = [
   {
     name: "land",
@@ -78,7 +97,7 @@ const actorTile = (actor: Actor, note: string): Tile => ({
 
 function basicTiles(actors: Actor[]): Tile[] {
   const known = new Map(actors.map((actor) => [actor.name, actor]));
-  return [...LINKS, ...SHAPES, ...COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorTile(actor, actor.name))];
+  return [...LINKS, ...SHAPES, ...SURROUNDINGS, ...COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorTile(actor, actor.name))];
 }
 
 const NEW_STAGE: Tile = {

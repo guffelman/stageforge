@@ -88,6 +88,7 @@ void Editor::receive(LoadEvent event) {
         [](ActorList&) {},
         [](ArrivalList&) {},
         [](SkyData&) {},
+        [&](SkyTaken& sky) { tools_.setLight(std::move(sky.light)); },
         [&](StageFinished&) { shelf_.drawMissing(); },
         [](LoadFailed&) {},
     };

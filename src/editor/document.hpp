@@ -27,6 +27,7 @@ public:
     Mod save(const IFramework& framework);
     void watchFiles();
 
+    void takeSky(const std::string& stage) { loader_.takeSky(stage, folder()); }
     void listArrivals(const std::string& stage) {
         loader_.listArrivals(stage, projects_.folder(stage));
     }

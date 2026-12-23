@@ -7,6 +7,7 @@
 
 #include "scene/scene.hpp"
 #include "scene/wind.hpp"
+#include "stagekit/stage/daylight.hpp"
 
 namespace stageforge {
 
@@ -64,5 +65,6 @@ struct Environment {
 };
 
 [[nodiscard]] Environment readEnvironment(const Scene& scene, unsigned layer);
+[[nodiscard]] Environment readEnvironment(const stagekit::Daylight& light);
 
 }  // namespace stageforge

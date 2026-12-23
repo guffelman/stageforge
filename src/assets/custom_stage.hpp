@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/custom_model.hpp"
+#include "assets/own_sky.hpp"
 #include "scene/scene.hpp"
 #include "stagekit/stage/stage.hpp"
 
@@ -17,18 +18,25 @@ struct CustomStage {
     std::map<std::string, std::shared_ptr<const CustomModel>> models;
     std::vector<std::string> problems;
     MeshData solid;
+    std::shared_ptr<const OwnSky> sky;
 
     [[nodiscard]] const stagekit::Collision& collision() const;
 };
 
+struct StageCache {
+    ModelCache models;
+    SkyCache skies;
+};
+
 [[nodiscard]] bool isCustomStage(const std::filesystem::path& folder);
 [[nodiscard]] std::vector<std::string> customStages(const std::filesystem::path& projects);
-void createStage(const std::filesystem::path& folder, const std::filesystem::path& paints);
-[[nodiscard]] std::vector<Object> readModels(const std::filesystem::path& folder);
-void writeModels(const std::filesystem::path& folder, const std::vector<Object>& models);
+void createStage(const std::filesystem::path& folder, const std::filesystem::path& paints,
+                 const StageLight& light);
+[[nodiscard]] std::vector<Object> readOwnObjects(const std::filesystem::path& folder);
+void writeOwnObjects(const std::filesystem::path& folder, const std::vector<Object>& objects);
 [[nodiscard]] CustomStage buildStage(const std::filesystem::path& folder,
-                                     const std::vector<Object>& models, ModelCache& cache);
-[[nodiscard]] Scene makeScene(const CustomStage& custom, const std::vector<Object>& models);
+                                     const std::vector<Object>& objects, StageCache& cache);
+[[nodiscard]] Scene makeScene(const CustomStage& custom, const std::vector<Object>& objects);
 [[nodiscard]] std::map<std::string, stagekit::Bytes> exportFiles(const CustomStage& custom,
                                                                  const Scene& scene);
 

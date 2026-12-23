@@ -10,6 +10,7 @@
 #include "scene/exit_json.hpp"
 #include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/light_json.hpp"
 #include "scene/object_kind.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/ui_assets.hpp"
@@ -54,6 +55,7 @@ json details(const Object& object, const Editor& editor) {
     }
     out["model"] = object.model;
     out["use"] = nameOf(object.use);
+    out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
     return out;
 }
 
@@ -254,6 +256,11 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     object.angle = in.value("angle", object.angle);
     object.setId = in.value("setId", object.setId);
     object.use = readUse(in.value("use", nameOf(object.use)));
+    if (in.contains("light") && object.light) {
+        if (StageLight light = readLight(in.at("light")); light != *object.light) {
+            object.light = std::make_shared<const StageLight>(std::move(light));
+        }
+    }
     return object;
 }
 

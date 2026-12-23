@@ -27,7 +27,7 @@ public:
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files();
 
 private:
-    [[nodiscard]] std::vector<Object> models() const;
+    [[nodiscard]] std::vector<Object> ownObjects() const;
     void rebuild();
     void readTimes();
 
@@ -37,7 +37,7 @@ private:
     std::shared_ptr<const CustomStage> stage_;
     std::vector<Object> built_;
     std::map<std::filesystem::path, FileTime> times_;
-    ModelCache cache_;
+    StageCache cache_;
 };
 
 }  // namespace stageforge
