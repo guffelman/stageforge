@@ -63,7 +63,7 @@ Object readModel(const fs::path& folder, const json& in) {
         out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
     }
     if (fs::path(out.model).extension() == kLandExtension) {
-        out.land = std::make_shared<const Land>(readLand(folder / out.model));
+        out.land = std::make_shared<const Land>(readLand(safePath(folder, out.model)));
     }
     return out;
 }
@@ -139,7 +139,7 @@ void writeModels(const fs::path& folder, const std::vector<Object>& models) {
     json list = json::array();
     for (const Object& model : models) {
         if (model.land) {
-            writeLand(folder / model.model, *model.land);
+            writeLand(safePath(folder, model.model), *model.land);
         }
         list.push_back(toJson(model));
     }
