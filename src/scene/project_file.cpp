@@ -167,7 +167,11 @@ Project loadProject(Scene& scene, const std::filesystem::path& file) {
     }
     for (const json& item : in.at("added")) {
         Object object = readObject(item, scene);
+        if (object.isExitRow()) {
+            stagekit::fail("the project adds an exit with no box or door");
+        }
         object.id = scene.nextId();
+        object.slot.reset();
         out.after.push_back(std::move(object));
     }
     return project;

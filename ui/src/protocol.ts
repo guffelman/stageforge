@@ -19,6 +19,8 @@ export interface ListedObject {
   name: string;
   tag: string;
   room: number | null;
+  params: string;
+  angle: Triple;
   script: string;
   placed: boolean;
   arrival: number | null;
@@ -26,9 +28,7 @@ export interface ListedObject {
 }
 
 export interface SceneObject extends ListedObject {
-  params: string;
   position: Triple;
-  angle: Triple;
   setId: number;
   scale: Triple | null;
   model: string;
@@ -52,8 +52,8 @@ export interface Clips {
 
 export interface Actor {
   name: string;
+  tag: string;
   uses: number;
-  stages: string[];
 }
 
 export interface EditorState {

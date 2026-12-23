@@ -12,18 +12,17 @@ from pathlib import Path
 from engine_source import (
     Resources,
     Source,
+    actor_names,
     flatten,
     match_bracket,
+    source_paths,
     split_args,
-    strip_comments,
     unique,
 )
 
 OVERRIDES = Path(__file__).with_name("actor_overrides.json")
 OUTPUT = Path(__file__).parents[1] / "data/actor_models.json"
 MODELS = (".bmd", ".bdl")
-OBJECT_NAME = re.compile(r'OBJNAME\("([^"]+)",\s*fpcNm_(\w+)_e,\s*(-?\w+)\)')
-PROFILE = re.compile(r"g_profile_(\w+)\s*=\s*\{(.*?)\};", re.S)
 MORF = re.compile(r"\bmDoExt_McaMorf(?:SO|2)?\s*\((?=\s*[^)\s])")
 SIZED = re.compile(r"(?:setBaseScale|scaleM)\(\s*(?:\w+->)?scale\b(?:\)|\.x)")
 SCALED = re.compile(r"scaleM|setBaseScale|setall|MtxScale|scale\s*=(?!=)")
@@ -84,16 +83,8 @@ def actor_model(archive, models, animation=None, when=None, scale=1.0):
 
 
 def read_sources(engine, resources):
-    named, listed = {}, {}
-    for path in sorted((engine / "src/d").rglob("*.cpp")):
-        text = path.read_text(errors="replace")
-        for name, body in PROFILE.findall(text):
-            named.setdefault(name.lower(), path)
-            process = re.search(r"fpcNm_(\w+)_e", body)
-            if process:
-                listed.setdefault(process[1].lower(), path)
-    paths = {**listed, **named}
-    return {name: Source(path, engine / "include", resources) for name, path in paths.items()}
+    return {name: Source(path, engine / "include", resources)
+            for name, path in source_paths(engine).items()}
 
 
 def animated_model(source):
@@ -241,11 +232,8 @@ def build(engine, overrides):
     sources = read_sources(engine, resources)
     items = engine / "src/d/d_item_data.cpp"
     sources[items.stem] = Source(items, engine / "include", resources)
-    text = (engine / "src/d/d_stage.cpp").read_text(errors="replace")
     table = {}
-    for name, process, _ in OBJECT_NAME.findall(strip_comments(text)):
-        if name in table:
-            continue
+    for name, process in actor_names(engine).items():
         source = sources.get(process.lower())
         for key in (name, "fpcNm_" + process + "_e"):
             if key in overrides["actors"]:

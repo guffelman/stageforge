@@ -86,6 +86,7 @@ export default function App() {
               key={selected.id}
               stage={stage}
               object={selected}
+              objects={objects}
               places={places}
               clips={clips}
               scripts={scripts}

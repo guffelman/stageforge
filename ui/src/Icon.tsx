@@ -35,6 +35,9 @@ export const COLORS = {
   remove: "#e0706c",
   exit: "#f261cc",
   arrival: "#4dd966",
+  chest: "#f2b833",
+  door: "#5c8ffa",
+  area: "#b875f2",
 };
 
 export default function Icon({name, size = 14, color = COLORS.text}: {name: IconName; size?: number; color?: string}) {

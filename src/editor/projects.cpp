@@ -4,13 +4,16 @@
 #include <utility>
 
 #include "assets/custom_stage.hpp"
+#include "utility/safe_path.hpp"
 
 namespace stageforge {
 
 Projects::Projects(std::filesystem::path root, std::filesystem::path groundModel)
     : root_(std::move(root)), groundModel_(std::move(groundModel)) {}
 
-std::filesystem::path Projects::folder(const std::string& stage) const { return root_ / stage; }
+std::filesystem::path Projects::folder(const std::string& stage) const {
+    return stage.empty() ? root_ : safePath(root_, stage);
+}
 
 std::vector<std::string> Projects::customStages() const { return stageforge::customStages(root_); }
 

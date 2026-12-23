@@ -1,5 +1,6 @@
 import type {Tile} from "./AssetBrowser";
 import {COLORS} from "./Icon";
+import {KIND_COLORS, kindOf} from "./kinds";
 import {actorTitle} from "./names";
 import type {Actor} from "./protocol";
 
@@ -16,18 +17,21 @@ const PLACES: Tile[] = [
 ];
 
 const COMMON = [
-  "tboxA0", "tboxB0", "item", "Obj_tbo", "Obj_kbn", "carry", "Obj_rock", "Obj_lp", "E_oc", "E_yd", "E_dn", "E_sm",
+  "tboxA0", "tboxB0", "item", "carry00", "carry02", "carry04", "candlL2", "fireWd2", "stone", "stoneB", "Pumpkin",
+  "Obj_kn2", "SwAreaS", "AND_SW2", "EvtArea", "ClearB", "E_oc", "E_rd", "E_dn", "E_hb", "E_ba", "E_sm2", "E_yd", "Ni",
+  "Npc_ne", "Cow",
 ];
 
+export const actorTile = (actor: Actor, note: string): Tile => ({
+  name: actor.name,
+  title: actorTitle(actor.name),
+  note,
+  icon: "actor",
+  color: KIND_COLORS[kindOf(actor)],
+  command: {type: "add", name: actor.name},
+});
+
 export function basicTiles(actors: Actor[]): Tile[] {
-  const known = new Set(actors.map(({name}) => name));
-  const common = COMMON.filter((name) => known.has(name)).map((name): Tile => ({
-    name,
-    title: actorTitle(name),
-    note: name,
-    icon: "actor",
-    color: COLORS.actor,
-    command: {type: "add", name},
-  }));
-  return [...PLACES, ...common];
+  const known = new Map(actors.map((actor) => [actor.name, actor]));
+  return [...PLACES, ...COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorTile(actor, actor.name))];
 }

@@ -3,15 +3,17 @@ import ExitSection, {type Places} from "./ExitSection";
 import Icon, {COLORS} from "./Icon";
 import {isExitRow, KIND_NAMES, kindOf, layerOf} from "./kinds";
 import {objectTitle, roomTitle, versionTitle, withCode} from "./names";
-import type {Clips, Edit, SceneObject, Send} from "./protocol";
+import type {Clips, Edit, ListedObject, SceneObject, Send} from "./protocol";
 import Script from "./Script";
 import Section from "./Section";
+import SettingsSection from "./SettingsSection";
 import TextField from "./TextField";
 import Transform from "./Transform";
 
 interface Props {
   stage: string;
   object: SceneObject;
+  objects: ListedObject[];
   places: Places;
   clips: Clips;
   scripts: string[];
@@ -53,7 +55,7 @@ function Subject({object, isModel, edit, send}: {object: SceneObject; isModel: b
 const FLOOR_MEANING = "The ground itself leads here. Changing it moves every piece of ground that uses this exit";
 const NUMBER_MEANING = "People, events and the story use this exit by its number. Boxes and doors keep their own";
 
-export default function Inspector({stage, object, places, clips, scripts, send}: Props) {
+export default function Inspector({stage, object, objects, places, clips, scripts, send}: Props) {
   const {id, tag, room, exit} = object;
   const isModel = tag === "MODL";
   const isRow = isExitRow(object);
@@ -69,19 +71,7 @@ export default function Inspector({stage, object, places, clips, scripts, send}:
       {exit !== null && <ExitSection exit={exit} places={places} send={send} onChange={(next) => edit({exit: next})} />}
       {clips.clips.length > 0 && <Animations clips={clips} send={send} />}
       {isActor && <Script object={object} scripts={scripts} send={send} />}
-      {isActor && (
-        <Section title="Settings">
-          <div className="pair">
-            <span className="label">Params</span>
-            <TextField
-              value={object.params}
-              onCommit={(params) => {
-                if (/^[0-9a-fA-F]{1,8}$/.test(params)) edit({params});
-              }}
-            />
-          </div>
-        </Section>
-      )}
+      {isActor && <SettingsSection object={object} objects={objects} edit={edit} send={send} />}
       <Section title="Details">
         <div className="pair">
           <span className="label">Kind</span>

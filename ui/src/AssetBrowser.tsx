@@ -1,9 +1,9 @@
 import {useEffect, useMemo, useState} from "react";
 
-import {basicTiles} from "./basics";
+import {actorTile, basicTiles} from "./basics";
 import type {Places} from "./ExitSection";
 import Icon, {COLORS, type IconName} from "./Icon";
-import {actorTitle, stageTitle, withCode} from "./names";
+import {stageTitle, withCode} from "./names";
 import type {Actor, Command, Send} from "./protocol";
 import Search from "./Search";
 import {Tip, useTip} from "./Tip";
@@ -54,16 +54,8 @@ function stageTiles({stages, own}: Places): Tile[] {
   ];
 }
 
-function actorTiles(actors: Actor[]): Tile[] {
-  return actors.map(({name, uses}) => ({
-    name,
-    title: actorTitle(name),
-    note: uses > 0 ? `${name}, ${uses}x` : name,
-    icon: "actor",
-    color: COLORS.actor,
-    command: {type: "add", name},
-  }));
-}
+const actorTiles = (actors: Actor[]) =>
+  actors.map((actor) => actorTile(actor, actor.uses > 0 ? `${actor.name}, ${actor.uses}x` : actor.name));
 
 export default function AssetBrowser({tab, stage, places, actors, width, height, send}: Props) {
   const [search, setSearch] = useState("");

@@ -13,6 +13,25 @@ from pathlib import Path
 MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 LINK = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 VERSIONS = "0123456789abcde"
+CLEARER = {
+    "AND_SW": "Switch Pair",
+    "AND_SW2": "Switch Group",
+    "CamAreC": "Camera Area (Round)",
+    "CamArea": "Camera Area (Box)",
+    "Pikari": "Glow",
+    "RMback0": "Restart Area",
+    "Savmem": "Save Point",
+    "SwAreaC": "Switch Area (Round)",
+    "SwAreaS": "Switch Area (Box)",
+    "hider": "Hidden Scenery",
+    "hsMato": "Clawshot Target",
+    "ky_tag0": "Weather Area",
+    "mmvbg": "Moving Scenery",
+    "passer": "Townsperson",
+    "readRm": "Room Loader",
+    "tbox_sw": "Chest Switch",
+    "tmFire": "Fire at Night",
+}
 
 
 class Workbook:
@@ -73,7 +92,7 @@ def read(path):
         if row.get("E") and row["E"] != "Filename" and name:
             actors.setdefault(row["E"], name)
     return {"stages": {k: v for k, v in stages.items() if v}, "rooms": rooms,
-            "versions": versions, "actors": actors}
+            "versions": versions, "actors": actors | CLEARER}
 
 
 if __name__ == "__main__":

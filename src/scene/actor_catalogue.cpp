@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <map>
-#include <set>
 
 #include "scene/game_stage.hpp"
 #include "stagekit/stage/stage.hpp"
@@ -18,7 +17,6 @@ struct Setup {
 struct Usage {
     std::size_t uses = 0;
     std::map<std::pair<std::uint32_t, std::array<std::int16_t, 3>>, Setup> setups;
-    std::set<std::string> stages;
 };
 
 }  // namespace
@@ -32,7 +30,7 @@ std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
         }
         const Scene scene = openStage(disc, stage);
         for (const auto& [id, object] : scene.objects()) {
-            if (!object.tag.starts_with("ACT")) {
+            if (object.isSpawn() || object.isExitRow()) {
                 continue;
             }
             Usage& usage = usages[object.name];
@@ -40,15 +38,13 @@ std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
             setup.sample = object;
             ++setup.uses;
             ++usage.uses;
-            usage.stages.insert(stage);
         }
     }
     std::vector<ActorEntry> out;
     for (const auto& [name, usage] : usages) {
         const auto common = std::ranges::max_element(
             usage.setups, {}, [](const auto& entry) { return entry.second.uses; });
-        out.push_back(
-            {common->second.sample, usage.uses, {usage.stages.begin(), usage.stages.end()}});
+        out.push_back({common->second.sample, usage.uses});
     }
     return out;
 }

@@ -24,6 +24,8 @@ json listItem(const Object& object, const Editor& editor) {
             {"name", object.name},
             {"tag", object.tag},
             {"room", orNull(editor.view().roomOf(object))},
+            {"params", std::format("{:08X}", object.params)},
+            {"angle", object.angle},
             {"script", object.script},
             {"placed", editor.view().hasPlace(object)},
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
@@ -32,9 +34,7 @@ json listItem(const Object& object, const Editor& editor) {
 
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
-    out["params"] = std::format("{:08X}", object.params);
     out["position"] = {object.position.x, object.position.y, object.position.z};
-    out["angle"] = object.angle;
     out["setId"] = object.setId;
     out["scale"] = nullptr;
     if (hasScale(object.tag)) {
@@ -59,7 +59,7 @@ json actorsMessage(const std::vector<ActorEntry>& actors) {
     json items = json::array();
     for (const ActorEntry& entry : actors) {
         items.push_back(
-            {{"name", entry.sample.name}, {"uses", entry.uses}, {"stages", entry.stages}});
+            {{"name", entry.sample.name}, {"tag", entry.sample.tag}, {"uses", entry.uses}});
     }
     return {{"type", "actors"}, {"actors", std::move(items)}};
 }

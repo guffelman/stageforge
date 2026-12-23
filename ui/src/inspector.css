@@ -66,3 +66,13 @@
   color: #e98a80;
   overflow-wrap: anywhere;
 }
+
+.setting {
+  color: var(--quiet);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
