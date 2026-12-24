@@ -1,3 +1,4 @@
+import {HELD_FLAGS} from "./flagUses";
 import {isSwitchOn} from "./gameFlags";
 import {objectTitle} from "./names";
 import OnOff from "./OnOff";
@@ -128,6 +129,8 @@ export default function SettingField(props: Props) {
         return <Choices {...props} options={[{key: String(unsetOf(setting)), title: NOTHING.item}, ...itemOptions]} />;
       case "choice":
         return <Choices {...props} options={choices.map(([key, title]) => ({key: String(key), title}))} />;
+      case "story":
+        return <Choices {...props} options={[{key: String(unsetOf(setting)), title: "None"}, ...HELD_FLAGS]} />;
       case "flag":
         return <Choices {...props} options={[{key: "0", title: "No"}, {key: "1", title: "Yes"}]} />;
       default:

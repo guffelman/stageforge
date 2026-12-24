@@ -4,7 +4,7 @@ import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
 import type {Edit, ListedObject, Triple} from "./protocol";
 
 type Word = "params" | "angleX" | "angleZ";
-type Kind = "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice";
+type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice";
 type Values = Pick<ListedObject, "name" | "params" | "angle">;
 
 export interface Setting {

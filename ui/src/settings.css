@@ -95,6 +95,16 @@
   font-size: var(--small);
 }
 
+.fact-use {
+  flex-shrink: 0;
+  width: 260px;
+  color: var(--quiet);
+}
+
+.fact-use:hover {
+  color: var(--strong);
+}
+
 .fact-text {
   flex: 1;
   min-width: 0;
@@ -108,7 +118,8 @@
   min-width: 316px;
 }
 
-.fact .segments {
+.fact .segments,
+.panel-bar .segments {
   align-self: center;
 }
 
