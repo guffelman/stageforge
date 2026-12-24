@@ -8,6 +8,7 @@ import type {PanelProps} from "./panel";
 import ScriptPanel from "./ScriptPanel";
 import {SETTINGS} from "./settingsPages";
 import SoundPanel from "./SoundPanel";
+import StoryFlags from "./StoryFlags";
 
 interface BottomTab extends Tab<string> {
   Panel: ComponentType<PanelProps>;
@@ -18,6 +19,7 @@ export const BOTTOM_TABS: BottomTab[] = [
   ASSETS,
   {key: "script", title: "Script", icon: "script", Panel: ScriptPanel},
   {key: "sound", title: "Sound", icon: "sound", Panel: SoundPanel},
+  {key: "story", title: "Story", icon: "story", Panel: StoryFlags},
   {key: SETTINGS, title: "Settings", icon: "settings", Panel: GameOptions},
   {key: "console", title: "Console", icon: "console", Panel: Console},
 ];
