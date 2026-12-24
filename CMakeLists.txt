@@ -27,17 +27,20 @@ list(APPEND _app_sources src/platform/menu.cpp)
 if(WIN32)
     list(APPEND _app_sources
         src/platform/windows/menu_bar.cpp
-        src/platform/windows/native_window.cpp)
+        src/platform/windows/native_window.cpp
+        src/platform/windows/shader_check.cpp)
 elseif(APPLE)
     list(APPEND _app_sources
         src/platform/macos/menu_bar.mm
-        src/platform/macos/native_window.cpp)
-    set_source_files_properties(src/platform/macos/menu_bar.mm
+        src/platform/macos/native_window.cpp
+        src/platform/macos/shader_check.mm)
+    set_source_files_properties(src/platform/macos/menu_bar.mm src/platform/macos/shader_check.mm
         PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 else()
     list(APPEND _app_sources
         src/platform/linux/menu_bar.cpp
-        src/platform/linux/native_window.cpp)
+        src/platform/linux/native_window.cpp
+        src/platform/linux/shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag)

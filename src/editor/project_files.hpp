@@ -32,11 +32,23 @@ struct ScriptFile {
     bool operator==(const ScriptFile&) const = default;
 };
 
+struct ShaderFile {
+    std::string name;
+    bool on = true;
+    FileTime changed;
+    std::string text;
+    std::string problem;
+    bool operator==(const ShaderFile&) const = default;
+};
+
 class ProjectFiles {
 public:
+    using ShaderCheck = std::function<std::string(std::string_view)>;
+
     explicit ProjectFiles(std::filesystem::path root) { open(std::move(root)); }
 
     void open(std::filesystem::path root);
+    void setShaderCheck(ShaderCheck check);
     void scan();
     void addFolder(const std::string& parent, const std::string& name);
     void add(const std::string& folder, const std::filesystem::path& file);
@@ -48,6 +60,8 @@ public:
     [[nodiscard]] const std::vector<std::string>& folders() const { return found_.folders; }
     [[nodiscard]] const std::vector<AssetFile>& files() const { return found_.files; }
     [[nodiscard]] const std::vector<ScriptFile>& scripts() const { return found_.scripts; }
+    [[nodiscard]] const std::vector<ShaderFile>& shaders() const { return found_.shaders; }
+    [[nodiscard]] std::map<std::string, std::string> workingShaders() const;
     [[nodiscard]] const std::filesystem::path& root() const { return root_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
 
@@ -56,13 +70,16 @@ private:
         std::vector<std::string> folders;
         std::vector<AssetFile> files;
         std::vector<ScriptFile> scripts;
+        std::vector<ShaderFile> shaders;
         bool operator==(const Found&) const = default;
     };
 
     void findAssets(Found& out) const;
     void findScripts(Found& out) const;
+    void findShaders(Found& out) const;
 
     std::filesystem::path root_;
+    ShaderCheck shaderCheck_ = [](std::string_view) { return std::string(); };
     Found found_;
     unsigned revision_ = 0;
 };

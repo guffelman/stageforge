@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
+#include "platform/shader_check.hpp"
 #include "scene/light_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
@@ -78,6 +79,9 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
         });
+    editor_->document().files().setShaderCheck([this](std::string_view text) {
+        return shaderProblem(playtest_->framework().shaderCode(text));
+    });
     live_ = std::make_unique<LiveStage>(*editor_, playtest_->link());
     playtest_->setProject(editor_->document().project().playFolder());
     liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);

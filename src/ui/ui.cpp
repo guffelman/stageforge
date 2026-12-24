@@ -47,6 +47,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addAnimations(ports_, editor_);
     addModels(ports_, editor_);
     addScripts(ports_, editor_, playtest);
+    addShaders(ports_, editor_);
     addFiles(ports_, editor_);
     addPlay(ports_, editor_, playtest, live, session_);
     addSaves(ports_, playtest.saves());

@@ -17,6 +17,7 @@ struct StageScripts {
 struct ModScripts {
     std::map<std::string, std::string> actors;
     std::map<std::string, StageScripts> stages;
+    std::map<std::string, std::string> shaders;
     bool operator==(const ModScripts&) const = default;
 };
 

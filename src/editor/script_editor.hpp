@@ -8,7 +8,10 @@
 
 namespace stageforge {
 
+enum class CodeKind { Script, Shader };
+
 struct OpenScript {
+    CodeKind kind = CodeKind::Script;
     std::string stage;
     std::string name;
     std::filesystem::path file;

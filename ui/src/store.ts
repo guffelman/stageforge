@@ -67,7 +67,7 @@ let latest: Latest = {
   arrivals: {},
   clips: {clips: [], playing: null, default: null, changed: false, motions: [], motion: ""},
   fields: {fields: null},
-  files: {folders: [], assets: [], scripts: []},
+  files: {folders: [], assets: [], scripts: [], shaders: []},
   folder: "game/stages",
   flags: {flags: null},
   live: {connected: false, here: false, stage: "", camera: "free", frozen: false, canKeep: false},

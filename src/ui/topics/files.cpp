@@ -23,10 +23,15 @@ json filesMessage(const ProjectFiles& files) {
     for (const ScriptFile& script : files.scripts()) {
         scripts.push_back({{"stage", script.stage}, {"name", script.name}});
     }
+    json shaders = json::array();
+    for (const ShaderFile& shader : files.shaders()) {
+        shaders.push_back({{"name", shader.name}, {"on", shader.on}, {"problem", shader.problem}});
+    }
     return {{"type", "files"},
             {"folders", files.folders()},
             {"assets", std::move(assets)},
-            {"scripts", std::move(scripts)}};
+            {"scripts", std::move(scripts)},
+            {"shaders", std::move(shaders)}};
 }
 
 void useFile(Editor& editor, AssetKind kind, const fs::path& file) {

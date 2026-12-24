@@ -1,5 +1,7 @@
 import fields from "../game/actor_fields.json";
 import items from "../game/items.json";
+import looks from "../game/shader_looks.json";
+import shaderNames from "../game/shader_names.json";
 import api from "../game/script_api.json";
 import examples from "../game/script_examples.json";
 import {COLORS, type IconName} from "./Icon";
@@ -29,12 +31,14 @@ const LOOKS: Record<string, {icon: IconName; color: string}> = {
   [EXAMPLES]: {icon: "project", color: COLORS.path},
   [FUNCTIONS]: {icon: "script", color: COLORS.area},
   [FIELDS]: {icon: "actor", color: COLORS.actor},
+  Values: {icon: "light", color: COLORS.light},
   [ITEMS]: {icon: "item", color: "#6fd3a0"},
   [ACTORS]: {icon: "person", color: COLORS.chest},
 };
 
 const shortName = (module: string) => module.slice(module.lastIndexOf(".") + 1);
 
+const VALUES = "Values";
 const plain = (section: string) => ({title, note, code}: {title: string; note: string; code: string}): Entry => ({
   key: `${section} ${title}`,
   section,
@@ -73,6 +77,12 @@ export const referenceOf = (actors: Actor[]): Entry[] => [
     ...plain(ACTORS)({title: actorTitle(name), note: name, code: `"${name}"`}),
     key: `actor ${name}`,
   })),
+];
+
+export const SHADER_REFERENCE: Entry[] = [
+  ...shaderNames.names.map(plain(VALUES)),
+  ...shaderNames.functions.map(plain(FUNCTIONS)),
+  ...looks.filter(({text}) => !text.startsWith("//")).map(({title, note, text}) => plain(EXAMPLES)({title, note, code: text.trimEnd()})),
 ];
 
 export const referenceText = ({title, note, group, code}: Entry) => `${title} ${note} ${group} ${code}`;

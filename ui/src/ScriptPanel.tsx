@@ -5,11 +5,11 @@ import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
 import type {ShownLine} from "./log";
 import {usesTabs, withSpaces, withTabs} from "./luau";
-import {scriptTitle} from "./names";
+import {fileTitle, scriptTitle} from "./names";
 import type {PanelProps} from "./panel";
 import Reference from "./Reference";
 import {firstBodyEnd, insertEntry} from "./scriptApi";
-import type {ScriptFile} from "./protocol";
+import type {ScriptFile, ShaderFile} from "./protocol";
 import {useLatest} from "./store";
 
 const HEAD = 36;
@@ -24,6 +24,12 @@ function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number)
   return {line: at === null ? null : Number(at[1]), text: at?.[2] ?? found.text};
 }
 
+function shaderProblem(shaders: ShaderFile[], name: string) {
+  const problem = shaders.find((shader) => shader.name === name)?.problem ?? "";
+  const [, line, text] = /^(\d+): (.*)$/.exec(problem) ?? [];
+  return problem === "" ? null : {line: line === undefined ? null : Number(line), text: text ?? problem};
+}
+
 function asWritten(shown: string, saved: string) {
   if (shown === withSpaces(saved)) return saved;
   return usesTabs(saved) ? withTabs(shown) : shown;
@@ -31,6 +37,7 @@ function asWritten(shown: string, saved: string) {
 
 export default function ScriptPanel({height, send}: PanelProps) {
   const {script} = useLatest("script");
+  const {shaders} = useLatest("files");
   const {scriptUnsaved: unsaved} = useLatest("state");
   const log = useLatest("log");
   const {connected} = useLatest("live");
@@ -48,8 +55,8 @@ export default function ScriptPanel({height, send}: PanelProps) {
   }, [unsaved]);
   const problem = useMemo(() => {
     if (script === null) return null;
-    return problemOf(log, script, after);
-  }, [log, script, after]);
+    return script.shader ? shaderProblem(shaders, script.name) : problemOf(log, script, after);
+  }, [log, shaders, script, after]);
   if (script === null) {
     return <Empty icon="script" text="Open a script from Assets, or select an actor and give it one" height={height} />;
   }
@@ -65,8 +72,8 @@ export default function ScriptPanel({height, send}: PanelProps) {
     <div className="column">
       <div className="script-head" style={{height: HEAD}}>
         <Icon name="script" color={COLORS.area} />
-        <span className="strong">{scriptTitle(script)}</span>
-        <span className="quiet">{`${script.name}.luau`}</span>
+        <span className="strong">{script.shader ? fileTitle(script.name) : scriptTitle(script)}</span>
+        <span className="quiet">{`${script.name}.${script.shader ? "hlsl" : "luau"}`}</span>
         <div className="grow" />
         <button className={unsaved ? "action primary" : "action"} onClick={() => send({type: "saveScript"})}>
           <Icon name="save" size={12} color={unsaved ? COLORS.white : COLORS.text} />
@@ -92,6 +99,8 @@ export default function ScriptPanel({height, send}: PanelProps) {
         {showsReference && (
           <div className="script-reference" style={{width: REFERENCE}}>
             <Reference
+              key={String(script.shader)}
+              shader={script.shader}
               actors={actors}
               height={room}
               onPick={(entry) => {

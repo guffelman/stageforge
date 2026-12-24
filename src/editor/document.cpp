@@ -143,6 +143,7 @@ void Document::saveStage() {
 
 stagekit::Mod Document::projectMod() const {
     stagekit::Mod mod = readMod(project_);
+    mod.shaders = files_.workingShaders();
     mod.overrides = models_.files();
     return mod;
 }

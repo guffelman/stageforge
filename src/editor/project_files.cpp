@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "scene/scripts.hpp"
+#include "scene/shaders.hpp"
 #include "stagekit/import/scene.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
@@ -96,6 +97,7 @@ void ProjectFiles::scan() {
     Found now;
     findAssets(now);
     findScripts(now);
+    findShaders(now);
     if (now != found_) {
         found_ = std::move(now);
         ++revision_;
@@ -136,6 +138,36 @@ void ProjectFiles::findScripts(Found& out) const {
     }
     std::ranges::sort(out.scripts, {},
                       [](const ScriptFile& script) { return std::tie(script.stage, script.name); });
+}
+
+void ProjectFiles::findShaders(Found& out) const {
+    for (const Shader& shader : shadersIn(root_)) {
+        const FileTime changed = fileTime(shader.file);
+        const auto before = std::ranges::find(found_.shaders, shader.name, &ShaderFile::name);
+        if (before != found_.shaders.end() && before->changed == changed) {
+            out.shaders.push_back(*before);
+            out.shaders.back().on = shader.on;
+            continue;
+        }
+        const std::string text = stagekit::readText(shader.file);
+        out.shaders.push_back({shader.name, shader.on, changed, text, shaderCheck_(text)});
+    }
+}
+
+void ProjectFiles::setShaderCheck(ShaderCheck check) {
+    shaderCheck_ = std::move(check);
+    found_.shaders.clear();
+    scan();
+}
+
+std::map<std::string, std::string> ProjectFiles::workingShaders() const {
+    std::map<std::string, std::string> out;
+    for (const ShaderFile& shader : found_.shaders) {
+        if (shader.on && shader.problem.empty()) {
+            out[shader.name] = shader.text;
+        }
+    }
+    return out;
 }
 
 void ProjectFiles::addFolder(const std::string& parent, const std::string& name) {

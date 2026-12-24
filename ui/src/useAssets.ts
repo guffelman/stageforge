@@ -2,7 +2,7 @@ import {useMemo} from "react";
 
 import type {Folder} from "./assets";
 import {gameFolder} from "./gameAssets";
-import {customFolder, scriptsFolder} from "./projectAssets";
+import {customFolder, scriptsFolder, shadersFolder} from "./projectAssets";
 import {useLatest} from "./store";
 
 export function useAssets(): Folder[] {
@@ -27,5 +27,6 @@ export function useAssets(): Folder[] {
     [own, inMod, pieces, models, changed, files],
   );
   const scripts = useMemo(() => scriptsFolder(files.scripts), [files.scripts]);
-  return useMemo(() => [game, custom, scripts], [game, custom, scripts]);
+  const shaders = useMemo(() => shadersFolder(files.shaders), [files.shaders]);
+  return useMemo(() => [game, custom, scripts, shaders], [game, custom, scripts, shaders]);
 }

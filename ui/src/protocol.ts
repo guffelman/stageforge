@@ -97,6 +97,7 @@ export interface ScriptFile {
 }
 
 export interface OpenScript extends ScriptFile {
+  shader: boolean;
   text: string;
 }
 
@@ -105,10 +106,17 @@ export interface ProjectAsset {
   kind: "model" | "picture" | "motion";
 }
 
+export interface ShaderFile {
+  name: string;
+  on: boolean;
+  problem: string;
+}
+
 export interface ProjectFiles {
   folders: string[];
   assets: ProjectAsset[];
   scripts: ScriptFile[];
+  shaders: ShaderFile[];
 }
 
 export type LogSource = "game" | "engine" | "mods" | "command";
@@ -379,6 +387,9 @@ export type Command =
   | {type: "setScript" | "actorScript" | "chooseMotion"; name: string}
   | ({type: "openScript"} & ScriptFile)
   | {type: "editScript"; text: string}
+  | {type: "newShader"; title: string; text: string}
+  | {type: "openShader"; name: string}
+  | {type: "turnShader"; name: string; on: boolean}
   | {type: "saveScript" | "closeScript" | "openScriptOutside"}
   | {type: "addAssets"; folder: string}
   | {type: "addFolder"; parent: string; name: string}

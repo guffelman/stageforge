@@ -1,9 +1,10 @@
+import looks from "../game/shader_looks.json";
 import type {Action, Asset, AssetKind, Folder} from "./assets";
 import {basicAsset, folderOf, modelAsset, pieceAsset, stageAsset} from "./gameAssets";
 import {GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
-import {fileStem, scriptTitle, stageTitle} from "./names";
-import type {GameFile, Piece, ProjectAsset, ProjectFiles, ScriptFile} from "./protocol";
+import {fileStem, fileTitle, scriptTitle, stageTitle} from "./names";
+import type {GameFile, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile} from "./protocol";
 
 const LOOKS: Record<ProjectAsset["kind"], {icon: IconName; color: string; use: string}> = {
   model: {icon: "piece", color: COLORS.stage, use: "Use"},
@@ -114,4 +115,46 @@ export function scriptsFolder(scripts: ScriptFile[]): Folder {
   };
 }
 
+const NEW_SHADER = "// prev is the finished color of a pixel, u_time counts the seconds\nprev.rgb = prev.rgb;\n";
+
+function shaderState({on, problem}: ShaderFile) {
+  if (problem !== "") return {note: "has a mistake", color: COLORS.remove};
+  return on ? {note: "on", color: COLORS.light} : {note: "off", color: COLORS.quiet};
+}
+
+const shaderAsset = (shader: ShaderFile): Asset => ({
+  ...shaderState(shader),
+  key: `shader ${shader.name}`,
+  title: fileTitle(shader.name),
+  code: "",
+  kind: "shader",
+  icon: "light",
+  own: true,
+  actions: [
+    {title: "Edit", icon: "edit", command: {type: "openShader", name: shader.name}},
+    {
+      title: shader.on ? "Turn off" : "Turn on",
+      icon: shader.on ? "close" : "play",
+      command: {type: "turnShader", name: shader.name, on: !shader.on},
+    },
+  ],
+});
+
+const LOOKS_TO_ADD: Asset[] = looks.map(({title, note, text}) => ({
+  key: `look ${title}`,
+  title,
+  code: "",
+  note,
+  kind: "shader",
+  icon: "light",
+  color: COLORS.water,
+  actions: [{title: "Add to the mod", icon: "add", command: {type: "newShader", title, text}}],
+}));
+
+export const shadersFolder = (shaders: ShaderFile[]): Folder => ({
+  ...folderOf("shaders", "Shaders", shaders.map(shaderAsset), [folderOf("shaders/looks", "Ready to use", LOOKS_TO_ADD)]),
+  icon: "light",
+  color: COLORS.light,
+  actions: [{title: "New shader", icon: "add", command: {type: "newShader", title: "shader", text: NEW_SHADER}}],
+});
 

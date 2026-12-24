@@ -37,6 +37,11 @@ export function archiveTitle(archive: string): string {
 
 export const saveName = (file: string) => file.replace(/_linif[a-z]*_/, "_").replace(/_/g, " ");
 
+export const fileTitle = (name: string) => {
+  const words = name.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 
 export const scriptTitle = ({stage, name}: ScriptFile) => {
   if (stage === "") return `Every ${actorTitle(name)}`;

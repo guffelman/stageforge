@@ -28,6 +28,7 @@ const KINDS: Record<AssetKind, {title: string; color: string}> = {
   piece: {title: "Scenery", color: COLORS.chest},
   shape: {title: "Basics", color: COLORS.arrival},
   script: {title: "Scripts", color: COLORS.area},
+  shader: {title: "Shaders", color: COLORS.light},
 };
 
 interface Entry extends Tile {

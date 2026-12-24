@@ -30,6 +30,7 @@ void addPieces(const UiPorts& ui, Editor& editor);
 void addAnimations(const UiPorts& ui, Editor& editor);
 void addModels(const UiPorts& ui, Editor& editor);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
+void addShaders(const UiPorts& ui, Editor& editor);
 void addFiles(const UiPorts& ui, Editor& editor);
 void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
              Session& session);
