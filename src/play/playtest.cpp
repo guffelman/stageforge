@@ -83,6 +83,7 @@ void Playtest::readSettings() {
         programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
     }
+    readOptions();
 }
 
 fs::path Playtest::program() const {
@@ -102,6 +103,7 @@ void Playtest::setFramework(const std::string& id) {
         stagekit::fail("there is no framework called {}", id);
     }
     framework_ = found->get();
+    readOptions();
     ++revision_;
     write();
 }
@@ -135,12 +137,35 @@ void Playtest::move(const std::string& stage, const StartPoint& to) {
 void Playtest::update() {
     game_.update();
     link_.update();
+    if (std::exchange(wasConnected_, link_.connected()) && !wasConnected_) {
+        readOptions();
+    }
     if (std::exchange(visits_, link_.visits()) != link_.visits()) {
         game_.noteArrival();
     }
     for (const std::string& problem : link_.takeProblems()) {
         game_.addProblem(problem);
     }
+}
+
+void Playtest::readOptions() {
+    options_ = framework_->readOptions(home());
+    ++optionReads_;
+}
+
+const stagekit::GameOptions& Playtest::options() const {
+    return link_.game().options ? *link_.game().options : options_;
+}
+
+unsigned Playtest::optionsRevision() const { return optionReads_ + link_.optionsHeard(); }
+
+void Playtest::setOption(const std::string& id, const stagekit::OptionValue& value) {
+    if (link_.connected()) {
+        link_.setOption(id, value);
+        return;
+    }
+    framework_->setOption(home(), id, value);
+    readOptions();
 }
 
 void Playtest::refresh(const stagekit::Mod& mod) {

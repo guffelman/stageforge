@@ -49,6 +49,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addScripts(ports_, editor_, playtest);
     addFiles(ports_, editor_);
     addPlay(ports_, editor_, playtest, live, session_);
+    addOptions(ports_, playtest);
     addLive(ports_, playtest, live);
     if (menuBar_ == nullptr) {
         feed_.watch([this] { return menusMessage(menus_); });

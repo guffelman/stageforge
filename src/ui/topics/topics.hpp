@@ -33,6 +33,7 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
 void addFiles(const UiPorts& ui, Editor& editor);
 void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
              Session& session);
+void addOptions(const UiPorts& ui, Playtest& playtest);
 void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live);
 
 void sendArrivals(UiFeed& feed, const ArrivalList& list);

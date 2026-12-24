@@ -18,6 +18,7 @@ import type {
   Message,
   ModelDetails,
   OpenScript,
+  OptionGroup,
   Piece,
   Play,
   PlayerStatus,
@@ -43,6 +44,7 @@ interface Latest {
   message: Message | null;
   model: {model: ModelDetails | null; changed: string[]};
   models: {files: GameFile[]};
+  options: {groups: OptionGroup[]};
   pieces: {pieces: Piece[]};
   place: string;
   play: Play;
@@ -73,6 +75,7 @@ let latest: Latest = {
   message: null,
   model: {model: null, changed: []},
   models: {files: []},
+  options: {groups: []},
   pieces: {pieces: []},
   place: "game/stages",
   play: {state: "stopped", framework: "", frameworks: [], program: "", problems: []},

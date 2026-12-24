@@ -207,6 +207,26 @@ export interface PlayerStatus {
   wolf: boolean;
 }
 
+export type OptionValue = boolean | number | string;
+
+export interface GameOption {
+  id: string;
+  label: string;
+  heading: string;
+  help: string;
+  note: string;
+  unit: string;
+  needsGame: boolean;
+  value: OptionValue;
+  choices: {value: OptionValue; label: string}[];
+  range: {least: number; most: number; step: number} | null;
+}
+
+export interface OptionGroup {
+  title: string;
+  options: GameOption[];
+}
+
 export interface GameFlags {
   events: number[];
   switches: number[];
@@ -274,6 +294,7 @@ export type Event =
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
   | {type: "player"; status: PlayerStatus | null}
+  | {type: "options"; groups: OptionGroup[]}
   | {type: "flags"; flags: GameFlags | null}
   | {type: "fields"; fields: LiveFields | null}
   | {type: "log"; lines: LogLine[]}
@@ -316,6 +337,7 @@ export type Command =
   | {type: "setNumber"; name: string; value: number}
   | {type: "setItem"; slot: number; item: number}
   | {type: "transform"}
+  | {type: "setOption"; id: string; value: OptionValue}
   | {type: "setFlag"; flag: number; on: boolean}
   | {type: "setSwitch"; number: number; room: number; on: boolean}
   | {type: "setField"; name: string; value: string}

@@ -42,6 +42,9 @@ public:
     void refresh(const stagekit::Mod& mod);
     [[nodiscard]] bool holdsOverrides(const stagekit::Mod& mod) const;
     [[nodiscard]] bool holds(const stagekit::Mod& mod) const;
+    [[nodiscard]] const stagekit::GameOptions& options() const;
+    [[nodiscard]] unsigned optionsRevision() const;
+    void setOption(const std::string& id, const stagekit::OptionValue& value);
     [[nodiscard]] std::vector<stagekit::LogLine> takeLines() { return game_.takeLines(); }
 
 private:
@@ -50,6 +53,7 @@ private:
         return paths_.data / "play" / framework_->id() / "game_data";
     }
     void readSettings();
+    void readOptions();
     void read(const std::filesystem::path& file);
     void write() const;
 
@@ -61,6 +65,9 @@ private:
     std::map<std::string, std::string> programs_;
     GameProcess game_;
     stagekit::GameLink link_;
+    stagekit::GameOptions options_;
+    unsigned optionReads_ = 0;
+    bool wasConnected_ = false;
     unsigned visits_ = 0;
     unsigned revision_ = 0;
 };
