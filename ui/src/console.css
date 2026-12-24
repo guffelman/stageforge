@@ -1,3 +1,10 @@
+.console {
+  display: flex;
+  flex-direction: column;
+  background: var(--gap);
+  font-family: var(--code);
+}
+
 .panel-bar {
   box-sizing: border-box;
   display: flex;
@@ -13,4 +20,97 @@
 
 .panel-bar .search {
   width: 220px;
+}
+
+.console-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 18px;
+  padding: 0 10px;
+  color: var(--text);
+  border-left: 2px solid transparent;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.console-line:hover {
+  background: var(--dock);
+}
+
+.console-time {
+  flex-shrink: 0;
+  width: 56px;
+  color: var(--faint);
+}
+
+.console-tag {
+  flex-shrink: 0;
+  width: 92px;
+  overflow: hidden;
+  color: var(--game);
+  text-overflow: ellipsis;
+}
+
+.console-line.engine .console-tag {
+  color: var(--engine);
+}
+
+.console-line.mods .console-tag {
+  color: var(--mods);
+}
+
+.console-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.console-line.debug .console-text {
+  color: var(--quiet);
+}
+
+.console-line.command .console-text {
+  color: var(--strong);
+}
+
+.console-line.warning {
+  background: var(--warning-back);
+  border-left-color: var(--warning);
+}
+
+.console-line.warning .console-text {
+  color: var(--warning);
+}
+
+.console-line.error {
+  background: var(--error-back);
+  border-left-color: var(--error);
+}
+
+.console-line.error .console-text {
+  color: var(--error);
+}
+
+.command-line {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  background: var(--field);
+  border-top: 1px solid var(--divide);
+}
+
+.command-line .search-input {
+  font-family: var(--code);
+  font-size: var(--small);
+}
+
+.prompt {
+  color: var(--accent-text);
+  font-weight: 600;
 }

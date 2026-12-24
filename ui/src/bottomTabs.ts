@@ -1,6 +1,7 @@
 import type {ComponentType} from "react";
 
 import AssetBrowser from "./AssetBrowser";
+import Console from "./Console";
 import type {Tab} from "./Dock";
 import GameOptions from "./GameOptions";
 import type {PanelProps} from "./panel";
@@ -16,6 +17,7 @@ export const BOTTOM_TABS: BottomTab[] = [
   ASSETS,
   {key: "script", title: "Script", icon: "script", Panel: ScriptPanel},
   {key: SETTINGS, title: "Settings", icon: "settings", Panel: GameOptions},
+  {key: "console", title: "Console", icon: "console", Panel: Console},
 ];
 
 export const tabOf = (place: string) => BOTTOM_TABS.find(({key}) => key === place.split("/")[0]) ?? ASSETS;

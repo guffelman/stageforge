@@ -49,7 +49,8 @@ public:
     [[nodiscard]] const stagekit::GameOptions& options() const;
     [[nodiscard]] unsigned optionsRevision() const;
     void setOption(const std::string& id, const stagekit::OptionValue& value);
-    [[nodiscard]] std::vector<stagekit::LogLine> takeLines() { return game_.takeLines(); }
+    void runCode(const std::string& code);
+    [[nodiscard]] std::vector<stagekit::LogLine> takeLines();
 
 private:
     [[nodiscard]] std::filesystem::path home() const { return project_ / framework_->id(); }
@@ -73,6 +74,7 @@ private:
     stagekit::GameOptions options_;
     unsigned optionReads_ = 0;
     bool wasConnected_ = false;
+    std::vector<stagekit::LogLine> answers_;
     unsigned visits_ = 0;
     unsigned revision_ = 0;
 };

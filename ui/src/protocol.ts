@@ -111,7 +111,7 @@ export interface ProjectFiles {
   scripts: ScriptFile[];
 }
 
-export type LogSource = "game" | "engine" | "mods";
+export type LogSource = "game" | "engine" | "mods" | "command";
 export type LogLevel = "debug" | "info" | "warning" | "error";
 
 export interface LogLine {
@@ -353,6 +353,7 @@ export type Command =
   | {type: "arrivals"; stage: string}
   | {type: "chooseGame" | "chooseSave" | "addSaves" | "findSaves" | "showSaves"}
   | {type: "removeSaves"; folder: string}
+  | {type: "runCode"; code: string}
   | ({type: "openModel"} & GameFile)
   | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}

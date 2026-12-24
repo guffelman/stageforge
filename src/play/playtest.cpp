@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -170,6 +171,30 @@ void Playtest::setOption(const std::string& id, const stagekit::OptionValue& val
     }
     framework_->setOption(home(), id, value);
     readOptions();
+}
+
+void Playtest::runCode(const std::string& code) {
+    answers_.push_back({.source = stagekit::LogLine::Source::Command, .text = "> " + code});
+    if (!link_.connected()) {
+        answers_.push_back({.source = stagekit::LogLine::Source::Command,
+                            .level = stagekit::LogLine::Level::Error,
+                            .text = "the game is not connected, press Play first"});
+        return;
+    }
+    link_.runCode(code, [this](bool failed, const std::string& text) {
+        if (!text.empty()) {
+            answers_.push_back(
+                {.source = stagekit::LogLine::Source::Command,
+                 .level = failed ? stagekit::LogLine::Level::Error : stagekit::LogLine::Level::Info,
+                 .text = text});
+        }
+    });
+}
+
+std::vector<stagekit::LogLine> Playtest::takeLines() {
+    std::vector<stagekit::LogLine> lines = game_.takeLines();
+    std::ranges::move(std::exchange(answers_, {}), std::back_inserter(lines));
+    return lines;
 }
 
 void Playtest::refresh(const stagekit::Mod& mod) {

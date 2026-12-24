@@ -1,10 +1,11 @@
 import {useEffect, useMemo} from "react";
 
 import Connection, {type ConnectionState} from "./Connection";
+import {isProblem, problemCount} from "./log";
 import {roomTitle} from "./names";
 import type {Play} from "./protocol";
 import {inVersion} from "./sceneItems";
-import {clearMessage, useLatest} from "./store";
+import {clearMessage, useGoTo, useLatest} from "./store";
 
 const MESSAGE_TIME = 5000;
 const HINTS = [
@@ -34,7 +35,10 @@ export default function StatusBar() {
   const {state} = useLatest("play");
   const {stage, objects} = useLatest("scene");
   const {layer, room, selectedIds} = useLatest("state");
+  const log = useLatest("log");
+  const goTo = useGoTo();
   const count = useMemo(() => inVersion(objects, layer).length, [objects, layer]);
+  const problems = useMemo(() => log.filter(isProblem).length, [log]);
   useEffect(() => {
     if (message === null) return;
     const timer = setTimeout(clearMessage, MESSAGE_TIME);
@@ -54,6 +58,9 @@ export default function StatusBar() {
         <span className="status-part">
           {`${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}`}
         </span>
+      )}
+      {problems > 0 && (
+        <span className="status-part status-link" onClick={() => goTo("console")}>{problemCount(problems)}</span>
       )}
       <Connection {...GAME[state]} />
     </div>

@@ -14,7 +14,7 @@ namespace fs = std::filesystem;
 const FileChoice kGame{"game", FileChoice::Dialog::OpenOne, "All files", "*"};
 const FileChoice kSave{"save", FileChoice::Dialog::OpenOne, "Save files", "gci"};
 const FileChoice kSaveFolder{"saveFolder", FileChoice::Dialog::OpenFolder};
-constexpr std::array kLogSources{"game", "engine", "mods"};
+constexpr std::array kLogSources{"game", "engine", "mods", "command"};
 constexpr std::array kLogLevels{"debug", "info", "warning", "error"};
 constexpr std::array<std::string_view, 4> kGameStates{"stopped", "starting", "playing", "stopping"};
 
@@ -105,6 +105,8 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
     ui.commands.add("chooseGame", [&](const json&) {
         chooseGame(ui, playtest, [&](const fs::path& program) { playtest.setProgram(program); });
     });
+    ui.commands.add("runCode",
+                    [&](const json& in) { playtest.runCode(in.at("code").get<std::string>()); });
     ui.commands.add("framework",
                     [&](const json& in) { playtest.setFramework(in.at("id").get<std::string>()); });
     ui.feed.watch([&] { return playtest.revision(); }, [&] { return playMessage(playtest); });

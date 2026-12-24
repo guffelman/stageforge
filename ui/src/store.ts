@@ -128,6 +128,7 @@ export function useLatest<Name extends Topic>(name: Name): Latest[Name] {
   return useSyncExternalStore(subscribe, () => latest[name]);
 }
 
+export const clearLog = () => update({log: []});
 export const showSaves = (savesShown: boolean) => update({savesShown});
 export const closeQuestion = () => update({question: null});
 export const closeRecent = () => update({recent: {projects: null, first: false}});

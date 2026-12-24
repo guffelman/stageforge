@@ -11,3 +11,7 @@ export function addLines(before: ShownLine[], lines: LogLine[]): ShownLine[] {
   const added = lines.flatMap((line) => line.text.split("\n").map((text) => ({...line, text, id: ++id})));
   return [...before, ...added].slice(-KEPT);
 }
+
+export const isProblem = ({level}: LogLine) => level === "warning" || level === "error";
+
+export const problemCount = (count: number) => (count === 1 ? "1 problem" : `${count} problems`);
