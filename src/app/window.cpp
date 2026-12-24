@@ -66,8 +66,9 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     });
     const auto data = options_.data.empty() ? dataFolder() : options_.data;
     recent_ = std::make_unique<RecentProjects>(data / "projects.json");
-    playtest_ = std::make_unique<Playtest>(stagekit::builtInFrameworks(),
-                                           PlayPaths{options_.disc, data, options_.game});
+    playtest_ = std::make_unique<Playtest>(
+        stagekit::builtInFrameworks(),
+        PlayPaths{options_.disc, data, options_.game, program / "data/saves"});
     pace_ = std::make_unique<FramePace>(window_, data / "window.json");
     viewport_ = std::make_unique<Viewport>(graphics_->device());
     display_ = std::make_unique<StageDisplay>(*viewport_);

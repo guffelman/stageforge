@@ -57,6 +57,13 @@ endforeach()
 configure_file("${stagekit_SOURCE_DIR}/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
 configure_file("${stagekit_SOURCE_DIR}/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+set(STAGEFORGE_SAVE_DATABASE "${CMAKE_CURRENT_SOURCE_DIR}/.cache/save-database" CACHE PATH
+    "Clone of Linifadomra/Save-Database whose saves Play offers")
+if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")
+    file(COPY "${STAGEFORGE_SAVE_DATABASE}/CourageReborn/"
+         DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/data/saves/courage-reborn"
+         FILES_MATCHING PATTERN "*.gci")
+endif()
 include(cmake/creact/interface.cmake)
 
 foreach(_target stageforge_core stageforge)

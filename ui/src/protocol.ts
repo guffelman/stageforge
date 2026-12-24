@@ -193,6 +193,26 @@ export interface EditorState {
   unsaved: boolean;
 }
 
+export interface SavedGame {
+  file: string;
+  name: string;
+  slot: number;
+  player: string;
+  stage: string;
+}
+
+export interface SaveFolder {
+  title: string;
+  path: string;
+  added: boolean;
+  games: SavedGame[];
+}
+
+export interface Saves {
+  folders: SaveFolder[];
+  chosen: {file: string; name: string; slot: number} | null;
+}
+
 export interface Play {
   state: "stopped" | "starting" | "playing" | "stopping";
   framework: string;
@@ -276,6 +296,7 @@ export interface Menu {
 
 export type Event =
   | {type: "show"; tab: string}
+  | {type: "showSaves"}
   | ({type: "confirm"} & Question)
   | {type: "menus"; menus: Menu[]}
   | ({type: "project"} & Project)
@@ -297,6 +318,7 @@ export type Event =
   | {type: "options"; groups: OptionGroup[]}
   | {type: "flags"; flags: GameFlags | null}
   | {type: "fields"; fields: LiveFields | null}
+  | ({type: "saves"} & Saves)
   | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
@@ -329,7 +351,8 @@ export type Command =
   | ({type: "brush"} & Partial<Pick<LandBrush, "kind" | "paint" | "radius" | "strength">>)
   | {type: "resizeBrush"; by: number}
   | {type: "arrivals"; stage: string}
-  | {type: "chooseGame"}
+  | {type: "chooseGame" | "chooseSave" | "addSaves" | "findSaves" | "showSaves"}
+  | {type: "removeSaves"; folder: string}
   | ({type: "openModel"} & GameFile)
   | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
@@ -341,6 +364,7 @@ export type Command =
   | {type: "setFlag"; flag: number; on: boolean}
   | {type: "setSwitch"; number: number; room: number; on: boolean}
   | {type: "setField"; name: string; value: string}
+  | {type: "useSave"; file?: string; slot?: number}
   | {type: "newProject" | "chooseProject" | "chooseProjectFolder" | "recentProjects" | "saveProjectAs"}
   | {type: "showProject" | "leaveOut"}
   | ({type: "editProject"} & Partial<Pick<Project, "name" | "author" | "version">>)

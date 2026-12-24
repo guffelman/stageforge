@@ -26,6 +26,7 @@ import type {
   ProjectFiles,
   Question,
   RecentProject,
+  Saves,
   Send,
 } from "./protocol";
 
@@ -52,7 +53,8 @@ interface Latest {
   project: Project;
   question: Question | null;
   recent: {projects: RecentProject[] | null; first: boolean};
-  playShown: boolean;
+  saves: Saves;
+  savesShown: boolean;
   scene: {stage: string; objects: ListedObject[]};
   script: {script: OpenScript | null};
   stages: {names: string[]; own: string[]};
@@ -83,7 +85,8 @@ let latest: Latest = {
   project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
   question: null,
   recent: {projects: null, first: false},
-  playShown: false,
+  saves: {folders: [], chosen: null},
+  savesShown: false,
   scene: {stage: "", objects: []},
   script: {script: null},
   stages: {names: [], own: []},
@@ -125,7 +128,7 @@ export function useLatest<Name extends Topic>(name: Name): Latest[Name] {
   return useSyncExternalStore(subscribe, () => latest[name]);
 }
 
-export const showPlay = (playShown: boolean) => update({playShown});
+export const showSaves = (savesShown: boolean) => update({savesShown});
 export const closeQuestion = () => update({question: null});
 export const closeRecent = () => update({recent: {projects: null, first: false}});
 export const keepFolder = (folder: string) => update({folder});
@@ -137,6 +140,7 @@ function receive(event: Event) {
     case "arrivals": return update({arrivals: {...latest.arrivals, [event.stage]: event.arrivals}});
     case "log": return update({log: addLines(latest.log, event.lines)});
     case "confirm": return update({question: event});
+    case "showSaves": return showSaves(true);
     case "show": return;
     default: return update({[event.type]: event});
   }

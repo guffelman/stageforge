@@ -1,8 +1,12 @@
+import {useEffect} from "react";
+
 import Icon, {COLORS} from "./Icon";
+import {saveName} from "./names";
 import Popover from "./Popover";
 import type {Play, Send} from "./protocol";
+import SaveList from "./SaveList";
 import Segments from "./Segments";
-import {showPlay, useLatest} from "./store";
+import {showSaves, useLatest} from "./store";
 
 const LABELS = {stopped: "Play", starting: "Starting", playing: "Stop", stopping: "Stopping"} as const;
 
@@ -29,8 +33,14 @@ function Program({play, send}: {play: Play; send: Send}) {
 }
 
 function PlayOptions({play, send}: {play: Play; send: Send}) {
+  useEffect(() => send({type: "findSaves"}), [send]);
   return (
-    <Popover className="play-menu" onClose={() => showPlay(false)}>
+    <Popover className="play-menu" onClose={() => showSaves(false)}>
+      <div className="play-head">
+        <span className="strong">Start from a save</span>
+        <span className="quiet">Played as a copy, so your save is never changed</span>
+      </div>
+      <SaveList send={send} />
       <Program play={play} send={send} />
     </Popover>
   );
@@ -38,7 +48,8 @@ function PlayOptions({play, send}: {play: Play; send: Send}) {
 
 export default function PlayMenu({disabled, send}: {disabled: boolean; send: Send}) {
   const play = useLatest("play");
-  const open = useLatest("playShown");
+  const {chosen} = useLatest("saves");
+  const open = useLatest("savesShown");
   const stopped = play.state === "stopped";
   return (
     <div className="play">
@@ -51,8 +62,8 @@ export default function PlayMenu({disabled, send}: {disabled: boolean; send: Sen
           <Icon name={stopped ? "play" : "stop"} size={13} color={COLORS.white} />
           <span>{LABELS[play.state]}</span>
         </button>
-        <button className={open ? "play-from open" : "play-from"} onClick={() => showPlay(!open)}>
-          <span className="line-name">Options</span>
+        <button className={open ? "play-from open" : "play-from"} onClick={() => showSaves(!open)}>
+          <span className="line-name">{chosen === null ? "New game" : saveName(chosen.name)}</span>
           <Icon name="closed" size={9} color={COLORS.quiet} />
         </button>
       </div>

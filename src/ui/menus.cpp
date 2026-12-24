@@ -153,6 +153,13 @@ Menu playMenu(Editor& editor, const Playtest& playtest) {
           [&] { return playtest.game().state() != GameProcess::State::Stopped; }},
          {"Stage Script", message("stageScript"), std::nullopt, isOpen},
          {},
+         {"Start a New Game", message("useSave"), std::nullopt, nullptr,
+          [&] { return !playtest.saves().chosen(); }},
+         {"Start from a Save...", message("showSaves"), std::nullopt, nullptr,
+          [&] { return playtest.saves().chosen().has_value(); }},
+         {"Open a Save File...", message("chooseSave")},
+         {"Add a Save Folder...", message("addSaves")},
+         {},
          {choose, message("chooseGame")},
          {"Connect to an Open Game", message("connectGame")}}};
     if (playtest.frameworks().size() > 1) {

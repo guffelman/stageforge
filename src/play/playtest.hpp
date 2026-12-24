@@ -8,6 +8,7 @@
 
 #include "play/game_process.hpp"
 #include "play/mod_files.hpp"
+#include "play/save_library.hpp"
 #include "play/start_point.hpp"
 #include "stagekit/framework/framework.hpp"
 
@@ -17,6 +18,7 @@ struct PlayPaths {
     std::filesystem::path disc;
     std::filesystem::path data;
     std::filesystem::path program;
+    std::filesystem::path bundledSaves;
 };
 
 class Playtest {
@@ -27,6 +29,8 @@ public:
     [[nodiscard]] const stagekit::IFramework& framework() const { return *framework_; }
     [[nodiscard]] std::filesystem::path program() const;
     [[nodiscard]] const GameProcess& game() const { return game_; }
+    [[nodiscard]] SaveLibrary& saves() { return saves_; }
+    [[nodiscard]] const SaveLibrary& saves() const { return saves_; }
     [[nodiscard]] stagekit::GameLink& link() { return link_; }
     [[nodiscard]] unsigned revision() const { return revision_ + game_.revision(); }
 
@@ -63,6 +67,7 @@ private:
     ModFiles held_;
     const stagekit::IFramework* framework_;
     std::map<std::string, std::string> programs_;
+    SaveLibrary saves_;
     GameProcess game_;
     stagekit::GameLink link_;
     stagekit::GameOptions options_;

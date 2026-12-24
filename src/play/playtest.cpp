@@ -64,7 +64,8 @@ Playtest::Playtest(stagekit::Frameworks frameworks, PlayPaths paths)
     : frameworks_(std::move(frameworks)),
       paths_(std::move(paths)),
       project_(paths_.data / "play"),
-      framework_(frameworks_.at(0).get()) {
+      framework_(frameworks_.at(0).get()),
+      saves_(paths_.data / "saves.json", paths_.bundledSaves) {
     readSettings();
 }
 
@@ -83,6 +84,7 @@ void Playtest::readSettings() {
         programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
     }
+    saves_.use(*framework_);
     readOptions();
 }
 
@@ -103,6 +105,7 @@ void Playtest::setFramework(const std::string& id) {
         stagekit::fail("there is no framework called {}", id);
     }
     framework_ = found->get();
+    saves_.use(*framework_);
     readOptions();
     ++revision_;
     write();
@@ -124,6 +127,7 @@ void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoi
                               .disc = paths_.disc,
                               .home = home(),
                               .gameFiles = gameFiles(),
+                              .save = saves_.chosen(),
                               .link = &link_});
 }
 

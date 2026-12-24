@@ -35,6 +35,7 @@ export function archiveTitle(archive: string): string {
   return archive.startsWith("/res/Stage/") ? `${stageTitle(parts[3])}, ${name}` : name;
 }
 
+export const saveName = (file: string) => file.replace(/_linif[a-z]*_/, "_").replace(/_/g, " ");
 
 
 export const scriptTitle = ({stage, name}: ScriptFile) => {
