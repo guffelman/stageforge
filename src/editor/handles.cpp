@@ -26,7 +26,8 @@ std::optional<Gizmo> Handles::gizmo() const {
     const stagekit::Vec3 center = view_.boundsOf(objects).center();
     const float size =
         std::fmax(stagekit::length(center - camera_.eye()) * kSizeOnScreen, kMinSize);
-    return Gizmo{tool_, center, size, yawDegrees(*objects.front()),
+    const Object first = movedBy(view_.shift(*objects.front()), *objects.front());
+    return Gizmo{tool_, center, size, yawDegrees(first),
                  objects.size() == 1 && objects.front()->isModel()};
 }
 
@@ -43,7 +44,7 @@ void Handles::press(const Pointer& pointer) {
     }
     std::vector<Object> start;
     for (const Object* object : selection_.objects()) {
-        start.push_back(*object);
+        start.push_back(movedBy(view_.shift(*object), *object));
     }
     gesture_.emplace<Drag>(*gizmo(), *hovered_, std::move(start), pointer.ray);
 }
@@ -68,14 +69,21 @@ void Handles::drag(const Pointer& pointer) {
 
 void Handles::moveObjects(const Drag& drag, const Pointer& pointer) {
     if (!drag.followsGround()) {
-        document_.preview(drag.apply(pointer.ray, pointer.snap != snapping_));
+        preview(drag.apply(pointer.ray, pointer.snap != snapping_));
         return;
     }
     const Object& first = drag.first();
     if (const auto hit = picker_.ground(pointer.ray, selection_.ids(), Picker::floorFor(first))) {
-        document_.preview(drag.shifted(pointer.ray.origin + pointer.ray.direction * hit->distance -
-                                       first.position));
+        preview(drag.shifted(pointer.ray.origin + pointer.ray.direction * hit->distance -
+                             first.position));
     }
+}
+
+void Handles::preview(std::vector<Object> objects) {
+    for (Object& object : objects) {
+        object = movedBy(view_.shift(object).inverse(), std::move(object));
+    }
+    document_.preview(std::move(objects));
 }
 
 void Handles::release() {

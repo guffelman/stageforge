@@ -1,0 +1,132 @@
+:root {
+  --gap: #0a0b0d;
+  --base: #141518;
+  --dock: #1c1e22;
+  --raised: #24272c;
+  --control: #2d3137;
+  --hover: #393e46;
+  --field: #111215;
+  --float: #1c1e22f2;
+  --scrim: #060709b8;
+  --divide: #2a2d33;
+  --edge: #3b4049;
+  --text: #d6d9de;
+  --strong: #f3f5f8;
+  --quiet: #9ba2ad;
+  --faint: #8a92a0;
+  --accent: #2866c6;
+  --accent-hover: #2b6bd0;
+  --accent-text: #7db0ff;
+  --ring: #5b9bff;
+  --chosen: #234a80;
+  --box: #2b6cd02e;
+  --changed: #eda545;
+  --warning: #e8bd62;
+  --warning-back: #2b2417;
+  --error: #f58a7c;
+  --error-back: #2c1a1b;
+  --good: #63c96f;
+  --play: #327238;
+  --play-hover: #377d3d;
+  --stop: #a23f39;
+  --stop-hover: #b94d46;
+  --axis-x: #e5535c;
+  --axis-y: #74b53f;
+  --axis-z: #4d8ff0;
+  --night: #26356a;
+  --dawn: #d0774a;
+  --day: #a9cbe8;
+  --cut: #111215bf;
+  --game: #86b596;
+  --engine: #8ba6cf;
+  --mods: #b79bdc;
+  --code: Menlo, monospace;
+  --small: 11px;
+  --body: 12px;
+  --title: 13px;
+  --heading: 15px;
+  --corner: 4px;
+  --corner-large: 8px;
+  --drop: 0 2px 6px #00000059;
+  --lift: 0 12px 36px #0000008c;
+  --lift-high: 0 24px 64px #000000a6;
+}
+
+html,
+body {
+  pointer-events: none;
+}
+
+.list,
+.inspector,
+.recent,
+.code-box,
+.asset-details,
+.settings-pages,
+.project-page,
+.filter-choices {
+  scrollbar-width: thin;
+  scrollbar-color: #4a505a transparent;
+}
+
+.strong {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: var(--small);
+}
+
+.code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--small);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edited {
+  color: var(--changed);
+  font-size: var(--small);
+}
+
+.error {
+  color: var(--error);
+}
+
+.grow {
+  flex: 1;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
+.icon-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.key {
+  padding: 1px 5px;
+  color: var(--text);
+  background: var(--control);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  font-size: 10px;
+}

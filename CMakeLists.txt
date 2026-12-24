@@ -16,34 +16,57 @@ include(cmake/deps/dependencies.cmake)
 include(cmake/modules/shaders.cmake)
 
 file(GLOB_RECURSE _core_sources CONFIGURE_DEPENDS
-    src/assets/*.cpp src/editor/*.cpp src/frameworks/*.cpp src/play/*.cpp src/scene/*.cpp
+    src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/scene/*.cpp
     src/utility/*.cpp)
 add_library(stageforge_core STATIC ${_core_sources})
 target_include_directories(stageforge_core PUBLIC src)
 target_link_libraries(stageforge_core PUBLIC stagekit::stagekit PRIVATE nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
-list(APPEND _app_sources src/platform/menu.cpp)
+list(APPEND _app_sources src/platform/menu.cpp src/platform/sound_player.cpp)
 if(WIN32)
-    list(APPEND _app_sources src/platform/windows/menu_bar.cpp)
+    list(APPEND _app_sources
+        src/platform/windows/menu_bar.cpp
+        src/platform/windows/native_window.cpp
+        src/platform/windows/shader_check.cpp)
 elseif(APPLE)
-    list(APPEND _app_sources src/platform/macos/menu_bar.mm)
-    set_source_files_properties(src/platform/macos/menu_bar.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    list(APPEND _app_sources
+        src/platform/macos/menu_bar.mm
+        src/platform/macos/native_window.cpp
+        src/platform/macos/shader_check.mm)
+    set_source_files_properties(src/platform/macos/menu_bar.mm src/platform/macos/shader_check.mm
+        PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 else()
-    list(APPEND _app_sources src/platform/linux/menu_bar.cpp)
+    list(APPEND _app_sources
+        src/platform/linux/menu_bar.cpp
+        src/platform/linux/native_window.cpp
+        src/platform/linux/shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag)
 target_link_libraries(stageforge PRIVATE
-    stageforge_core creact::creact creact::module_browser_layout
-    creact::module_svg_raster SDL3::SDL3 nlohmann_json::nlohmann_json
-    $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa>")
+    stageforge_core creact::creact creact::stratus creact::module_browser_layout
+    creact::module_svg_raster SDL3::SDL3 stratus::stratus nlohmann_json::nlohmann_json
+    $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa;-framework Metal>")
+if(WIN32)
+    get_directory_property(_slang_files DIRECTORY "${stratus_SOURCE_DIR}" DEFINITION STRATUS_SLANG_RUNTIME)
+    add_custom_command(TARGET stageforge POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} "$<TARGET_FILE_DIR:stageforge>"
+        VERBATIM)
+endif()
 foreach(_shape block paints water)
     configure_file(data/shapes/${_shape}.glb "${CMAKE_CURRENT_BINARY_DIR}/data/shapes/${_shape}.glb" COPYONLY)
 endforeach()
-configure_file(data/actor_models.json "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
+configure_file("${stagekit_SOURCE_DIR}/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
-configure_file(data/pieces.json "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+configure_file("${stagekit_SOURCE_DIR}/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+set(STAGEFORGE_SAVE_DATABASE "${CMAKE_CURRENT_SOURCE_DIR}/.cache/save-database" CACHE PATH
+    "Clone of Linifadomra/Save-Database whose saves Play offers")
+if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")
+    file(COPY "${STAGEFORGE_SAVE_DATABASE}/CourageReborn/"
+         DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/data/saves/courage-reborn"
+         FILES_MATCHING PATTERN "*.gci")
+endif()
 include(cmake/creact/interface.cmake)
 
 foreach(_target stageforge_core stageforge)

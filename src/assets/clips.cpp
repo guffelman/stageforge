@@ -23,12 +23,6 @@ constexpr std::string_view kObjects = "/res/Object/";
 constexpr std::size_t kJointsAt = 0x2C;
 constexpr const char* kImportFolder = "animations/imported";
 
-std::string extension(const fs::path& file) {
-    std::string out = file.extension().string();
-    std::ranges::transform(out, out.begin(), [](unsigned char c) { return std::tolower(c); });
-    return out;
-}
-
 bool needsConverting(const std::string& type) { return type == ".fbx" || type == ".bvh"; }
 
 GameFile gameFile(const std::string& path) {
@@ -72,13 +66,8 @@ std::string copyIn(const fs::path& file, const std::string& stem, const fs::path
 
 }  // namespace
 
-bool isAnimationFile(const fs::path& file) {
-    const std::string type = extension(file);
-    return type == ".bck" || needsConverting(type);
-}
-
 std::vector<std::string> motionNames(const fs::path& file) {
-    const std::string type = extension(file);
+    const std::string type = lowerExtension(file);
     if (type != ".glb" && type != ".gltf") {
         return {};
     }
@@ -86,7 +75,7 @@ std::vector<std::string> motionNames(const fs::path& file) {
 }
 
 std::string importFile(const fs::path& file, const fs::path& folder) {
-    const std::string type = extension(file);
+    const std::string type = lowerExtension(file);
     if (needsConverting(type)) {
         const stagekit::TemporaryFolder temporary;
         const fs::path converted = temporary.path() / "motion.glb";
@@ -148,7 +137,7 @@ stagekit::JointAnimation readSwap(stagekit::GameData& game, const GameFile& clip
     }
     const stagekit::Skeleton skeleton =
         game.model(swap.model.archive, swap.model.file, stage).skeleton;
-    const std::string type = extension(file);
+    const std::string type = lowerExtension(file);
     if (type == ".bck") {
         stagekit::JointAnimation out = stagekit::JointAnimation::read(stagekit::readFile(file));
         if (out.joints.size() != skeleton.joints.size()) {
@@ -179,15 +168,9 @@ void writeBlend(stagekit::GameData& game, const ActorModel& model, const std::st
             part.joint.empty() ? std::nullopt : character.body.skeleton.find(part.joint);
         character.attachments.push_back({load(part), joint});
     }
-    const stagekit::TemporaryFolder temporary;
-    const fs::path file = temporary.path() / "character.glb";
     const std::string name = fs::path(clip.file).stem().string();
     const stagekit::Clip exported{name, animation};
-    stagekit::writeCharacter(file, character, {&exported, 1});
-    fs::create_directories(target.parent_path());
-    const fs::path draft = temporary.path() / "character.blend";
-    stagekit::makeBlend(file, draft);
-    fs::copy_file(draft, target);
+    stagekit::makeBlend(target, character, {&exported, 1});
 }
 
 }  // namespace stageforge

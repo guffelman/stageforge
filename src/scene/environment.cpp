@@ -3,16 +3,16 @@
 #include <algorithm>
 
 #include "stagekit/formats/layout.hpp"
+#include "stagekit/stage/light_records.hpp"
 
 namespace stageforge {
 namespace {
 
 using stagekit::Layout;
 using stagekit::Reader;
+namespace palette = stagekit::records::palette;
+namespace sky = stagekit::records::sky;
 
-constexpr std::size_t kPaletteSize = 0x34;
-constexpr std::size_t kTimesSize = 12;
-constexpr std::size_t kSkySize = 0x15;
 constexpr std::size_t kLampSize = 0x20;
 
 float readUnit(const Reader& in, std::size_t at) {
@@ -28,12 +28,12 @@ Float4 readRgba(const Reader& in, std::size_t at) {
 }
 
 SkyColors readSky(const Reader& in, std::size_t at) {
-    SkyColors out{.dome = readRgb(in, at),
-                  .cloudTop = readRgb(in, at + 3),
-                  .cloudBase = readRgb(in, at + 6),
-                  .cloudShade = readRgba(in, at + 9),
-                  .outerHaze = readRgba(in, at + 0x0D),
-                  .innerHaze = readRgba(in, at + 0x11)};
+    SkyColors out{.dome = readRgb(in, at + sky::kDome),
+                  .cloudTop = readRgb(in, at + sky::kCloudTop),
+                  .cloudBase = readRgb(in, at + sky::kClouds),
+                  .cloudShade = readRgba(in, at + sky::kCloudShade),
+                  .outerHaze = readRgba(in, at + sky::kHorizon),
+                  .innerHaze = readRgba(in, at + sky::kInnerHorizon)};
     out.cloudBase[3] = out.cloudShade[3];
     for (std::size_t part = 0; part < 3; ++part) {
         if (out.outerHaze[part] + out.dome[part] + out.cloudTop[part] > 0) {
@@ -45,26 +45,27 @@ SkyColors readSky(const Reader& in, std::size_t at) {
 
 Palette readPalette(const Reader& in, std::size_t at, const Layout::Chunk* skies) {
     Palette out;
-    out.actor = readRgb(in, at);
+    out.actor = readRgb(in, at + palette::kActorShade);
     for (std::size_t slot = 0; slot < out.ground.size(); ++slot) {
-        out.ground[slot] = readRgb(in, at + 3 + slot * 3);
+        out.ground[slot] = readRgb(in, at + palette::kShade + slot * 3);
         if (slot > 0) {
-            out.ground[slot][3] = readUnit(in, at + 0x30 + slot);
+            out.ground[slot][3] = readUnit(in, at + palette::kShadeAlpha + slot);
         }
     }
     for (std::size_t slot = 0; slot < out.lamps.size(); ++slot) {
-        out.lamps[slot] = readRgb(in, at + 0x0F + slot * 3);
+        out.lamps[slot] = readRgb(in, at + palette::kSunlight + slot * 3);
     }
-    out.fogColor = readRgb(in, at + 0x21);
-    out.fogStart = in.at<float>(at + 0x24);
-    out.fogEnd = in.at<float>(at + 0x28);
-    const float groundLight = static_cast<float>(in.at<std::uint8_t>(at + 0x2D)) / 100;
+    out.fogColor = readRgb(in, at + palette::kFog);
+    out.fogStart = in.at<float>(at + palette::kFogStart);
+    out.fogEnd = in.at<float>(at + palette::kFogEnd);
+    const float groundLight =
+        static_cast<float>(in.at<std::uint8_t>(at + palette::kGroundLight)) / 100;
     out.groundLight = groundLight > 2 ? 1 : groundLight;
-    out.cloudShadow = readUnit(in, at + 0x2E);
+    out.cloudShadow = readUnit(in, at + palette::kCloudShadow);
     out.sky.dome = out.fogColor;
-    const std::size_t sky = in.at<std::uint8_t>(at + 0x2C);
-    if (skies != nullptr && sky < skies->count) {
-        out.sky = readSky(Reader(skies->data), sky * kSkySize);
+    const std::size_t skyRow = in.at<std::uint8_t>(at + palette::kSky);
+    if (skies != nullptr && skyRow < skies->count) {
+        out.sky = readSky(Reader(skies->data), skyRow * stagekit::records::kSkySize);
     }
     return out;
 }
@@ -86,11 +87,13 @@ LayerPalettes readLayer(const Layout& layout, char layer) {
     const Reader roomData(rooms->data);
     LayerPalettes out;
     for (std::size_t index = 0; index < palettes->count; ++index) {
-        out.palettes.push_back(readPalette(paletteData, index * kPaletteSize, skies));
+        out.palettes.push_back(
+            readPalette(paletteData, index * stagekit::records::kPaletteSize, skies));
     }
     for (std::size_t index = 0; index < times->count; ++index) {
         auto& row = out.times.emplace_back();
-        std::ranges::copy(timeData.slice(index * kTimesSize, row.size()), row.begin());
+        std::ranges::copy(timeData.slice(index * stagekit::records::kScheduleSize, row.size()),
+                          row.begin());
     }
     for (std::size_t index = 0; index < rooms->count; ++index) {
         out.rooms.push_back(roomData.at<std::uint8_t>(index * stagekit::kEnvironmentSize));
@@ -132,7 +135,6 @@ std::vector<RoomLamp> readLamps(const Layout& room, char layer) {
 // The game has no sun in the City in the Sky, Hyrule Castle and the Hidden Skill area.
 std::set<unsigned> outdoorRooms(const stagekit::Bytes& data, const Layout& layout,
                                 std::string_view stage) {
-    constexpr std::uint8_t kSkyShown = 8;
     const auto* table = layout.find("RTBL");
     if (table == nullptr || stage.starts_with("D_MN07") || stage.starts_with("D_MN09") ||
         stage == "F_SP200") {
@@ -141,7 +143,7 @@ std::set<unsigned> outdoorRooms(const stagekit::Bytes& data, const Layout& layou
     std::set<unsigned> out;
     for (unsigned room = 0; room < table->count; ++room) {
         const std::size_t entry = Reader(table->data).at<std::uint32_t>(room * 4);
-        if ((Reader(data).at<std::uint8_t>(entry + 2) & kSkyShown) != 0) {
+        if ((Reader(data).at<std::uint8_t>(entry + 2) & stagekit::records::kSkyShown) != 0) {
             out.insert(room);
         }
     }

@@ -19,6 +19,7 @@ public:
 
 private:
     [[nodiscard]] bool hasMarker(const Object& object) const;
+    void addPaths(std::vector<Instance>& out) const;
     void addMarker(const Object& object, const std::array<float, 4>& tint,
                    std::vector<Instance>& out) const;
 

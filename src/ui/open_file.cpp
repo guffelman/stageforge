@@ -47,8 +47,7 @@ bool start(const std::vector<std::string>& command) {
 }  // namespace
 
 void openBlender(const std::filesystem::path& file) {
-    if (!start({stagekit::blenderProgram(), "--disable-autoexec",
-                std::filesystem::absolute(file).string()})) {
+    if (!start(stagekit::liveBlender(file))) {
         stagekit::fail("Blender did not start, open {} yourself", file.string());
     }
 }
@@ -57,8 +56,20 @@ void openFolder(const std::filesystem::path& folder) {
     if (!std::filesystem::is_directory(folder)) {
         stagekit::fail("save first, then the mod is in {}", folder.string());
     }
-    if (!SDL_OpenURL(fileUrl(folder).c_str())) {
+#ifdef __APPLE__
+    const bool opened = folder.has_extension() ? start({"/usr/bin/open", "-R", folder.string()})
+                                               : SDL_OpenURL(fileUrl(folder).c_str());
+#else
+    const bool opened = SDL_OpenURL(fileUrl(folder).c_str());
+#endif
+    if (!opened) {
         stagekit::fail("could not open {}", folder.string());
+    }
+}
+
+void openPicture(const std::filesystem::path& file) {
+    if (!SDL_OpenURL(fileUrl(file).c_str())) {
+        stagekit::fail("could not open {}", file.string());
     }
 }
 

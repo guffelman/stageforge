@@ -4,17 +4,16 @@
 
 #include "assets/room_mesh.hpp"
 #include "render/gpu.hpp"
-#include "render/gpu_buffer.hpp"
 
 namespace stageforge {
 
 class Mesh {
 public:
-    Mesh(SDL_GPUDevice* device, const MeshData& data);
+    Mesh(stratus::Device& device, const MeshData& data);
 
-    void animate(SDL_GPUCommandBuffer* commands, float seconds);
-    void uploadVertexMaterials(SDL_GPUCommandBuffer* commands);
-    void uploadPixelMaterials(SDL_GPUCommandBuffer* commands);
+    void animate(float seconds);
+    void writeVertexMaterials(stratus::CommandList& commands);
+    void writePixelMaterials(stratus::CommandList& commands);
     [[nodiscard]] PixelMaterial& pixelMaterial(std::size_t material) {
         return pixelMaterials_.at(material);
     }
@@ -23,22 +22,26 @@ public:
         return vertexMaterials_.at(material);
     }
 
-    [[nodiscard]] SDL_GPUBuffer* vertices() const { return vertices_.get(); }
-    [[nodiscard]] SDL_GPUBuffer* vertexMaterialBuffer() const {
-        return vertexMaterialBuffer_.get();
+    [[nodiscard]] stratus::BufferHandle vertices() const { return vertices_.get(); }
+    [[nodiscard]] const stratus::BufferSlice& vertexMaterialSlice() const {
+        return vertexMaterialSlice_;
     }
-    [[nodiscard]] SDL_GPUBuffer* pixelMaterialBuffer() const { return pixelMaterialBuffer_.get(); }
+    [[nodiscard]] const stratus::BufferSlice& pixelMaterialSlice() const {
+        return pixelMaterialSlice_;
+    }
     [[nodiscard]] const std::vector<Batch>& batches() const { return batches_; }
-    [[nodiscard]] SDL_GPUTexture* image(const TextureRef& texture) const {
-        return texture.image ? images_[*texture.image].get() : nullptr;
+    [[nodiscard]] stratus::TextureHandle image(const TextureRef& texture) const {
+        return texture.image ? images_[*texture.image].get() : stratus::TextureHandle{};
     }
     [[nodiscard]] bool animated() const { return !uvAnimations_.empty() || !clouds_.empty(); }
 
 private:
     GpuBuffer vertices_;
-    GpuBuffer vertexMaterialBuffer_;
-    GpuBuffer pixelMaterialBuffer_;
-    std::vector<Gpu<SDL_GPUTexture>> images_;
+    GpuBuffer keptVertexMaterials_;
+    GpuBuffer keptPixelMaterials_;
+    stratus::BufferSlice vertexMaterialSlice_;
+    stratus::BufferSlice pixelMaterialSlice_;
+    std::vector<GpuTexture> images_;
     std::vector<Batch> batches_;
     std::vector<VertexMaterial> vertexMaterials_;
     std::vector<PixelMaterial> pixelMaterials_;
@@ -47,7 +50,6 @@ private:
     stagekit::Vec2 drift_;
 };
 
-[[nodiscard]] Gpu<SDL_GPUTexture> uploadImage(SDL_GPUDevice* device, SDL_GPUCommandBuffer* commands,
-                                              const stagekit::Image& image);
+[[nodiscard]] GpuTexture uploadImage(stratus::Device& device, const stagekit::Image& image);
 
 }  // namespace stageforge

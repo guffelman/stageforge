@@ -3,46 +3,65 @@
 #include <atomic>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "assets/edited_files.hpp"
 #include "assets/load_queue.hpp"
+#include "assets/pack_pictures.hpp"
 
 namespace stageforge {
 
+struct GameWork {
+    stagekit::GameData& game;
+    PieceSource& pieces;
+    const std::string& stage;
+    LoadQueue& queue;
+    unsigned request;
+
+    void send(LoadEvent event) const { queue.send(request, std::move(event)); }
+    void announce(LoadEvent event) const { queue.announce(std::move(event)); }
+};
+
 class Loader {
 public:
+    using GameTask = std::function<void(const GameWork&)>;
+
     Loader(std::filesystem::path disc, const ActorModels& models, std::function<void()> wake);
     ~Loader();
     Loader(const Loader&) = delete;
     Loader& operator=(const Loader&) = delete;
 
+    void ask(std::string_view what, GameTask task);
+    void askForProject(std::string_view what, GameTask task);
+    [[noreturn]] void failUnbuilt(std::string_view what) const;
     void open(const std::string& stage);
     void openCustom(const std::filesystem::path& folder);
+    void close();
     void rebuild(const std::filesystem::path& folder, std::vector<Object> models);
+    void buildAdded(const std::filesystem::path& folder, std::vector<Object> models,
+                    RoomNumbers rooms);
     void draftModel(const std::filesystem::path& folder, const Object& object);
     void requestModels(const std::vector<Object>& objects);
-    void listClips(const ActorModel& model);
-    void loadClip(const GameFile& clip);
-    void loadSwap(const GameFile& clip, const Swap& swap, const std::filesystem::path& folder);
-    void makeBlend(const ActorModel& model, const GameFile& clip, const std::filesystem::path& file,
-                   const std::string& source, std::optional<stagekit::JointAnimation> animation);
-    void importClip(const std::string& key, const GameFile& clip, const std::filesystem::path& file,
-                    const std::filesystem::path& folder);
+    void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
+    void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
+    void setPacks(std::vector<std::filesystem::path> folders);
+    void copyPack(const std::filesystem::path& root, const std::filesystem::path& from);
+    void openModel(const GameFile& file, const std::filesystem::path& previews);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
-    void pickPiece(const Ray& ray, std::set<unsigned> rooms, std::shared_ptr<Piece> choice);
-    void takeSky(const std::string& stage, const std::filesystem::path& folder);
-    void makePiece(const Piece& piece, const std::filesystem::path& file);
-    void drawPiece(const Piece& piece, const std::filesystem::path& picture);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
     [[nodiscard]] bool claim(const std::string& key) { return queue_.claim(key, queue_.request()); }
     [[nodiscard]] bool hasGame() const { return hasGame_; }
     [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
-    [[nodiscard]] bool busy() { return !actorsListed_ || queue_.busy(); }
+    [[nodiscard]] bool busy() { return !listed_ || queue_.busy(); }
 
 private:
+    [[nodiscard]] LoadQueue::Task withGame(std::string_view what, GameTask task);
     void run(const std::filesystem::path& disc);
     void openDisc(const std::filesystem::path& disc);
     void loadStage(const std::string& stage, unsigned request);
@@ -51,21 +70,35 @@ private:
     [[nodiscard]] Scene readScene(const std::string& stage, const std::filesystem::path& folder);
     void loadActors(const Scene& scene, unsigned request);
     void loadModel(const ActorModel& model, unsigned request);
-    void listActors();
+    void applyEdits(unsigned request);
+    void applyPacks(unsigned request);
+    void sendRoom(unsigned room, unsigned request);
+    void sendSky(unsigned request);
+    template <typename Shown>
+    void sendPainted(unsigned request, Shown shown);
+    void reloadUsers(const GameFile& file, unsigned request);
+    void sendAsset(unsigned request);
+    void listAssets();
+    [[nodiscard]] bool listActors();
+    [[nodiscard]] bool listModels();
     void attempt(unsigned request, const std::string& what, const std::function<void()>& load);
-    void addGameTask(std::string_view what, LoadQueue::Task task);
-    void addClipTask(LoadQueue::Task task);
-    void addPieceTask(LoadQueue::Task task);
 
     const ActorModels& actorModels_;
     LoadQueue queue_;
     std::atomic<bool> hasGame_;
-    std::atomic<bool> actorsListed_ = false;
+    std::atomic<bool> listed_ = false;
+    bool actorsListed_ = false;
+    EditedFiles edits_;
+    PackPictures packs_;
     std::string requestedStage_;
 
     std::unique_ptr<stagekit::GameData> game_;
     std::unique_ptr<PieceSource> pieces_;
     std::string stage_;
+    std::map<std::string, ActorModel> shown_;
+    std::map<unsigned, stagekit::Placement> rooms_;
+    GameFile asset_;
+    std::filesystem::path previews_;
     StageCache cache_;
     std::thread thread_;
 };

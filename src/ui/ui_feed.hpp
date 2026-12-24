@@ -1,69 +1,51 @@
 #pragma once
 
 #include <functional>
-#include <nlohmann/json_fwd.hpp>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
-
-#include "editor/editor.hpp"
-#include "platform/menu.hpp"
-#include "play/playtest.hpp"
 
 namespace stageforge {
 
 class UiFeed {
 public:
     using Push = std::function<void(const std::string&)>;
+    using Make = std::function<nlohmann::json()>;
 
-    UiFeed(Editor& editor, const Playtest& playtest, Push push)
-        : editor_(editor), playtest_(playtest), push_(std::move(push)) {}
+    explicit UiFeed(Push push) : push_(std::move(push)) {}
+
+    void watch(Make make);
+    template <typename Revision>
+    void watch(Revision revision, Make make) {
+        topics_.push_back([this, revision, make = std::move(make),
+                           sent = std::optional<decltype(revision())>()](bool fresh) mutable {
+            if (auto now = revision(); fresh || sent != now) {
+                sent = std::move(now);
+                send(make());
+            }
+        });
+    }
+    void always(std::function<void()> action);
 
     void start();
     void sync();
-    void drawMenus(const std::vector<Menu>& menus) { menus_ = &menus; }
 
-    void setStages(std::vector<std::string> names);
-    void setActors(std::vector<ActorEntry> actors);
-    void setArrivals(const ArrivalList& list);
-    void setLoading(bool active);
-    void sendStages();
-    void sendScripts();
+    void send(const nlohmann::json& event) { push_(toText(event)); }
     void say(const std::string& message, bool failed = false);
-    void show(const std::string& tab);
-    void confirm(const nlohmann::json& command);
-
-    [[nodiscard]] const std::vector<ActorEntry>& actors() const { return actors_; }
+    void show(std::string_view tab);
+    void setLoading(bool active);
+    void confirm(const nlohmann::json& command, std::string_view reason);
 
 private:
-    struct Sent {
-        std::optional<unsigned> play;
-        std::optional<unsigned> pieces;
-        std::optional<std::pair<unsigned, unsigned>> revision;
-        std::optional<std::pair<unsigned, std::string>> clips;
-        std::string stage;
-        std::string scene;
-        std::string state;
-        std::string menus;
-    };
+    [[nodiscard]] static std::string toText(const nlohmann::json& event);
 
-    void push(const nlohmann::json& event);
-    void pushIfNew(std::string& sent, const nlohmann::json& event);
-    void sendActors();
-    void sendPlay();
-    void syncScene();
-    void syncClips();
-
-    Editor& editor_;
-    const Playtest& playtest_;
     Push push_;
-    const std::vector<Menu>* menus_ = nullptr;
-    std::vector<std::string> stages_;
-    std::vector<ActorEntry> actors_;
-    Sent sent_;
-    std::size_t shownProblems_ = 0;
+    std::vector<std::function<void(bool fresh)>> topics_;
     bool started_ = false;
+    bool fresh_ = false;
 };
 
 }  // namespace stageforge

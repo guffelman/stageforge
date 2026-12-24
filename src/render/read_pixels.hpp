@@ -1,12 +1,11 @@
 #pragma once
 
-#include <SDL3/SDL_gpu.h>
-
 #include "stagekit/formats/image.hpp"
+#include "stratus/stratus.h"
 
 namespace stageforge {
 
-[[nodiscard]] stagekit::Image readPixels(SDL_GPUDevice* device, SDL_GPUTexture* texture, int width,
-                                         int height, bool bgra);
+[[nodiscard]] stagekit::Image readPixels(stratus::Device& device, stratus::TextureHandle texture,
+                                         int width, int height);
 
 }  // namespace stageforge

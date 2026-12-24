@@ -1,17 +1,19 @@
-import type {Edit, ListedObject, SceneObject, Send} from "./protocol";
+import type {Edit, SceneObject, Send} from "./protocol";
+import Row from "./Row";
 import Section from "./Section";
 import SettingField from "./SettingField";
 import {readSetting, settingsOf, writeSetting} from "./settings";
+import {useLatest} from "./store";
 import TextField from "./TextField";
 
 interface Props {
   object: SceneObject;
-  objects: ListedObject[];
   edit: (change: Edit) => void;
   send: Send;
 }
 
-export default function SettingsSection({object, objects, edit, send}: Props) {
+export default function SettingsSection({object, edit, send}: Props) {
+  const {objects} = useLatest("scene");
   return (
     <Section title="Settings">
       {settingsOf(object.name).map((setting) => (
@@ -25,15 +27,14 @@ export default function SettingsSection({object, objects, edit, send}: Props) {
           send={send}
         />
       ))}
-      <div className="pair">
-        <span className="label">All of it</span>
+      <Row label="All of it">
         <TextField
           value={object.params}
           onCommit={(params) => {
             if (/^[0-9a-fA-F]{1,8}$/.test(params)) edit({params});
           }}
         />
-      </div>
+      </Row>
     </Section>
   );
 }

@@ -1,5 +1,8 @@
 #include "scene/rooms.hpp"
 
+#include <algorithm>
+#include <iterator>
+
 #include "stagekit/formats/layout.hpp"
 
 namespace stageforge {
@@ -37,6 +40,61 @@ Rooms::Rooms(const Scene& scene) {
                                          entries.at<std::uint32_t>(room * kEntrySize));
         }
     }
+}
+
+void Rooms::show(std::optional<unsigned> room) {
+    current_ = room;
+    if (room) {
+        (void)enter(room);
+    }
+}
+
+void Rooms::place(const Scene& scene, const RoomGround& ground) {
+    places_ = placeRooms(scene, groups(), ground);
+    entered_ = placeOf(current_);
+}
+
+std::set<unsigned> Rooms::near() const {
+    std::set<unsigned> out = shown();
+    std::erase_if(out, [&](unsigned room) { return placeOf(room).cells() != entered_.cells(); });
+    return out;
+}
+
+stagekit::Matrix Rooms::enter(std::optional<unsigned> room) {
+    const stagekit::Matrix way = shift(room).inverse();
+    entered_ = placeOf(room);
+    return way;
+}
+
+stagekit::Matrix Rooms::shift(std::optional<unsigned> room) const {
+    const stagekit::Matrix place = placeOf(room);
+    return place.cells() == entered_.cells() ? stagekit::Matrix() : entered_.inverse() * place;
+}
+
+stagekit::Matrix Rooms::placeOf(std::optional<unsigned> room) const {
+    const auto found = room ? places_.find(*room) : places_.end();
+    return found != places_.end() ? found->second : stagekit::Matrix();
+}
+
+std::vector<std::set<unsigned>> Rooms::groups() const {
+    std::vector<std::set<unsigned>> out;
+    for (const unsigned room : all_) {
+        std::set<unsigned> group{room};
+        if (const auto found = neighbors_.find(room); found != neighbors_.end()) {
+            std::ranges::set_intersection(found->second, all_, std::inserter(group, group.end()));
+        }
+        const auto apart = std::ranges::stable_partition(out, [&](const auto& other) {
+            return std::ranges::none_of(other,
+                                        [&](unsigned member) { return group.contains(member); });
+        });
+        for (const std::set<unsigned>& other : apart) {
+            group.insert(other.begin(), other.end());
+        }
+        out.erase(apart.begin(), apart.end());
+        out.push_back(std::move(group));
+    }
+    std::ranges::sort(out);
+    return out;
 }
 
 bool Rooms::shows(std::optional<unsigned> room) const {

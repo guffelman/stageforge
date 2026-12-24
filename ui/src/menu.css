@@ -2,7 +2,7 @@
   position: relative;
   z-index: 20;
   display: flex;
-  height: 24px;
+  height: 26px;
   flex-shrink: 0;
   padding: 0 6px;
   pointer-events: auto;
@@ -21,44 +21,55 @@
 }
 
 .menu-title {
-  height: 24px;
-  padding: 0 9px;
-  line-height: 24px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--corner);
+  line-height: 26px;
   cursor: pointer;
 }
 
 .menu-title:hover,
 .menu-title.open {
-  background: var(--raised);
+  color: var(--strong);
+  background: var(--control);
 }
 
 .menu-items {
+  box-sizing: border-box;
   position: absolute;
   z-index: 20;
   left: 0;
-  top: 24px;
-  width: 260px;
-  padding: 4px 0;
-  background: var(--dock);
-  border: 1px solid var(--line);
-  border-radius: 0 4px 4px 4px;
+  top: 28px;
+  width: 280px;
+  padding: 5px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: var(--lift);
 }
 
 .menu-item {
   display: flex;
-  gap: 6px;
-  white-space: nowrap;
   align-items: center;
-  height: 24px;
-  padding: 0 12px 0 8px;
+  gap: 8px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: var(--corner);
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .menu-item:hover {
+  color: var(--strong);
   background: var(--accent);
 }
 
-.menu-item.off {
+.menu-item:hover .quiet {
+  color: var(--strong);
+}
+
+.menu-item.off,
+.menu-item.off:hover {
   opacity: 0.4;
   background: transparent;
 }
@@ -70,10 +81,20 @@
 
 .menu-line {
   height: 1px;
-  margin: 4px 0;
-  background: var(--line);
+  margin: 5px 8px;
+  background: var(--edge);
 }
 
 .menu-name {
   flex-shrink: 0;
+}
+
+.versions {
+  position: relative;
+}
+
+.versions .menu-items {
+  right: 0;
+  left: auto;
+  top: 34px;
 }

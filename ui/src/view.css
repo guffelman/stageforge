@@ -1,0 +1,156 @@
+.view {
+  position: relative;
+  flex: 1;
+  pointer-events: none;
+}
+
+.view-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.view-group {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 3px;
+  pointer-events: auto;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: var(--drop);
+}
+
+.view-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--corner);
+  cursor: pointer;
+}
+
+.view-button:hover {
+  background: var(--hover);
+}
+
+.view-button.active {
+  background: var(--accent);
+}
+
+.view-button.narrow {
+  width: 22px;
+}
+
+.room-name {
+  min-width: 66px;
+  max-width: 220px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-word {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--corner);
+  font-size: var(--body);
+  cursor: pointer;
+}
+
+.view-word:hover {
+  background: var(--hover);
+}
+
+.view-word.active {
+  color: var(--strong);
+  background: var(--accent);
+}
+
+.legend {
+  position: absolute;
+  right: 10px;
+  top: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: var(--drop);
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+}
+
+.live .segments {
+  align-self: center;
+}
+
+.live-dot {
+  background: var(--good);
+}
+
+.select-box {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--box);
+  border: 1px solid var(--ring);
+}
+
+.view-note {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 10px;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+
+.tip {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  pointer-events: none;
+  color: var(--strong);
+  background: var(--gap);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  box-shadow: var(--drop);
+  white-space: nowrap;
+}

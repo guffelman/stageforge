@@ -38,6 +38,7 @@ public:
     void chooseMotion(const std::string& key, const std::string& motion);
     void makeDefault(const std::string& key);
     void restore(const std::string& key);
+    void restoreDefault(const std::string& key);
     [[nodiscard]] std::optional<std::filesystem::path> edit(const std::string& key);
     void watch();
 
@@ -46,6 +47,8 @@ public:
     [[nodiscard]] const Swaps& swaps() const { return swaps_; }
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files() const;
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] std::vector<std::string> savedFiles() const;
+    [[nodiscard]] bool ready() const;
     [[nodiscard]] bool unsaved() const { return saved_ != swaps_; }
     void markSaved() { saved_ = swaps_; }
 
@@ -55,6 +58,7 @@ private:
     void setSwap(const Actor& actor, const GameFile& clip, const std::string& source,
                  const std::string& motion = {});
     void load(const GameFile& clip);
+    void loadOriginal(const GameFile& clip);
 
     Loader& loader_;
     std::filesystem::path folder_;

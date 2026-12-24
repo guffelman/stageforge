@@ -3,13 +3,15 @@
 #include <filesystem>
 #include <optional>
 
+#include "stagekit/import/blender.hpp"
+
 namespace stageforge {
 
 using FileTime = std::optional<std::filesystem::file_time_type>;
 
 [[nodiscard]] inline FileTime fileTime(const std::filesystem::path& file) {
     std::error_code missing;
-    const auto time = std::filesystem::last_write_time(file, missing);
+    const auto time = std::filesystem::last_write_time(stagekit::newestVersion(file), missing);
     if (missing) {
         return std::nullopt;
     }

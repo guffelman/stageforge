@@ -96,6 +96,7 @@ void MeshData::add(const stagekit::Model& model, const stagekit::Matrix& place,
     for (const stagekit::Texture& texture : model.textures) {
         images.push_back(texture.external() ? stagekit::Image(1, 1, {128, 128, 128, 255})
                                             : stagekit::Image::decode(texture));
+        imageKeys.push_back(stagekit::keyOf(texture));
     }
     addMaterials(model.materials, *this);
     std::size_t count = vertices.size();
@@ -110,6 +111,7 @@ void MeshData::add(const stagekit::Model& model, const stagekit::Matrix& place,
         Batch& batch = batches.emplace_back(makeBatch(model, mesh, firstImage));
         batch.first = vertices.size();
         batch.material = firstMaterial + mesh.material;
+        batch.shape = mesh.shape;
         batch.ambient = ambient;
         for (std::size_t index = 0; index < mesh.vertices.size(); ++index) {
             const auto& [x, y, z] = vertices.emplace_back(convert(mesh, index, place)).position;

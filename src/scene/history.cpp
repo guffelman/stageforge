@@ -1,6 +1,16 @@
 #include "scene/history.hpp"
 
 namespace stageforge {
+namespace {
+
+void settle(std::vector<Object>& objects) {
+    std::erase_if(objects, [](const Object& object) { return object.onlyInGame; });
+    for (Object& object : objects) {
+        object = object.asSaved();
+    }
+}
+
+}  // namespace
 
 void History::apply(Scene& scene, Change change) {
     if (change.before == change.after) {
@@ -13,6 +23,13 @@ void History::apply(Scene& scene, Change change) {
     scene.replace(change.before, change.after);
     changes_.push_back(std::move(change));
     ++done_;
+}
+
+void History::leaveGame() {
+    for (Change& change : changes_) {
+        settle(change.before);
+        settle(change.after);
+    }
 }
 
 bool History::undo(Scene& scene) {

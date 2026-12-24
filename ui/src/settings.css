@@ -1,0 +1,162 @@
+.settings {
+  display: flex;
+}
+
+.settings-pages {
+  box-sizing: border-box;
+  width: 200px;
+  flex-shrink: 0;
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--base);
+  border-right: 1px solid var(--gap);
+}
+
+.page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--text);
+  border-radius: var(--corner);
+  cursor: pointer;
+}
+
+.page:hover {
+  background: var(--raised);
+}
+
+.page.on {
+  color: var(--strong);
+  background: var(--chosen);
+}
+
+.page.on .quiet {
+  color: var(--strong);
+}
+
+.page-line {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--divide);
+}
+
+.fact {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 30px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--divide);
+  white-space: nowrap;
+}
+
+.fact:hover {
+  background: var(--raised);
+}
+
+.fact-heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  height: 30px;
+  padding: 0 12px 6px;
+  color: var(--strong);
+  border-bottom: 1px solid var(--divide);
+  font-weight: 600;
+}
+
+.fact-name,
+.fact-place,
+.fact-code,
+.fact-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fact-name {
+  flex-shrink: 0;
+  width: 190px;
+}
+
+.fact-place {
+  flex-shrink: 0;
+  width: 130px;
+  color: var(--quiet);
+}
+
+.fact-code {
+  flex-shrink: 0;
+  width: 110px;
+  color: var(--faint);
+  font-family: var(--code);
+  font-size: var(--small);
+}
+
+.fact-use {
+  flex-shrink: 0;
+  width: 260px;
+  color: var(--quiet);
+}
+
+.fact-use:hover {
+  color: var(--strong);
+}
+
+.fact-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.fact-control {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-width: 316px;
+}
+
+.fact .segments,
+.panel-bar .segments {
+  align-self: center;
+}
+
+.option-text {
+  display: flex;
+  width: 160px;
+}
+
+.project-page {
+  box-sizing: border-box;
+  display: flex;
+  align-content: flex-start;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.project-form {
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  gap: 8px;
+}
+
+.form-title {
+  margin-bottom: 2px;
+  color: var(--strong);
+  font-size: var(--title);
+  font-weight: 600;
+}
+
+.project-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px;
+}

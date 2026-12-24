@@ -11,6 +11,7 @@ public:
     void apply(Scene& scene, Change change);
     bool undo(Scene& scene);
     bool redo(Scene& scene);
+    void leaveGame();
     void markSaved() { saved_ = done_; }
 
     [[nodiscard]] bool canUndo() const { return done_ > 0; }

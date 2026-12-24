@@ -4,8 +4,7 @@
 
 #include "app/window.hpp"
 #include "editor/start_game.hpp"
-#include "render/gpu.hpp"
-#include "render/read_pixels.hpp"
+#include "stagekit/utility/error.hpp"
 
 namespace stageforge {
 namespace {
@@ -62,7 +61,7 @@ int HeadlessRun::play() {
     applyOptions();
     window_.finishLoading();
     Playtest& playtest = window_.playtest();
-    startGame(window_.editor(), playtest);
+    startGame(window_.editor(), playtest, window_.live());
     const GameProcess& game = playtest.game();
     bool playing = false;
     std::size_t printed = 0;
@@ -84,21 +83,12 @@ void HeadlessRun::shoot() {
     applyOptions();
     window_.editor().handles().setTool(options_.tool);
     window_.finishLoading();
-    SDL_GPUDevice* device = window_.device();
-    int width = 0;
-    int height = 0;
-    SDL_GetWindowSizeInPixels(window_.sdl(), &width, &height);
-    const auto columns = static_cast<Uint32>(width);
-    const auto rows = static_cast<Uint32>(height);
-    const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device, window_.sdl());
-    const auto target =
-        renderTarget(device, format, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, columns, rows);
     const int frames = options_.hover ? kHoverFrames : kSettleFrames;
     for (int frame = 0; frame < frames; ++frame) {
         window_.ui().tick(kSettleStep);
-        SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
-        window_.draw({commands, target.get(), columns, rows});
-        SDL_SubmitGPUCommandBuffer(commands);
+        if (!window_.graphics().present([&](const Frame& at) { window_.draw(at); })) {
+            stagekit::fail("graphics: cannot draw a hidden window");
+        }
         if (frame == 0 && options_.hover) {
             const auto& [x, y] = *options_.hover;
             SDL_Event moved{};
@@ -110,8 +100,7 @@ void HeadlessRun::shoot() {
         }
         SDL_Delay(kFramePause);
     }
-    const bool bgra = format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
-    readPixels(device, target.get(), width, height, bgra).savePng(options_.shot);
+    window_.graphics().picture().savePng(options_.shot);
 }
 
 }  // namespace stageforge

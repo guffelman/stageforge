@@ -40,6 +40,23 @@ void Scene::replace(const std::vector<Object>& before, const std::vector<Object>
     }
 }
 
+void Scene::leaveGame() {
+    std::erase_if(objects_, [](const auto& entry) { return entry.second.onlyInGame; });
+    for (auto& [id, object] : objects_) {
+        object = object.asSaved();
+    }
+}
+
+Object Object::asSaved() const {
+    Object out = *this;
+    if (saved) {
+        out.position = saved->position;
+        out.angle = saved->angle;
+        out.saved.reset();
+    }
+    return out;
+}
+
 std::optional<unsigned> layerOf(std::string_view list) {
     if (list.size() != 4) {
         return std::nullopt;

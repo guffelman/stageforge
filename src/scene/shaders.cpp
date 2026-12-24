@@ -1,0 +1,76 @@
+#include "scene/shaders.hpp"
+
+#include <algorithm>
+#include <format>
+#include <optional>
+#include <utility>
+
+#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+#include "utility/safe_path.hpp"
+
+namespace stageforge {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr std::string_view kFolder = "shaders";
+constexpr std::string_view kOn = ".hlsl";
+constexpr std::string_view kOff = ".hlsl.off";
+
+std::optional<Shader> toShader(const fs::path& file) {
+    const std::string name = file.filename().string();
+    for (const std::string_view ending : {kOn, kOff}) {
+        if (name.ends_with(ending) && name.size() > ending.size()) {
+            return Shader{name.substr(0, name.size() - ending.size()), ending == kOn, file};
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+std::vector<Shader> shadersIn(const fs::path& root) {
+    std::vector<Shader> out;
+    if (!fs::is_directory(root / kFolder)) {
+        return out;
+    }
+    for (const auto& entry : fs::directory_iterator(root / kFolder)) {
+        if (auto shader = toShader(entry.path())) {
+            out.push_back(std::move(*shader));
+        }
+    }
+    std::ranges::sort(out, {}, &Shader::name);
+    return out;
+}
+
+Shader findShader(const fs::path& root, const std::string& name) {
+    const std::vector<Shader> shaders = shadersIn(root);
+    const auto found = std::ranges::find(shaders, name, &Shader::name);
+    if (found == shaders.end()) {
+        stagekit::fail("there is no shader called {} any more", name);
+    }
+    return *found;
+}
+
+Shader createShader(const fs::path& root, const std::string& title, std::string_view text) {
+    const std::vector<Shader> shaders = shadersIn(root);
+    const std::string base = plainName(title, "shader");
+    std::string name = base;
+    for (int number = 2; std::ranges::count(shaders, name, &Shader::name) > 0; ++number) {
+        name = std::format("{}_{}", base, number);
+    }
+    const fs::path file = stagekit::safePath(root / kFolder, name + std::string(kOn));
+    fs::create_directories(file.parent_path());
+    stagekit::writeText(file, text);
+    return {name, true, file};
+}
+
+void turnShader(const Shader& shader, bool on) {
+    if (shader.on != on) {
+        const std::string name = shader.name + std::string(on ? kOn : kOff);
+        fs::rename(shader.file, shader.file.parent_path() / name);
+    }
+}
+
+}  // namespace stageforge

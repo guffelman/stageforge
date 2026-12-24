@@ -1,28 +1,26 @@
+import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
 import {stageTitle} from "./names";
-import PlaySection from "./PlaySection";
-import type {Play, Send} from "./protocol";
+import type {Send} from "./protocol";
 import Section from "./Section";
+import Subject from "./Subject";
+import {useLatest} from "./store";
 
-interface Props {
-  stage: string;
-  scripts: string[];
-  play: Play;
-  send: Send;
-}
-
-export default function StagePanel({stage, scripts, play, send}: Props) {
+export default function StagePanel({send}: {send: Send}) {
+  const {stage} = useLatest("scene");
+  const {scripts} = useLatest("files");
   if (stage === "") {
-    return <span className="empty">Open a stage below, or make a new one</span>;
+    return (
+      <div className="inspector">
+        <Empty icon="stage" text="Open a stage below, or make a new one" />
+      </div>
+    );
   }
-  const hasScript = scripts.includes("stage");
+  const hasScript = scripts.some((script) => script.stage === stage && script.name === "stage");
 
   return (
     <div className="inspector">
-      <div className="subject">
-        <Icon name="stage" size={16} color={COLORS.stage} />
-        <span className="strong">{stageTitle(stage)}</span>
-      </div>
+      <Subject icon="stage" color={COLORS.stage} title={stageTitle(stage)} note={stage} />
       <Section title="Stage script">
         <span className="quiet">Runs when the player arrives, every frame, and when they leave</span>
         <div className="actions">
@@ -32,8 +30,7 @@ export default function StagePanel({stage, scripts, play, send}: Props) {
           </button>
         </div>
       </Section>
-      <PlaySection play={play} send={send} />
-      <span className="empty">Click something in the stage to edit it</span>
+      <Empty icon="move" text="Click something in the stage to edit it" />
     </div>
   );
 }

@@ -4,6 +4,7 @@
 #include <format>
 #include <nlohmann/json.hpp>
 
+#include "assets/model_build.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -64,7 +65,7 @@ std::vector<stagekit::Matrix> inverseRest(const stagekit::Skeleton& skeleton) {
 }
 
 std::vector<stagekit::Matrix> skin(const ActorBody& body,
-                                   const std::vector<stagekit::Matrix>& joints) {
+                                   std::span<const stagekit::Matrix> joints) {
     std::vector<stagekit::Matrix> out = body.skeleton.drawMatrices(joints);
     for (std::size_t index = 0; index < out.size(); ++index) {
         out[index] = out[index] * body.inverseRest[index];
@@ -72,13 +73,13 @@ std::vector<stagekit::Matrix> skin(const ActorBody& body,
     return out;
 }
 
-GameFile withFolder(const GameFile& source, const stagekit::Archive& archive) {
-    for (const auto& [folder, files] : archive.folders()) {
-        if (files.contains(source.file)) {
-            return {source.archive, folder + "/" + source.file};
-        }
-    }
-    stagekit::fail("{} has no {}", source.archive, source.file);
+ActorBody readBody(stagekit::GameData& game, const GameFile& source, const std::string& stage) {
+    const stagekit::Model model = game.model(source.archive, nameOf(source), stage);
+    ActorBody out;
+    out.mesh.add(model, {}, kActorAmbient);
+    out.skeleton = model.skeleton;
+    out.inverseRest = inverseRest(out.skeleton);
+    return out;
 }
 
 }  // namespace
@@ -105,7 +106,7 @@ bool ActorModel::matches(const Object& object) const {
         case Field::AngleX: value = static_cast<std::uint16_t>(object.angle[0]); break;
         case Field::AngleZ: value = static_cast<std::uint16_t>(object.angle[2]); break;
     }
-    return ((value >> when->shift) & when->mask) == when->equals;
+    return (value & when->mask) >> when->shift == when->equals;
 }
 
 ActorModels ActorModels::read(const std::filesystem::path& file) {
@@ -143,6 +144,16 @@ const ActorModel* ActorModels::byKey(const std::string& key) const {
     return nullptr;
 }
 
+std::vector<GameFile> ActorModels::files(const Object& object, const std::string& stage) const {
+    std::vector<GameFile> out;
+    if (const ActorModel* actor = find(object)) {
+        for (const ActorPart& part : actor->parts) {
+            out.push_back(resolveFile(part.file, actor->archive, stage));
+        }
+    }
+    return out;
+}
+
 bool ActorModels::hidden(const Object& object) const {
     const auto found = models_.find(object.name);
     return found != models_.end() && find(object) == nullptr;
@@ -153,11 +164,15 @@ std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(float seconds
     if (plant) {
         return {swayPoses(*plant, seconds, wind)};
     }
-    std::vector<std::vector<stagekit::Matrix>> out;
     const stagekit::Skeleton& skeleton = bodies.front().skeleton;
     const auto pose = animation ? animation->pose(skeleton, animation->playback.frameAt(seconds))
                                 : skeleton.rest();
-    const std::vector<stagekit::Matrix> joints = skeleton.jointMatrices(pose);
+    return skinMatrices(skeleton.jointMatrices(pose));
+}
+
+std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(
+    std::span<const stagekit::Matrix> joints) const {
+    std::vector<std::vector<stagekit::Matrix>> out;
     out.push_back(skin(bodies.front(), joints));
     for (std::size_t index = 1; index < bodies.size(); ++index) {
         const ActorBody& body = bodies[index];
@@ -172,17 +187,20 @@ std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(float seconds
     return out;
 }
 
+ActorData loadAsset(stagekit::GameData& game, const GameFile& file) {
+    ActorData out;
+    out.key = kAssetKey;
+    out.bodies.push_back(readBody(game, file, ""));
+    out.bounds = out.bodies.front().mesh.bounds;
+    return out;
+}
+
 ActorData loadActor(stagekit::GameData& game, const std::string& stage, const ActorModel& actor) {
     ActorData out;
     out.key = actor.key;
     out.scale = actor.scale;
     for (const ActorPart& part : actor.parts) {
-        const GameFile source = resolveFile(part.file, actor.archive, stage);
-        const stagekit::Model model = game.model(source.archive, source.file, stage);
-        ActorBody body;
-        body.mesh.add(model, {}, kActorAmbient);
-        body.skeleton = model.skeleton;
-        body.inverseRest = inverseRest(body.skeleton);
+        ActorBody body = readBody(game, resolveFile(part.file, actor.archive, stage), stage);
         if (!part.joint.empty() && !out.bodies.empty()) {
             body.attachedTo = out.bodies.front().skeleton.find(part.joint);
         }
@@ -200,7 +218,7 @@ ActorData loadActor(stagekit::GameData& game, const std::string& stage, const Ac
     auto animation = stagekit::JointAnimation::read(archive.get(source.file));
     if (animation.joints.size() >= out.bodies.front().skeleton.joints.size()) {
         out.animation = std::move(animation);
-        out.clip = withFolder(source, archive);
+        out.clip = withFolder(game, source);
     }
     return out;
 }

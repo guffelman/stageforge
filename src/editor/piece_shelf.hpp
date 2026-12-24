@@ -19,6 +19,7 @@ class PieceShelf {
 public:
     PieceShelf(Loader& loader, const Document& document, PiecePaths paths);
 
+    void openLibrary();
     void keep(Piece piece);
     void remove(const std::string& title) { library_.remove(title); }
     void place(const std::string& title);
@@ -30,6 +31,7 @@ public:
     [[nodiscard]] unsigned revision() const { return library_.revision() + drawn_; }
 
 private:
+    void draw(const Piece& piece);
     [[nodiscard]] std::filesystem::path pictureFile(const Piece& piece) const;
 
     Loader& loader_;

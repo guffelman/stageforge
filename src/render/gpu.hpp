@@ -1,51 +1,79 @@
 #pragma once
 
-#include <SDL3/SDL_gpu.h>
-
-#include <memory>
+#include <span>
+#include <string_view>
+#include <utility>
 
 #include "stagekit/utility/error.hpp"
+#include "stratus/stratus.h"
 
 namespace stageforge {
 
-struct GpuRelease {
-    SDL_GPUDevice* device = nullptr;
-    void operator()(SDL_GPUBuffer* item) const { SDL_ReleaseGPUBuffer(device, item); }
-    void operator()(SDL_GPUTransferBuffer* item) const {
-        SDL_ReleaseGPUTransferBuffer(device, item);
+template <typename Handle>
+class Gpu {
+public:
+    Gpu() = default;
+    Gpu(stratus::Device& device, Handle handle, std::string_view what)
+        : device_(&device), handle_(handle) {
+        if (!handle_) {
+            stagekit::fail("graphics: cannot make a {}", what);
+        }
     }
-    void operator()(SDL_GPUTexture* item) const { SDL_ReleaseGPUTexture(device, item); }
-    void operator()(SDL_GPUSampler* item) const { SDL_ReleaseGPUSampler(device, item); }
-    void operator()(SDL_GPUShader* item) const { SDL_ReleaseGPUShader(device, item); }
-    void operator()(SDL_GPUGraphicsPipeline* item) const {
-        SDL_ReleaseGPUGraphicsPipeline(device, item);
+    ~Gpu() {
+        if (handle_) {
+            device_->destroy(handle_);
+        }
     }
+    Gpu(Gpu&& other) noexcept
+        : device_(other.device_), handle_(std::exchange(other.handle_, Handle{})) {}
+    Gpu& operator=(Gpu&& other) noexcept {
+        std::swap(device_, other.device_);
+        std::swap(handle_, other.handle_);
+        return *this;
+    }
+    Gpu(const Gpu&) = delete;
+    Gpu& operator=(const Gpu&) = delete;
+
+    [[nodiscard]] Handle get() const { return handle_; }
+    explicit operator bool() const { return static_cast<bool>(handle_); }
+
+private:
+    stratus::Device* device_ = nullptr;
+    Handle handle_;
 };
 
-template <typename T>
-using Gpu = std::unique_ptr<T, GpuRelease>;
+using GpuBuffer = Gpu<stratus::BufferHandle>;
+using GpuTexture = Gpu<stratus::TextureHandle>;
+using GpuSampler = Gpu<stratus::SamplerHandle>;
+using GpuShader = Gpu<stratus::ShaderHandle>;
+using GpuPipeline = Gpu<stratus::PipelineHandle>;
+
+inline constexpr stratus::TextureFormat kColorFormat = stratus::TextureFormat::RGBA8;
+
+[[nodiscard]] GpuTexture renderTarget(stratus::Device& device, stratus::TextureFormat format,
+                                      std::uint32_t width, std::uint32_t height,
+                                      std::uint32_t samples = 1);
 
 template <typename T>
-[[nodiscard]] Gpu<T> owned(SDL_GPUDevice* device, T* item) {
-    if (item == nullptr) {
-        stagekit::fail("graphics: {}", SDL_GetError());
+[[nodiscard]] GpuBuffer makeBuffer(stratus::Device& device, std::span<const T> data,
+                                   stratus::BufferUsage usage) {
+    if (data.empty()) {
+        return {};
     }
-    return Gpu<T>(item, GpuRelease{device});
+    return {device, device.createBuffer({std::as_bytes(data), usage}), "buffer"};
 }
 
-[[nodiscard]] inline Gpu<SDL_GPUTexture> renderTarget(
-    SDL_GPUDevice* device, SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage,
-    Uint32 width, Uint32 height, SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1) {
-    SDL_GPUTextureCreateInfo info{};
-    info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = format;
-    info.usage = usage;
-    info.width = width;
-    info.height = height;
-    info.layer_count_or_depth = 1;
-    info.num_levels = 1;
-    info.sample_count = samples;
-    return owned(device, SDL_CreateGPUTexture(device, &info));
+template <typename T>
+[[nodiscard]] stratus::BufferSlice frameData(stratus::CommandList& commands,
+                                             std::span<const T> data, stratus::BufferUsage usage) {
+    if (data.empty()) {
+        return {};
+    }
+    const stratus::BufferSlice slice = commands.writeTransient(std::as_bytes(data), usage);
+    if (!slice) {
+        stagekit::fail("graphics: cannot make a buffer");
+    }
+    return slice;
 }
 
 }  // namespace stageforge

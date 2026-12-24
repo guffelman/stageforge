@@ -5,6 +5,7 @@
 #include "assets/land_file.hpp"
 #include "assets/land_model.hpp"
 #include "assets/piece_file.hpp"
+#include "stagekit/import/blender.hpp"
 #include "stagekit/stage/shapes.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -104,7 +105,7 @@ std::shared_ptr<const CustomModel> ModelCache::loadLand(const std::filesystem::p
 
 std::shared_ptr<const CustomModel> ModelCache::load(const std::filesystem::path& file,
                                                     const std::string& model) {
-    const auto changed = std::filesystem::last_write_time(file);
+    const auto changed = std::filesystem::last_write_time(stagekit::newestVersion(file));
     Entry& entry = entries_[{file, model}];
     if (entry.model == nullptr || entry.changed != changed) {
         entry.model = std::make_shared<const CustomModel>(readModel(file, model));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -10,7 +11,6 @@
 
 #include "assets/actor_models.hpp"
 #include "render/frame.hpp"
-#include "render/gpu_buffer.hpp"
 #include "render/mesh.hpp"
 #include "render/sky.hpp"
 #include "scene/camera.hpp"
@@ -29,13 +29,15 @@ struct View {
     std::span<const Instance> markers;
     std::span<const Instance> handles;
     std::set<unsigned> rooms;
+    std::function<stagekit::Matrix(unsigned)> shift;
     std::optional<unsigned> mainRoom;
     bool solids = false;
+    bool outside = true;
 };
 
 class Viewport {
 public:
-    Viewport(SDL_GPUDevice* device, SDL_GPUTextureFormat format);
+    explicit Viewport(stratus::Device& device);
 
     void addRoom(unsigned room, const MeshData& data) {
         rooms_.erase(room);
@@ -44,6 +46,10 @@ public:
     void addSolid(unsigned room, const MeshData& data) {
         solids_.erase(room);
         solids_.try_emplace(room, device_, data);
+    }
+    void clearAddedSolids() { addedSolids_.clear(); }
+    void addAddedSolid(unsigned room, const MeshData& data) {
+        addedSolids_.try_emplace(room, device_, data);
     }
     void addActor(const ActorData& data);
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
@@ -55,30 +61,32 @@ public:
 
 private:
     struct Targets {
-        Gpu<SDL_GPUTexture> color;
-        Gpu<SDL_GPUTexture> depth;
-        Uint32 width = 0;
-        Uint32 height = 0;
+        GpuTexture color;
+        GpuTexture depth;
+        std::uint32_t width = 0;
+        std::uint32_t height = 0;
     };
     struct Actor {
         ActorData data;
         std::vector<Mesh> meshes;
         std::vector<std::vector<stagekit::Matrix>> pose;
-        std::vector<Uint32> firstBones;
+        std::optional<std::size_t> firstBody;
     };
     struct Draw {
         const Mesh* mesh = nullptr;
         const LightState* light = nullptr;
-        Uint32 firstBone = 0;
+        std::optional<unsigned> room;
+        std::uint32_t firstBone = 0;
+        std::uint64_t visibleShapes = kAllShapes;
         bool skinned = false;
         bool actor = false;
-        Uint32 firstInstance = 0;
-        Uint32 instanceCount = 1;
+        std::uint32_t firstInstance = 0;
+        std::uint32_t instanceCount = 1;
     };
 
-    [[nodiscard]] SDL_GPUGraphicsPipeline* pipeline(const RenderState& state);
+    [[nodiscard]] stratus::PipelineHandle pipeline(const RenderState& state);
     [[nodiscard]] const RoomLight& roomLight(unsigned room) const;
-    void resize(Uint32 width, Uint32 height);
+    void resize(std::uint32_t width, std::uint32_t height);
     [[nodiscard]] const LightState& groupLight(const InstanceGroup& group) const;
     [[nodiscard]] const RoomLight& mainLight(const View& view) const;
     void updateLights(const View& view);
@@ -90,25 +98,33 @@ private:
     void addGroups(const View& view, std::vector<Instance>& instances);
     [[nodiscard]] Draw addBoxes(std::span<const Instance> boxes,
                                 std::vector<Instance>& instances) const;
-    void bind(SDL_GPURenderPass* pass, const Draw& draw) const;
-    void drawMesh(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands, const Draw& draw,
-                  bool translucent);
+    void bind(stratus::CommandList& commands, const Draw& draw);
+    void writeCameras(stratus::CommandList& commands, const View& view);
+    void bindLight(stratus::CommandList& commands, const LightState& light);
+    void bindTextures(stratus::CommandList& commands, const Mesh& mesh, const Batch& batch) const;
+    void drawMesh(stratus::CommandList& commands, const Draw& draw, bool translucent);
+    void beginPass(const Frame& frame, const View& view, const stratus::RenderPassDesc& pass);
     void drawScene(const Frame& frame, const View& view);
     void drawHandles(const Frame& frame, const View& view);
 
-    SDL_GPUDevice* device_;
-    SDL_GPUTextureFormat format_;
-    Gpu<SDL_GPUShader> vertexShader_;
-    Gpu<SDL_GPUShader> pixelShader_;
-    std::map<RenderState, Gpu<SDL_GPUGraphicsPipeline>> pipelines_;
-    std::array<Gpu<SDL_GPUSampler>, 9> samplers_;
-    Gpu<SDL_GPUTexture> white_;
-    GpuBuffer instances_;
-    GpuBuffer bones_;
+    stratus::Device& device_;
+    GpuShader vertexShader_;
+    GpuShader pixelShader_;
+    std::map<RenderState, GpuPipeline> pipelines_;
+    std::array<GpuSampler, 9> samplers_;
+    GpuTexture white_;
+    stratus::BufferSlice shared_;
+    std::map<unsigned, stratus::BufferSlice> roomShared_;
+    stratus::BufferSlice instances_;
+    stratus::BufferSlice bones_;
+    std::map<const LightState*, stratus::BufferSlice> lightSlices_;
+    std::vector<std::uint32_t> bodyBones_;
+    std::vector<std::size_t> groupBodies_;
     Targets targets_;
     Mesh box_;
     std::map<unsigned, Mesh> rooms_;
     std::map<unsigned, Mesh> solids_;
+    std::map<unsigned, Mesh> addedSolids_;
     std::map<std::string, Actor> actors_;
     std::optional<Sky> sky_;
     std::map<unsigned, RoomLight> lights_;

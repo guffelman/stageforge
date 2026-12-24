@@ -10,8 +10,6 @@ namespace stageforge {
 
 inline constexpr std::string_view kGameSource = "game:";
 
-[[nodiscard]] bool isAnimationFile(const std::filesystem::path& file);
-
 struct ClipInfo {
     GameFile name;
     stagekit::Playback playback;

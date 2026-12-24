@@ -1,0 +1,171 @@
+.play {
+  position: relative;
+}
+
+.play-buttons {
+  display: flex;
+  box-shadow: var(--drop);
+}
+
+.play-main,
+.play-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  color: var(--strong);
+  border: none;
+  font-size: var(--body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.play-main {
+  padding: 0 14px 0 12px;
+  background: var(--play);
+  border-radius: 5px 0 0 5px;
+  font-weight: 600;
+}
+
+.play-main:hover {
+  background: var(--play-hover);
+}
+
+.play-main.running {
+  background: var(--stop);
+}
+
+.play-main.running:hover {
+  background: var(--stop-hover);
+}
+
+.play-main:disabled {
+  opacity: 0.45;
+}
+
+.play-from {
+  max-width: 220px;
+  margin-left: 1px;
+  padding: 0 10px 0 12px;
+  background: var(--control);
+  border-radius: 0 5px 5px 0;
+}
+
+.play-from:hover,
+.play-from.open {
+  background: var(--hover);
+}
+
+.play-main:focus-visible,
+.play-from:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.play-menu {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  top: 36px;
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  overflow: hidden;
+  background: var(--dock);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-large);
+  box-shadow: var(--lift);
+}
+
+.play-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--gap);
+}
+
+.play-saves {
+  display: flex;
+  height: 280px;
+}
+
+.play-folders {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 190px;
+  flex-shrink: 0;
+  padding: 6px;
+  background: var(--base);
+  border-right: 1px solid var(--gap);
+}
+
+.play-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.play-list .search {
+  margin: 6px 8px;
+}
+
+.save {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 16px 0 10px;
+  cursor: pointer;
+}
+
+.save:hover {
+  background: var(--raised);
+}
+
+.save.on {
+  background: var(--chosen);
+}
+
+.save.on .quiet {
+  color: var(--strong);
+}
+
+.save-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.save-about {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.play-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--raised);
+  border-top: 1px solid var(--gap);
+}
+
+.play-program {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}

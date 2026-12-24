@@ -8,18 +8,18 @@ namespace stageforge {
 namespace {
 
 constexpr Float4 kEmptySky{0.24F, 0.25F, 0.27F, 1};
+constexpr std::uint32_t kFrameSlot = 0;
+constexpr std::uint32_t kLightSlot = 1;
+constexpr std::uint32_t kVertexMaterialSlot = 0;
+constexpr std::uint32_t kBoneSlot = 1;
+constexpr std::uint32_t kPixelMaterialSlot = 2;
 
-struct DrawVertex {
-    Uint32 material = 0;
-    Uint32 firstBone = 0;
-    Uint32 skinned = 0;
-    Uint32 ground = 0;
-};
-
-struct DrawPixel {
-    Uint32 material = 0;
-    Uint32 actor = 0;
-    std::array<Uint32, 2> unused{};
+struct DrawConstants {
+    std::uint32_t material = 0;
+    std::uint32_t firstBone = 0;
+    std::uint32_t skinned = 0;
+    std::uint32_t ground = 0;
+    std::uint32_t actor = 0;
 };
 
 struct FrameVertex {
@@ -27,64 +27,37 @@ struct FrameVertex {
     std::array<std::array<float, 4>, 3> rows{};
 };
 
-SDL_GPUSamplerAddressMode addressMode(std::uint8_t wrap) {
+stratus::AddressMode addressMode(std::uint8_t wrap) {
     switch (wrap) {
-        case 0: return SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-        case 2: return SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT;
-        default: return SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+        case 0: return stratus::AddressMode::ClampToEdge;
+        case 2: return stratus::AddressMode::MirroredRepeat;
+        default: return stratus::AddressMode::Repeat;
     }
 }
 
-Gpu<SDL_GPUSampler> makeSampler(SDL_GPUDevice* device, std::uint8_t wrapU, std::uint8_t wrapV) {
-    SDL_GPUSamplerCreateInfo info{};
-    info.min_filter = SDL_GPU_FILTER_LINEAR;
-    info.mag_filter = SDL_GPU_FILTER_LINEAR;
-    info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-    info.address_mode_u = addressMode(wrapU);
-    info.address_mode_v = addressMode(wrapV);
-    info.enable_anisotropy = true;
-    info.max_anisotropy = 8;
-    info.max_lod = 16;
-    return owned(device, SDL_CreateGPUSampler(device, &info));
+GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t wrapV) {
+    return {device,
+            device.createSampler({.addressU = addressMode(wrapU),
+                                  .addressV = addressMode(wrapV),
+                                  .maxAnisotropy = 8,
+                                  .maxLod = 16}),
+            "sampler"};
 }
 
-Gpu<SDL_GPUTexture> makeWhite(SDL_GPUDevice* device) {
-    SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
-    auto out = uploadImage(device, commands, stagekit::Image(1, 1, {255, 255, 255, 255}));
-    SDL_SubmitGPUCommandBuffer(commands);
-    return out;
-}
-
-SDL_GPUDepthStencilTargetInfo clearedDepth(SDL_GPUTexture* texture) {
-    SDL_GPUDepthStencilTargetInfo out{};
-    out.texture = texture;
-    out.clear_depth = 0;
-    out.load_op = SDL_GPU_LOADOP_CLEAR;
-    out.store_op = SDL_GPU_STOREOP_DONT_CARE;
-    out.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
-    out.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-    out.cycle = true;
-    return out;
-}
-
-void setArea(SDL_GPURenderPass* pass, const Area& area) {
-    const SDL_GPUViewport viewport{area.x, area.y, area.width, area.height, 0, 1};
-    const SDL_Rect scissor{static_cast<int>(area.x), static_cast<int>(area.y),
-                           static_cast<int>(area.width), static_cast<int>(area.height)};
-    SDL_SetGPUViewport(pass, &viewport);
-    SDL_SetGPUScissor(pass, &scissor);
+void setArea(stratus::CommandList& commands, const Area& area) {
+    commands.setViewport({area.x, area.y, area.width, area.height, 0, 1});
+    commands.setScissor({static_cast<std::int32_t>(area.x), static_cast<std::int32_t>(area.y),
+                         static_cast<std::uint32_t>(area.width),
+                         static_cast<std::uint32_t>(area.height)});
 }
 
 }  // namespace
 
-Viewport::Viewport(SDL_GPUDevice* device, SDL_GPUTextureFormat format)
+Viewport::Viewport(stratus::Device& device)
     : device_(device),
-      format_(format),
       vertexShader_(vertexShader(device)),
       pixelShader_(pixelShader(device)),
-      white_(makeWhite(device)),
-      instances_(device, SDL_GPU_BUFFERUSAGE_VERTEX),
-      bones_(device, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ),
+      white_(uploadImage(device, stagekit::Image(1, 1, {255, 255, 255, 255}))),
       box_(device, cube()),
       defaultLight_(Lighting().at(0, kNoon, {})) {
     for (std::uint8_t u = 0; u < 3; ++u) {
@@ -114,6 +87,7 @@ void Viewport::setAnimation(const std::string& key, const stagekit::JointAnimati
 void Viewport::clear() {
     rooms_.clear();
     solids_.clear();
+    addedSolids_.clear();
     actors_.clear();
     sky_.reset();
 }
@@ -125,10 +99,10 @@ bool Viewport::animated() const {
                                [](const auto& actor) { return actor.second.data.animated(); });
 }
 
-SDL_GPUGraphicsPipeline* Viewport::pipeline(const RenderState& state) {
+stratus::PipelineHandle Viewport::pipeline(const RenderState& state) {
     auto& pipeline = pipelines_[state];
     if (!pipeline) {
-        pipeline = makePipeline(device_, {vertexShader_.get(), pixelShader_.get(), format_, state});
+        pipeline = makePipeline(device_, {vertexShader_.get(), pixelShader_.get()}, state);
     }
     return pipeline.get();
 }
@@ -155,14 +129,12 @@ const RoomLight& Viewport::mainLight(const View& view) const {
     return lights_.empty() ? defaultLight_ : lights_.begin()->second;
 }
 
-void Viewport::resize(Uint32 width, Uint32 height) {
+void Viewport::resize(std::uint32_t width, std::uint32_t height) {
     if (targets_.width == width && targets_.height == height) {
         return;
     }
-    targets_.color =
-        renderTarget(device_, format_, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width, height, kSamples);
-    targets_.depth = renderTarget(device_, kDepthFormat, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
-                                  width, height, kSamples);
+    targets_.color = renderTarget(device_, kColorFormat, width, height, kSamples);
+    targets_.depth = renderTarget(device_, kDepthFormat, width, height, kSamples);
     targets_.width = width;
     targets_.height = height;
 }
@@ -173,48 +145,68 @@ void Viewport::updateLights(const View& view) {
         return;
     }
     for (const auto& [room, mesh] : rooms_) {
-        lights_[room] = view.lighting->at(room, view.hour, view.camera.eye);
+        const stagekit::Vec3 eye = view.shift(room).inverse().point(view.camera.eye);
+        lights_[room] = view.lighting->at(room, view.hour, eye);
+        if (!view.outside) {
+            lights_[room].clearFog();
+        }
     }
 }
 
 void Viewport::updatePoses(const Frame& frame, const View& view) {
     for (auto& [key, actor] : actors_) {
-        actor.firstBones.clear();
+        actor.firstBody.reset();
     }
+    bodyBones_.clear();
+    groupBodies_.clear();
     const Wind& wind = mainLight(view).wind;
     std::vector<stagekit::Matrix> bones;
+    const auto addPose = [&](const std::vector<std::vector<stagekit::Matrix>>& pose) {
+        const std::size_t firstBody = bodyBones_.size();
+        for (const auto& matrices : pose) {
+            bodyBones_.push_back(static_cast<std::uint32_t>(bones.size()));
+            bones.insert(bones.end(), matrices.begin(), matrices.end());
+        }
+        return firstBody;
+    };
     for (const InstanceGroup& group : view.groups) {
+        std::size_t& firstBody = groupBodies_.emplace_back(0);
         const auto found = actors_.find(group.key);
-        if (found == actors_.end() || !found->second.firstBones.empty()) {
+        if (found == actors_.end()) {
             continue;
         }
         Actor& actor = found->second;
-        if (actor.pose.empty() || actor.data.animated()) {
-            actor.pose = actor.data.skinMatrices(view.seconds, wind);
+        if (actor.data.fits(group.bones)) {
+            firstBody = addPose(actor.data.skinMatrices(group.bones));
+            continue;
         }
-        for (const auto& matrices : actor.pose) {
-            actor.firstBones.push_back(static_cast<Uint32>(bones.size()));
-            bones.insert(bones.end(), matrices.begin(), matrices.end());
+        if (!actor.firstBody) {
+            if (actor.pose.empty() || actor.data.animated()) {
+                actor.pose = actor.data.skinMatrices(view.seconds, wind);
+            }
+            actor.firstBody = addPose(actor.pose);
         }
+        firstBody = *actor.firstBody;
     }
-    bones_.upload<stagekit::Matrix>(frame.commands, bones);
+    bones_ = frameData<stagekit::Matrix>(*frame.commands, bones, stratus::BufferUsage::Storage);
     for (auto& [room, mesh] : rooms_) {
-        if (view.rooms.contains(room)) {
-            mesh.animate(frame.commands, view.seconds);
+        if (view.rooms.contains(room) && mesh.animated()) {
+            mesh.animate(view.seconds);
+            mesh.writeVertexMaterials(*frame.commands);
         }
     }
 }
 
 void Viewport::addSky(const Frame& frame, const View& view, std::vector<Instance>& instances) {
-    if (!sky_) {
+    if (!sky_ || !view.outside) {
         return;
     }
     const SkyFrame skyFrame{mainLight(view), view.camera, view.seconds};
-    sky_->update(frame.commands, skyFrame);
+    sky_->update(*frame.commands, skyFrame);
     for (const SkyLayer& layer : sky_->layers(skyFrame)) {
         backdrop_.push_back({.mesh = layer.mesh,
                              .light = &defaultLight_.ground,
-                             .firstInstance = static_cast<Uint32>(instances.size())});
+                             .firstInstance = static_cast<std::uint32_t>(instances.size())});
         instances.push_back(layer.place);
     }
 }
@@ -222,24 +214,30 @@ void Viewport::addSky(const Frame& frame, const View& view, std::vector<Instance
 void Viewport::addRooms(const View& view) {
     for (const auto& [room, mesh] : rooms_) {
         if (view.rooms.contains(room)) {
-            draws_.push_back({.mesh = &mesh, .light = &roomLight(room).ground});
+            draws_.push_back({.mesh = &mesh, .light = &roomLight(room).ground, .room = room});
         }
     }
 }
 
 void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
-    for (const auto& [room, mesh] : solids_) {
-        if (view.solids && view.rooms.contains(room)) {
-            draws_.push_back({.mesh = &mesh,
-                              .light = &defaultLight_.ground,
-                              .firstInstance = static_cast<Uint32>(instances.size())});
+    const auto show = [&](const std::map<unsigned, Mesh>& solids) {
+        for (const auto& [room, mesh] : solids) {
+            if (view.solids && view.rooms.contains(room)) {
+                draws_.push_back({.mesh = &mesh,
+                                  .light = &defaultLight_.ground,
+                                  .room = room,
+                                  .firstInstance = static_cast<std::uint32_t>(instances.size())});
+            }
         }
-    }
+    };
+    show(solids_);
+    show(addedSolids_);
     instances.push_back({.tint = {1, 1, 1, kSurfaceMode}});
 }
 
 void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
-    for (const InstanceGroup& group : view.groups) {
+    for (std::size_t at = 0; at < view.groups.size(); ++at) {
+        const InstanceGroup& group = view.groups[at];
         const auto found = actors_.find(group.key);
         if (found == actors_.end()) {
             continue;
@@ -249,11 +247,13 @@ void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
         for (std::size_t index = 0; index < actor.meshes.size(); ++index) {
             draws_.push_back({.mesh = &actor.meshes[index],
                               .light = &groupLight(group),
-                              .firstBone = actor.firstBones[index],
+                              .room = group.room,
+                              .firstBone = bodyBones_[groupBodies_[at] + index],
+                              .visibleShapes = group.visibleShapes,
                               .skinned = isActor,
                               .actor = isActor,
-                              .firstInstance = static_cast<Uint32>(instances.size()),
-                              .instanceCount = static_cast<Uint32>(group.instances.size())});
+                              .firstInstance = static_cast<std::uint32_t>(instances.size()),
+                              .instanceCount = static_cast<std::uint32_t>(group.instances.size())});
         }
         instances.insert(instances.end(), group.instances.begin(), group.instances.end());
     }
@@ -264,8 +264,8 @@ Viewport::Draw Viewport::addBoxes(std::span<const Instance> boxes,
     const Draw out{.mesh = &box_,
                    .light = &defaultLight_.actors,
                    .actor = true,
-                   .firstInstance = static_cast<Uint32>(instances.size()),
-                   .instanceCount = static_cast<Uint32>(boxes.size())};
+                   .firstInstance = static_cast<std::uint32_t>(instances.size()),
+                   .instanceCount = static_cast<std::uint32_t>(boxes.size())};
     instances.insert(instances.end(), boxes.begin(), boxes.end());
     return out;
 }
@@ -283,99 +283,123 @@ void Viewport::buildDraws(const Frame& frame, const View& view) {
         draws_.push_back(addBoxes(view.markers, instances));
     }
     handles_ = addBoxes(view.handles, instances);
-    instances_.upload<Instance>(frame.commands, instances);
+    instances_ = frameData<Instance>(*frame.commands, instances, stratus::BufferUsage::Vertex);
 }
 
-void Viewport::bind(SDL_GPURenderPass* pass, const Draw& draw) const {
-    const std::array<SDL_GPUBufferBinding, 2> buffers{
-        {{draw.mesh->vertices(), 0}, {instances_.get(), 0}}};
-    SDL_BindGPUVertexBuffers(pass, 0, buffers.data(), buffers.size());
-    const std::array<SDL_GPUBuffer*, 2> storage{draw.mesh->vertexMaterialBuffer(), bones_.get()};
-    SDL_BindGPUVertexStorageBuffers(pass, 0, storage.data(), storage.size());
-    SDL_GPUBuffer* pixelMaterials = draw.mesh->pixelMaterialBuffer();
-    SDL_BindGPUFragmentStorageBuffers(pass, 0, &pixelMaterials, 1);
+void Viewport::writeCameras(stratus::CommandList& commands, const View& view) {
+    const auto write = [&](const CameraView& camera) {
+        const FrameVertex shared{camera.projection, camera.rows};
+        return frameData<FrameVertex>(commands, {&shared, 1}, stratus::BufferUsage::Uniform);
+    };
+    shared_ = write(view.camera);
+    roomShared_.clear();
+    for (const unsigned room : view.rooms) {
+        roomShared_[room] = write(view.camera.within(view.shift(room)));
+    }
 }
 
-void Viewport::drawMesh(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands, const Draw& draw,
-                        bool translucent) {
+void Viewport::bindLight(stratus::CommandList& commands, const LightState& light) {
+    stratus::BufferSlice& slice = lightSlices_[&light];
+    if (!slice) {
+        slice = frameData<LightState>(commands, {&light, 1}, stratus::BufferUsage::Uniform);
+    }
+    commands.setUniformBuffer(kLightSlot, slice.buffer, slice.offset);
+}
+
+void Viewport::bind(stratus::CommandList& commands, const Draw& draw) {
+    const stratus::BufferSlice& vertexMaterials = draw.mesh->vertexMaterialSlice();
+    const stratus::BufferSlice& pixelMaterials = draw.mesh->pixelMaterialSlice();
+    const auto moved = draw.room ? roomShared_.find(*draw.room) : roomShared_.end();
+    const stratus::BufferSlice& shared = moved != roomShared_.end() ? moved->second : shared_;
+    commands.setUniformBuffer(kFrameSlot, shared.buffer, shared.offset);
+    commands.setVertexBuffer(0, draw.mesh->vertices());
+    commands.setVertexBuffer(1, instances_.buffer, instances_.offset);
+    commands.setBuffer(kVertexMaterialSlot, vertexMaterials.buffer, vertexMaterials.offset);
+    commands.setBuffer(kBoneSlot, bones_.buffer, bones_.offset);
+    commands.setBuffer(kPixelMaterialSlot, pixelMaterials.buffer, pixelMaterials.offset);
+    bindLight(commands, *draw.light);
+}
+
+void Viewport::bindTextures(stratus::CommandList& commands, const Mesh& mesh,
+                            const Batch& batch) const {
+    for (std::uint32_t slot = 0; slot < batch.textures.size(); ++slot) {
+        const TextureRef& texture = batch.textures[slot];
+        const std::size_t wrapU = std::min<std::size_t>(texture.wrap[0], 2);
+        const std::size_t wrapV = std::min<std::size_t>(texture.wrap[1], 2);
+        const stratus::TextureHandle image = mesh.image(texture);
+        commands.setTexture(slot, image ? image : white_.get());
+        commands.setSampler(slot, samplers_[wrapU * 3 + wrapV].get());
+    }
+}
+
+void Viewport::drawMesh(stratus::CommandList& commands, const Draw& draw, bool translucent) {
     bool bound = false;
     for (const Batch& batch : draw.mesh->batches()) {
-        if (batch.translucent != translucent) {
+        const bool isHidden =
+            batch.shape < kShapeBits && (draw.visibleShapes >> batch.shape & 1U) == 0;
+        if (batch.translucent != translucent || isHidden) {
             continue;
         }
         if (!bound) {
-            bind(pass, draw);
-            SDL_PushGPUVertexUniformData(commands, 2, draw.light, sizeof(LightState));
-            SDL_PushGPUFragmentUniformData(commands, 1, draw.light, sizeof(LightState));
+            bind(commands, draw);
             bound = true;
         }
-        SDL_BindGPUGraphicsPipeline(pass, pipeline(batch.state));
-        std::array<SDL_GPUTextureSamplerBinding, stagekit::kTextureSlots> bindings{};
-        for (std::size_t slot = 0; slot < bindings.size(); ++slot) {
-            const TextureRef& texture = batch.textures[slot];
-            const std::size_t wrapU = std::min<std::size_t>(texture.wrap[0], 2);
-            const std::size_t wrapV = std::min<std::size_t>(texture.wrap[1], 2);
-            SDL_GPUTexture* image = draw.mesh->image(texture);
-            bindings[slot] = {image != nullptr ? image : white_.get(),
-                              samplers_[wrapU * 3 + wrapV].get()};
-        }
-        SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(), bindings.size());
-        const auto material = static_cast<Uint32>(batch.material);
-        const DrawVertex vertex{material, draw.firstBone, draw.skinned ? 1U : 0U, batch.ambient};
-        const DrawPixel pixel{material, draw.actor ? 1U : 0U};
-        SDL_PushGPUVertexUniformData(commands, 1, &vertex, sizeof(vertex));
-        SDL_PushGPUFragmentUniformData(commands, 0, &pixel, sizeof(pixel));
-        SDL_DrawGPUPrimitives(pass, static_cast<Uint32>(batch.count), draw.instanceCount,
-                              static_cast<Uint32>(batch.first), draw.firstInstance);
+        commands.setPipeline(pipeline(batch.state));
+        bindTextures(commands, *draw.mesh, batch);
+        const DrawConstants constants{static_cast<std::uint32_t>(batch.material), draw.firstBone,
+                                      draw.skinned ? 1U : 0U, batch.ambient, draw.actor ? 1U : 0U};
+        commands.setConstants(std::as_bytes(std::span(&constants, 1)));
+        commands.draw(static_cast<std::uint32_t>(batch.count), draw.instanceCount,
+                      static_cast<std::uint32_t>(batch.first), draw.firstInstance);
     }
+}
+
+void Viewport::beginPass(const Frame& frame, const View& view,
+                         const stratus::RenderPassDesc& pass) {
+    frame.commands->beginRenderPass(pass);
+    setArea(*frame.commands, view.area);
 }
 
 void Viewport::drawScene(const Frame& frame, const View& view) {
     const Float4& dome = mainLight(view).sky.dome;
     const bool dark = !sky_ && dome[0] + dome[1] + dome[2] <= 0;
-    const Float4& sky = dark ? kEmptySky : dome;
+    const Float4& sky = dark || !view.outside ? kEmptySky : dome;
     const bool resolve = view.handles.empty();
-    SDL_GPUColorTargetInfo color{};
-    color.texture = targets_.color.get();
-    color.clear_color = {sky[0], sky[1], sky[2], 1};
-    color.load_op = SDL_GPU_LOADOP_CLEAR;
-    color.store_op = resolve ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE;
-    color.resolve_texture = resolve ? frame.target : nullptr;
-    color.cycle = true;
-    const SDL_GPUDepthStencilTargetInfo depth = clearedDepth(targets_.depth.get());
-    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(frame.commands, &color, 1, &depth);
-    setArea(pass, view.area);
+    beginPass(frame, view,
+              {.target = targets_.color.get(),
+               .clearColor = {sky[0], sky[1], sky[2], 1},
+               .depthStencil = targets_.depth.get(),
+               .clearDepth = 0,
+               .resolveTarget = resolve ? frame.target : stratus::TextureHandle{}});
     for (const Draw& draw : backdrop_) {
-        drawMesh(pass, frame.commands, draw, false);
+        drawMesh(*frame.commands, draw, false);
     }
     for (const bool translucent : {false, true}) {
         for (const Draw& draw : draws_) {
-            drawMesh(pass, frame.commands, draw, translucent);
+            drawMesh(*frame.commands, draw, translucent);
         }
     }
-    SDL_EndGPURenderPass(pass);
+    frame.commands->endRenderPass();
 }
 
 void Viewport::drawHandles(const Frame& frame, const View& view) {
-    SDL_GPUColorTargetInfo color{};
-    color.texture = targets_.color.get();
-    color.load_op = SDL_GPU_LOADOP_LOAD;
-    color.store_op = SDL_GPU_STOREOP_RESOLVE;
-    color.resolve_texture = frame.target;
-    const SDL_GPUDepthStencilTargetInfo depth = clearedDepth(targets_.depth.get());
-    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(frame.commands, &color, 1, &depth);
-    setArea(pass, view.area);
-    drawMesh(pass, frame.commands, handles_, false);
-    SDL_EndGPURenderPass(pass);
+    beginPass(frame, view,
+              {.target = targets_.color.get(),
+               .clear = false,
+               .depthStencil = targets_.depth.get(),
+               .clearDepth = 0,
+               .resolveTarget = frame.target});
+    drawMesh(*frame.commands, handles_, false);
+    frame.commands->endRenderPass();
 }
 
 void Viewport::draw(const Frame& frame, const View& view) {
     resize(frame.width, frame.height);
+    lightSlices_.clear();
     updateLights(view);
     updatePoses(frame, view);
     buildDraws(frame, view);
-    const FrameVertex shared{view.camera.projection, view.camera.rows};
-    SDL_PushGPUVertexUniformData(frame.commands, 0, &shared, sizeof(shared));
+    writeCameras(*frame.commands, view);
     drawScene(frame, view);
     if (!view.handles.empty()) {
         drawHandles(frame, view);

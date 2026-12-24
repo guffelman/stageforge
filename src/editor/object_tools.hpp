@@ -54,6 +54,7 @@ private:
     [[nodiscard]] stagekit::Vec3 inView(float distance, float away) const;
     [[nodiscard]] std::string modelPath(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<const Object*> movable() const;
+    [[nodiscard]] std::vector<const Object*> replaceable() const;
     [[nodiscard]] std::optional<float> floorBelow(const Object& object) const;
     [[nodiscard]] Object facingView(Object object) const;
 

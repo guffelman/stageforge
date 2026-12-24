@@ -9,7 +9,6 @@
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "utility/json_numbers.hpp"
-#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -19,6 +18,7 @@ using nlohmann::json;
 namespace fs = std::filesystem;
 
 constexpr std::string_view kSettings = "models.json";
+constexpr std::string_view kAdded = "added_models.json";
 constexpr const char* kLight = "light";
 
 json readSettings(const fs::path& folder) {
@@ -26,7 +26,7 @@ json readSettings(const fs::path& folder) {
 }
 
 void writeSettings(const fs::path& folder, const json& settings) {
-    replaceText(folder / kSettings, settings.dump(2) + "\n");
+    stagekit::replaceText(folder / kSettings, settings.dump(2) + "\n");
 }
 
 Object readModel(const fs::path& folder, const json& in) {
@@ -44,7 +44,7 @@ Object readModel(const fs::path& folder, const json& in) {
         out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
     }
     if (fs::path(out.model).extension() == kLandExtension) {
-        out.land = std::make_shared<const Land>(readLand(safePath(folder, out.model)));
+        out.land = std::make_shared<const Land>(readLand(stagekit::safePath(folder, out.model)));
     }
     return out;
 }
@@ -56,6 +56,12 @@ json toJson(const Object& object) {
             {"position", {object.position.x, object.position.y, object.position.z}},
             {"angle", object.angle},
             {"scale", {object.scale.x, object.scale.y, object.scale.z}}};
+}
+
+void writeLandOf(const fs::path& folder, const Object& object) {
+    if (object.land) {
+        writeLand(stagekit::safePath(folder, object.model), *object.land);
+    }
 }
 
 }  // namespace
@@ -116,13 +122,43 @@ void writeOwnObjects(const fs::path& folder, const std::vector<Object>& objects)
             settings[kLight] = lightToJson(*object.light);
             continue;
         }
-        if (object.land) {
-            writeLand(safePath(folder, object.model), *object.land);
-        }
+        writeLandOf(folder, object);
         list.push_back(toJson(object));
     }
     settings["models"] = std::move(list);
     writeSettings(folder, settings);
+}
+
+std::vector<Object> readAddedModels(const fs::path& folder, const Scene& scene) {
+    std::vector<Object> out;
+    if (!fs::exists(folder / kAdded)) {
+        return out;
+    }
+    for (const json& in : json::parse(stagekit::readText(folder / kAdded))) {
+        const auto room = checkedNumber<unsigned>(in.at("room"));
+        const auto file = std::ranges::find(scene.files(), std::optional(room), &LayoutFile::room);
+        if (file == scene.files().end()) {
+            stagekit::fail("a model was added to room {}, which this stage does not have", room);
+        }
+        Object& model = out.emplace_back(readModel(folder, in));
+        model.file = static_cast<std::size_t>(file - scene.files().begin());
+    }
+    return out;
+}
+
+void writeAddedModels(const fs::path& folder, const std::vector<Object>& objects,
+                      const Scene& scene) {
+    if (objects.empty()) {
+        fs::remove(folder / kAdded);
+        return;
+    }
+    json list = json::array();
+    for (const Object& object : objects) {
+        writeLandOf(folder, object);
+        list.push_back(toJson(object));
+        list.back()["room"] = scene.files().at(object.file).room.value_or(0);
+    }
+    stagekit::replaceText(folder / kAdded, list.dump(2) + "\n");
 }
 
 }  // namespace stageforge

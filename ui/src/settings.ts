@@ -1,9 +1,10 @@
-import itemTable from "../../data/items.json";
-import table from "../../data/actor_settings.json";
+import itemTable from "../game/items.json";
+import table from "../game/actor_settings.json";
+import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
 import type {Edit, ListedObject, Triple} from "./protocol";
 
 type Word = "params" | "angleX" | "angleZ";
-type Kind = "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice";
+type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice";
 type Values = Pick<ListedObject, "name" | "params" | "angle">;
 
 export interface Setting {
@@ -16,10 +17,9 @@ export interface Setting {
 }
 
 const AXIS = {angleX: 0, angleZ: 2} as const;
-const LAST_SWITCH = 240;
 const SWITCH_LIVES: [number, string][] = [
   [128, "Saved with the game"],
-  [192, "Forgotten on leaving the area"],
+  [FIRST_ROOM_SWITCH, "Forgotten on leaving the area"],
   [224, "Forgotten a few rooms away"],
   [LAST_SWITCH, "Forgotten on leaving the room"],
 ];

@@ -1,6 +1,7 @@
 #include "editor/editor.hpp"
 
 #include <algorithm>
+#include <format>
 #include <utility>
 
 #include "stagekit/utility/error.hpp"
@@ -8,10 +9,12 @@
 
 namespace stageforge {
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects, PiecePaths pieces,
-               Animations::Play play)
-    : actorModels_(actorModels),
-      document_(loader, std::move(projects), std::move(play)),
+Editor::Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
+               std::filesystem::path previews, Animations::Play play)
+    : loader_(loader),
+      actorModels_(actorModels),
+      document_(loader, std::move(projects), std::move(previews), std::move(play)),
+      views_(document_.project().root()),
       view_(document_.scene(), actorModels),
       picker_(document_.scene(), view_),
       painter_(document_.scene(), view_),
@@ -21,7 +24,9 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, Projects projects
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
       shelf_(loader, document_, std::move(pieces)),
       pieceTool_(loader, document_, view_, shelf_),
-      landTool_(loader, document_) {}
+      landTool_(loader, document_) {
+    catalogue_.setCustomStages(document_.project().customStages());
+}
 
 IPointerTool& Editor::pointerTool() {
     switch (mode_) {
@@ -41,7 +46,43 @@ void Editor::setMode(Mode mode) {
     mode_ = mode;
 }
 
+void Editor::openProject(Project projects) {
+    keepView();
+    arriving_.reset();
+    setMode(Mode::Edit);
+    document_.setProject(std::move(projects));
+    setScene({});
+    views_ = ProjectViews(document_.project().root());
+    catalogue_.setCustomStages(document_.project().customStages());
+    shelf_.openLibrary();
+}
+
+bool Editor::openLast() {
+    const std::string last =
+        views_.stage().empty() ? document_.project().info().open : views_.stage();
+    if (last.empty()) {
+        return false;
+    }
+    open(last);
+    return true;
+}
+
+StageView Editor::stageView() const {
+    return view_.showsAsset() ? beforeModel_ : navigator_.stageView();
+}
+
+void Editor::keepView() {
+    if (document_.isOpen()) {
+        views_.keep(scene().stage(), stageView());
+    }
+    if (document_.project().isSaved()) {
+        views_.write();
+    }
+}
+
 void Editor::open(const std::string& stage) {
+    closeModel();
+    keepView();
     arriving_.reset();
     pointerTool().reset();
     document_.open(stage);
@@ -59,15 +100,68 @@ void Editor::follow(const stagekit::ExitRecord& exit) {
 }
 
 std::string Editor::create() {
-    const std::string name = document_.projects().create();
+    const std::string name = document_.project().createStage();
+    catalogue_.setCustomStages(document_.project().customStages());
     open(name);
     return name;
+}
+
+void Editor::show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose) {
+    if (const SceneView::Pose* shown = view_.pose(id); shown != nullptr && shown->heard == pose) {
+        return;
+    }
+    SceneView::Pose next{pose, {}};
+    for (const stagekit::LiveModel& model : pose->models) {
+        const std::string& key =
+            next.keys.emplace_back(std::format("{}#{}", model.archive, model.entry));
+        if (!view_.hasModel(key)) {
+            loader_.requestFile(key, model.archive, model.entry);
+        }
+    }
+    view_.setPose(id, std::move(next));
+}
+
+void Editor::playClip(const GameFile& clip) {
+    Animations& animations = document_.animations();
+    const std::string key = selection_.modelKey();
+    animations.play(key, clip);
+    const bool isUsual =
+        animations.find(key)->defaultClip == clip && !animations.swaps().contains(clip);
+    const Object* object = selection_.object();
+    view_.preview(object != nullptr && !isUsual ? std::optional(object->id) : std::nullopt);
+}
+
+void Editor::openModel(const GameFile& file) {
+    setMode(Mode::Edit);
+    if (!view_.showsAsset()) {
+        beforeModel_ = navigator_.stageView();
+    }
+    document_.models().open(file);
+}
+
+void Editor::closeModel() {
+    document_.models().close();
+    if (view_.showsAsset()) {
+        view_.showAsset(false);
+        navigator_.goTo(beforeModel_);
+    }
+}
+
+void Editor::showModel(const ActorData& model) {
+    if (!document_.models().isOpen()) {
+        return;
+    }
+    if (document_.models().details() == nullptr) {
+        navigator_.camera().frame(model.bounds);
+    }
+    view_.showAsset(true);
 }
 
 void Editor::receive(LoadEvent event) {
     const Overloaded handler{
         [&](Scene& scene) { setScene(std::move(scene)); },
         [&](StageBuilt& built) { setCustomStage(built); },
+        [&](AddedBuilt& built) { view_.setAdded(*built.added); },
         [&](RoomData& room) { view_.addRoom(std::move(room)); },
         [&](ActorData& actor) { addActor(actor); },
         [&](ClipList& list) { document_.animations().setClipList(list); },
@@ -76,13 +170,31 @@ void Editor::receive(LoadEvent event) {
         [&](PiecePicked& picked) { pieceTool_.show(picked); },
         [&](PieceMade& piece) { tools_.addPiece(piece); },
         [&](ModelBuilt& built) { view_.addModel(built.model); },
+        [&](PackCopied& copied) {
+            if (copied.project == document_.project().root()) {
+                document_.files().addPack(copied.pack);
+            }
+        },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
-        [&](StageList&) { shelf_.drawMissing(); },
-        [](ActorList&) {},
+        [&](StageList& list) {
+            catalogue_.setStages(std::move(list.names));
+            shelf_.drawMissing();
+        },
+        [&](ActorList& list) { catalogue_.setActors(std::move(list.actors)); },
+        [&](ModelList& list) { catalogue_.setModels(std::move(list.files)); },
+        [&](ModelOpened& opened) { document_.models().show(opened); },
+        [&](EditedFile& edited) { document_.models().setBuilt(edited); },
+        [&](SoundList& list) { catalogue_.setSounds(std::move(list.names)); },
+        [&](SoundMade& made) { document_.sounds().show(made); },
+        [&](SoundCopied& copied) { document_.sounds().useSource(copied); },
+        [&](SourceMade& made) { document_.models().useSource(made); },
         [](ArrivalList&) {},
         [](SkyData&) {},
         [&](SkyTaken& sky) { tools_.setLight(std::move(sky.light)); },
-        [&](StageFinished&) { shelf_.drawMissing(); },
+        [&](StageFinished&) {
+            view_.placeRooms();
+            shelf_.drawMissing();
+        },
         [](LoadFailed&) {},
     };
     std::visit(handler, event);
@@ -96,6 +208,8 @@ void Editor::setScene(Scene scene) {
     document_.loadChanges();
     if (arriving_ && document_.isOpen()) {
         navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
+    } else if (const StageView* view = views_.find(document_.scene().stage())) {
+        navigator_.goTo(*view);
     } else {
         navigator_.goToStart();
     }
@@ -111,6 +225,10 @@ void Editor::setCustomStage(const StageBuilt& built) {
 }
 
 void Editor::addActor(const ActorData& actor) {
+    if (actor.key == kAssetKey) {
+        showModel(actor);
+        return;
+    }
     view_.addActor(actor);
     if (const ActorModel* model = actorModels_.byKey(actor.key)) {
         document_.animations().addActor(*model, actor);

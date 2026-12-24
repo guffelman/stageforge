@@ -6,7 +6,6 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/replace_file.hpp"
 
 namespace stageforge {
 namespace {
@@ -45,7 +44,7 @@ void writeLand(const std::filesystem::path& file, const Land& land) {
             out.put<float>(share);
         }
     }
-    replaceFile(file, out.take());
+    stagekit::replaceFile(file, out.take());
 }
 
 std::string freeLandFile(const Scene& scene, const std::vector<Object>& added) {

@@ -24,9 +24,9 @@ struct SkyLayer {
 
 class Sky {
 public:
-    Sky(SDL_GPUDevice* device, const SkyData& data);
+    Sky(stratus::Device& device, const SkyData& data);
 
-    void update(SDL_GPUCommandBuffer* commands, const SkyFrame& frame);
+    void update(stratus::CommandList& commands, const SkyFrame& frame);
     [[nodiscard]] std::vector<SkyLayer> layers(const SkyFrame& frame) const;
 
 private:

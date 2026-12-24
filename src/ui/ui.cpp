@@ -1,36 +1,77 @@
 #include "ui/ui.hpp"
 
 #include <creact/creact_sdl.h>
+#include <creact_stratus/creact_stratus.h>
 #include <creact/modules/browser_layout.hpp>
 #include <creact/modules/svg_raster.hpp>
 
 #include <array>
 #include <utility>
 
+#include "render/gpu.hpp"
 #include "stagekit/utility/error.hpp"
+#include "ui/desktop.hpp"
 #include "ui/menus.hpp"
 
 namespace stageforge {
 
-Ui::Ui(SDL_Window* window, SDL_GPUDevice* device, Editor& editor, Playtest& playtest,
-       const std::filesystem::path& interface, const std::filesystem::path& pictures)
+Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
+       LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
+       const std::filesystem::path& interface, const UiAssets::Folders& pictures,
+       const std::filesystem::path& shaders)
     : window_(window),
+      editor_(editor),
       assets_(interface, pictures),
-      feed_(editor, playtest, [this](const std::string& event) { host_->pushEvent(event); }),
-      commands_(window, editor, playtest, feed_),
-      menus_(makeMenus(editor, playtest)),
+      feed_([this](const std::string& event) { host_->pushEvent(event); }),
+      commands_([this](const std::string& problem) { feed_.say(problem, true); }),
+      picker_(window),
+      session_(editor, playtest, liveMod, feed_, recent),
+      menus_(makeMenus(editor, playtest, pace)),
       menuBar_(makeMenuBar(window, menus_, [this](const MenuItem& item) { run(item); })) {
-    if (menuBar_ == nullptr) {
-        feed_.drawMenus(menus_);
-    }
+    addTopics(playtest, live, pace);
+    const std::u8string cache = shaders.u8string();
+    creact_stratus::configure({.shaderCacheDirectory = {cache.begin(), cache.end()}});
     openHost(device, interface);
 }
 
-void Ui::openHost(SDL_GPUDevice* device, const std::filesystem::path& interface) {
+void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
+    commands_.add("ready", [this](const nlohmann::json&) { session_.start(); });
+    commands_.add("ui/fatal-error",
+                  [](const nlohmann::json& in) { SDL_Log("interface: %s", in.dump().c_str()); });
+    addProjects(ports_, editor_, playtest, session_);
+    addView(ports_, editor_, pace, area_);
+    addObjects(ports_, editor_);
+    addStages(ports_, editor_, session_);
+    addBuilding(ports_, editor_);
+    addPieces(ports_, editor_);
+    addAnimations(ports_, editor_);
+    addModels(ports_, editor_);
+    addSounds(ports_, editor_, player_);
+    addScripts(ports_, editor_, playtest);
+    addShaders(ports_, editor_);
+    addFiles(ports_, editor_);
+    addPacks(ports_, editor_);
+    addPlay(ports_, editor_, playtest, live, session_);
+    addSaves(ports_, playtest.saves());
+    addOptions(ports_, playtest);
+    addLive(ports_, playtest, live);
+    if (menuBar_ == nullptr) {
+        feed_.watch([this] { return menusMessage(menus_); });
+    }
+}
+
+void Ui::drop(const SDL_DropEvent& event) {
+    if (!picker_.take(event)) {
+        dropFile(ports_, editor_, event.data);
+    }
+}
+
+void Ui::openHost(stratus::Device& device, const std::filesystem::path& interface) {
+    creact_stratus_register();
     creact::Host::CreateInfo info;
     info.nativeWindow = window_;
-    info.nativeDevice = device;
-    info.backend = CREACT_RENDER_BACKEND_SDL3GPU;
+    info.nativeDevice = &device;
+    info.backend = CREACT_RENDER_BACKEND_EXTERNAL;
     SDL_GetWindowSize(window_, &info.logicalWidth, &info.logicalHeight);
     info.deviceScale = SDL_GetWindowPixelDensity(window_);
     info.assetsRoot = interface.string();
@@ -38,10 +79,12 @@ void Ui::openHost(SDL_GPUDevice* device, const std::filesystem::path& interface)
     info.router = this;
     info.availableModules = {creact::browserLayout(), creact::svgRaster()};
     info.conventions.colorScheme = CREACT_COLOR_SCHEME_DARK;
+    readLanguages(info.conventions);
     host_ = std::make_unique<creact::Host>(std::move(info));
     if (!host_->ok()) {
         stagekit::fail("interface: {}", host_->lastError());
     }
+    connectClipboard(*host_);
     host_->setCursorSink([](creact_cursor shape) { creact_sdl_set_cursor(shape); });
     host_->setTextInputSink([this](bool active, float x, float y, float w, float h, float) {
         setTyping(active, {static_cast<int>(x), static_cast<int>(y), static_cast<int>(w),
@@ -93,7 +136,8 @@ void Ui::tick(float seconds) {
 }
 
 void Ui::draw(const Frame& frame) {
-    host_->renderInto(frame.commands, frame.target, static_cast<int>(frame.width),
+    creact_stratus::Target target{frame.target, kColorFormat};
+    host_->renderInto(frame.commands, &target, static_cast<int>(frame.width),
                       static_cast<int>(frame.height));
 }
 

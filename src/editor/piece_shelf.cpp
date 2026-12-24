@@ -6,12 +6,20 @@
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
+namespace {
+
+constexpr std::string_view kPieces = "pieces of the game";
+constexpr std::string_view kLibrary = "pieces.json";
+
+}  // namespace
 
 PieceShelf::PieceShelf(Loader& loader, const Document& document, PiecePaths paths)
     : loader_(loader),
       document_(document),
       pictures_(std::move(paths.pictures)),
-      library_(paths.builtIn, document.projects().root() / "pieces.json") {}
+      library_(paths.builtIn, document.project().root() / kLibrary) {}
+
+void PieceShelf::openLibrary() { library_.openOwn(document_.project().root() / kLibrary); }
 
 std::filesystem::path PieceShelf::pictureFile(const Piece& piece) const {
     return pictures_ / (piece.fileName() + ".png");
@@ -29,8 +37,19 @@ void PieceShelf::keep(Piece piece) {
 
 void PieceShelf::place(const std::string& title) {
     const Piece& piece = library_.get(title);
-    document_.requireCustom(title);
-    loader_.makePiece(piece, document_.folder() / "models" / (piece.fileName() + kPieceExtension));
+    document_.requireOpen();
+    const auto file = document_.folder() / "models" / (piece.fileName() + kPieceExtension);
+    loader_.ask(kPieces,
+                [piece, file](const GameWork& work) { work.send(work.pieces.make(piece, file)); });
+}
+
+void PieceShelf::draw(const Piece& piece) {
+    loader_.ask(kPieces, [piece, picture = pictureFile(piece)](const GameWork& work) {
+        if (!std::filesystem::exists(picture)) {
+            work.pieces.draw(piece, picture);
+        }
+        work.announce(PieceDrawn{});
+    });
 }
 
 void PieceShelf::drawMissing() {
@@ -40,7 +59,7 @@ void PieceShelf::drawMissing() {
     for (const auto* pieces : {&library_.own(), &library_.builtIn()}) {
         for (const Piece& piece : *pieces) {
             if (!picture(piece) && loader_.claim(pictureFile(piece).string())) {
-                loader_.drawPiece(piece, pictureFile(piece));
+                draw(piece);
             }
         }
     }

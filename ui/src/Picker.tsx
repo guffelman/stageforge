@@ -1,5 +1,6 @@
 import {useMemo, useState} from "react";
 
+import {matcher} from "./filter";
 import Icon from "./Icon";
 import List from "./List";
 import Search from "./Search";
@@ -15,27 +16,32 @@ interface Props {
   options: readonly Option[];
   chosen?: string;
   onPick: (key: string) => void;
+  onOpen?: () => void;
 }
 
 const SEARCHED = 12;
 
-export default function Picker({value, options, chosen, onPick}: Props) {
+export default function Picker({value, options, chosen, onPick, onOpen}: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const words = search.trim().toLowerCase();
-  const shown = useMemo(
-    () => options.filter(({key, title}) => `${key} ${title}`.toLowerCase().includes(words)),
-    [options, words],
-  );
+  const shown = useMemo(() => {
+    const matches = matcher(search);
+    return options.filter(({key, title}) => matches(`${key} ${title}`));
+  }, [options, search]);
   const pick = (key: string) => {
     setOpen(false);
     setSearch("");
     onPick(key);
   };
 
+  const toggle = () => {
+    if (!open) onOpen?.();
+    setOpen(!open);
+  };
+
   return (
     <div className="picker">
-      <div className="picked" onClick={() => setOpen(!open)}>
+      <div className="picked" onClick={toggle}>
         <span className="line-name">{value}</span>
         <div className="grow" />
         <Icon name={open ? "closed" : "open"} size={9} />

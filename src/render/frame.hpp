@@ -1,14 +1,16 @@
 #pragma once
 
-#include <SDL3/SDL.h>
+#include <cstdint>
+
+#include "stratus/stratus.h"
 
 namespace stageforge {
 
 struct Frame {
-    SDL_GPUCommandBuffer* commands = nullptr;
-    SDL_GPUTexture* target = nullptr;
-    Uint32 width = 0;
-    Uint32 height = 0;
+    stratus::CommandList* commands = nullptr;
+    stratus::TextureHandle target;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
 };
 
 struct Area {

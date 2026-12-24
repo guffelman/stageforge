@@ -1,9 +1,12 @@
 #pragma once
 
 #include <array>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "editor/catalogue.hpp"
 #include "editor/document.hpp"
 #include "editor/handles.hpp"
 #include "editor/land_tool.hpp"
@@ -12,7 +15,8 @@
 #include "editor/picker.hpp"
 #include "editor/piece_shelf.hpp"
 #include "editor/piece_tool.hpp"
-#include "editor/projects.hpp"
+#include "editor/project.hpp"
+#include "editor/project_views.hpp"
 #include "editor/scene_painter.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
@@ -31,17 +35,28 @@ inline constexpr std::array<std::string_view, 3> kModeNames{"edit", "pieces", "l
 
 class Editor {
 public:
-    Editor(Loader& loader, const ActorModels& actorModels, Projects projects, PiecePaths pieces,
-           Animations::Play play);
+    Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
+           std::filesystem::path previews, Animations::Play play);
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
+    void show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose);
+    void playClip(const GameFile& clip);
+    void openModel(const GameFile& file);
+    void closeModel();
+    void clearPoses() { view_.clearPoses(); }
+    void hide(std::set<ObjectId> objects) { view_.hide(std::move(objects)); }
+    void openProject(Project projects);
+    [[nodiscard]] bool openLast();
+    void keepView();
+    [[nodiscard]] StartPoint startPoint() const { return navigator_.startPoint(stageView()); }
     void open(const std::string& stage);
     void follow(const stagekit::ExitRecord& exit);
     std::string create();
     void receive(LoadEvent event);
     void setMode(Mode mode);
 
+    [[nodiscard]] ProjectViews& views() { return views_; }
     [[nodiscard]] Document& document() { return document_; }
     [[nodiscard]] Navigator& navigator() { return navigator_; }
     [[nodiscard]] Selection& selection() { return selection_; }
@@ -50,6 +65,7 @@ public:
     [[nodiscard]] PieceTool& pieceTool() { return pieceTool_; }
     [[nodiscard]] LandTool& landTool() { return landTool_; }
     [[nodiscard]] PieceShelf& shelf() { return shelf_; }
+    [[nodiscard]] const Catalogue& catalogue() const { return catalogue_; }
     [[nodiscard]] Mode mode() const { return mode_; }
     [[nodiscard]] bool canPick() const { return document_.isOpen() && !document_.isCustom(); }
     [[nodiscard]] IPointerTool& pointerTool();
@@ -58,12 +74,16 @@ public:
     [[nodiscard]] const ScenePainter& painter() const { return painter_; }
 
 private:
+    [[nodiscard]] StageView stageView() const;
     void setScene(Scene scene);
     void setCustomStage(const StageBuilt& built);
     void addActor(const ActorData& actor);
+    void showModel(const ActorData& model);
 
+    Loader& loader_;
     const ActorModels& actorModels_;
     Document document_;
+    ProjectViews views_;
     SceneView view_;
     Picker picker_;
     ScenePainter painter_;
@@ -74,8 +94,10 @@ private:
     PieceShelf shelf_;
     PieceTool pieceTool_;
     LandTool landTool_;
+    Catalogue catalogue_;
     Mode mode_ = Mode::Edit;
     std::optional<Arrival> arriving_;
+    StageView beforeModel_;
 };
 
 }  // namespace stageforge

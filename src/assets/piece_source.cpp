@@ -2,7 +2,7 @@
 
 #include "scene/game_stage.hpp"
 #include "stagekit/preview/renderer.hpp"
-#include "utility/replace_file.hpp"
+#include "stagekit/utility/files.hpp"
 
 namespace stageforge {
 namespace {
@@ -72,7 +72,7 @@ PieceData PieceSource::read(const Piece& piece) {
 PieceMade PieceSource::make(const Piece& piece, const std::filesystem::path& file) {
     const PieceData data = read(piece);
     std::filesystem::create_directories(file.parent_path());
-    replaceFile(file, writePiece(data));
+    stagekit::replaceFile(file, writePiece(data));
     const stagekit::Vec3 size = room(piece.stage, piece.room).bounds(piece.parts).size();
     return {piece.title, file, stagekit::length(size), !data.collision.triangles.empty()};
 }

@@ -1,65 +1,107 @@
 .inspector {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
 }
 
-.empty {
-  padding: 14px;
-  color: var(--quiet);
-}
-
 .subject {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 8px;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+}
+
+.subject-about {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.subject-title {
+  overflow: hidden;
+  color: var(--strong);
+  font-size: var(--title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section {
   flex-shrink: 0;
+  border-top: 1px solid var(--gap);
 }
 
 .section-head {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 12px 0 8px;
+  color: var(--strong);
   background: var(--raised);
   font-weight: 600;
   cursor: pointer;
 }
 
+.section-head:hover {
+  background: var(--control);
+}
+
 .section-body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px;
+  gap: 6px;
+  padding: 8px 12px 12px;
 }
 
-.label {
-  width: 70px;
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.row-label {
+  width: 78px;
+  flex-shrink: 0;
+  padding-top: 5px;
   color: var(--quiet);
+  overflow-wrap: anywhere;
 }
 
-.pair {
+.row-value {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+.triple,
+.value {
   display: flex;
   align-items: center;
-  min-height: 22px;
-}
-
-.triple {
-  display: flex;
   gap: 4px;
 }
 
-.known {
-  padding: 0 10px 6px;
+.value {
+  gap: 8px;
+  min-height: 24px;
+}
+
+.value .link {
+  align-self: center;
+}
+
+.note {
+  padding: 0 12px 10px;
   color: var(--quiet);
+  font-size: var(--small);
 }
 
 .path {
@@ -67,16 +109,54 @@
 }
 
 .problem {
-  color: #e98a80;
+  color: var(--error);
   overflow-wrap: anywhere;
 }
 
-.setting {
-  color: var(--quiet);
-}
-
-.value {
+.live-field {
   display: flex;
   align-items: center;
   gap: 6px;
+  height: 22px;
+}
+
+.live-field .line-name {
+  flex: 1;
+}
+
+.live-field .input {
+  flex: none;
+  width: 104px;
+  height: 20px;
+}
+
+.picture-row {
+  display: flex;
+  gap: 10px;
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--divide);
+  border-radius: var(--corner);
+}
+
+.picture-preview {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  background: var(--field);
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+.picture-about {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+
+.of-most {
+  width: 62px;
+  color: var(--quiet);
 }

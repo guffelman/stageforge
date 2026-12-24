@@ -25,7 +25,25 @@ inline constexpr std::string_view kModelList = "MODL";
 inline constexpr std::string_view kLightList = "LIGHT";
 inline constexpr std::string_view kExitList = "SCLS";
 inline constexpr std::string_view kSpawnList = "PLYR";
+inline constexpr std::string_view kActorList = "ACTR";
 inline constexpr std::string_view kScaledList = "SCOB";
+inline constexpr std::string_view kRoomPointList = "RPPN";
+inline constexpr std::string_view kStagePointList = "PPNT";
+
+struct SavedPlace {
+    stagekit::Vec3 position;
+    std::array<std::int16_t, 3> angle{};
+    stagekit::Vec3 offset;
+    bool operator==(const SavedPlace&) const = default;
+};
+
+struct PathSpot {
+    std::size_t path = 0;
+    std::size_t point = 0;
+    std::size_t pointCount = 0;
+    bool closed = false;
+    bool operator==(const PathSpot&) const = default;
+};
 
 struct Object {
     ObjectId id = 0;
@@ -44,14 +62,21 @@ struct Object {
     std::shared_ptr<const StageLight> light;
     std::string script;
     std::optional<stagekit::ExitRecord> exit;
+    std::optional<PathSpot> path;
+    std::optional<SavedPlace> saved;
+    bool onlyInGame = false;
 
     [[nodiscard]] bool isSpawn() const { return tag == kSpawnList; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
     [[nodiscard]] bool isLight() const { return tag == kLightList; }
     [[nodiscard]] bool isExitRow() const { return tag == kExitList; }
+    [[nodiscard]] bool isPathPoint() const {
+        return tag == kRoomPointList || tag == kStagePointList;
+    }
     [[nodiscard]] bool isOwn() const { return isModel() || isLight(); }
     [[nodiscard]] bool isFixed() const { return isExitRow() || isLight(); }
     [[nodiscard]] stagekit::Placement placement() const;
+    [[nodiscard]] Object asSaved() const;
     bool operator==(const Object&) const = default;
 };
 
@@ -87,6 +112,7 @@ public:
 
     void add(Object object);
     void replace(const std::vector<Object>& before, const std::vector<Object>& after);
+    void leaveGame();
 
 private:
     std::string stage_;

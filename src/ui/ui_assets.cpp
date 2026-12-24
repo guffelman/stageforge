@@ -3,18 +3,19 @@
 #include <utility>
 
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
 
 namespace stageforge {
 
-UiAssets::UiAssets(std::filesystem::path interface, std::filesystem::path pictures)
+UiAssets::UiAssets(std::filesystem::path interface, Folders pictures)
     : interface_(std::move(interface)), pictures_(std::move(pictures)) {}
 
 std::filesystem::path UiAssets::pathOf(const std::string& name) const {
-    if (name.starts_with(kPictureFolder)) {
-        return safePath(pictures_, name.substr(kPictureFolder.size()));
+    const std::size_t slash = name.find('/');
+    if (const auto found = pictures_.find(name.substr(0, slash));
+        slash != std::string::npos && found != pictures_.end()) {
+        return stagekit::safePath(found->second, name.substr(slash + 1));
     }
-    return safePath(interface_, name);
+    return stagekit::safePath(interface_, name);
 }
 
 bool UiAssets::exists(const std::string& name) const {

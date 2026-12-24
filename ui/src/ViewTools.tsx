@@ -1,11 +1,13 @@
 import Icon, {COLORS, type IconName} from "./Icon";
-import type {EditorState, Send, Tool} from "./protocol";
+import type {Mode, Send, Tool} from "./protocol";
+import Rooms from "./Rooms";
+import {useLatest} from "./store";
 import {Tip, useTip} from "./Tip";
 
-const TOOLS: [Tool, string][] = [
-  ["move", "Move (1)"],
-  ["turn", "Turn (2)"],
-  ["scale", "Scale (3)"],
+const TOOLS: {tool: Tool; title: string; keys: string}[] = [
+  {tool: "move", title: "Move", keys: "1"},
+  {tool: "turn", title: "Turn", keys: "2"},
+  {tool: "scale", title: "Scale", keys: "3"},
 ];
 const SURFACES = [
   ["#ff4038", "Invisible wall"],
@@ -17,39 +19,57 @@ const SURFACES = [
   ["#e6d278", "Link walks through"],
 ] as const;
 
-interface Props {
-  state: EditorState;
-  send: Send;
+interface ToolButton {
+  icon: IconName;
+  title: string;
+  keys?: string;
+  on: boolean;
+  onClick: () => void;
 }
 
-export default function ViewTools({state, send}: Props) {
+export default function ViewTools({send}: {send: Send}) {
+  const {mode, tool: current, canPick, canShape, solids, paths} = useLatest("state");
   const {tip, tipProps} = useTip();
-  const button = (name: IconName, text: string, on: boolean, click: () => void) => (
-    <button key={name} {...tipProps(text)} className={on ? "strip-button active" : "strip-button"} onClick={click}>
-      <Icon name={name} size={18} color={COLORS.white} />
+  const turnMode = (next: Mode) => () => send({type: "mode", mode: mode === next ? "edit" : next});
+  const button = ({icon, title, keys, on, onClick}: ToolButton) => (
+    <button key={icon} {...tipProps(title, keys)} className={on ? "view-button active" : "view-button"} onClick={onClick}>
+      <Icon name={icon} size={15} color={on ? COLORS.white : COLORS.text} />
     </button>
   );
 
   return (
     <>
-      <div className="strip">
-        {TOOLS.map(([tool, text]) =>
-          button(tool, text, state.mode === "edit" && tool === state.tool, () => send({type: "tool", tool})),
+      <div className="view-bar">
+        <div className="view-group">
+          {TOOLS.map(({tool, title, keys}) =>
+            button({icon: tool, title, keys, on: mode === "edit" && tool === current, onClick: () => send({type: "tool", tool})}),
+          )}
+        </div>
+        {(canPick || canShape) && (
+          <div className="view-group">
+            {canShape &&
+              button({icon: "stage", title: "Shape the land", keys: "L", on: mode === "land", onClick: turnMode("land")})}
+            {canPick &&
+              button({
+                icon: "piece",
+                title: "Pick pieces for your own stages",
+                keys: "P",
+                on: mode === "pieces",
+                onClick: turnMode("pieces"),
+              })}
+          </div>
         )}
-        {(state.canPick || state.canShape) && <div className="gap" />}
-        {state.canShape &&
-          button("stage", "Shape the land (L)", state.mode === "land", () =>
-            send({type: "mode", mode: state.mode === "land" ? "edit" : "land"}),
-          )}
-        {state.canPick &&
-          button("piece", "Pick pieces for your own stages (P)", state.mode === "pieces", () =>
-            send({type: "mode", mode: state.mode === "pieces" ? "edit" : "pieces"}),
-          )}
+        <Rooms send={send} />
+        <div className="grow" />
+        <div className="view-group">
+          {button({icon: "solid", title: "Show what is solid", keys: "B", on: solids, onClick: () => send({type: "solids"})})}
+          {button({icon: "path", title: "Show paths", on: paths, onClick: () => send({type: "paths"})})}
+        </div>
       </div>
-      {state.solids && (
+      {solids && (
         <div className="legend">
           {SURFACES.map(([color, meaning]) => (
-            <div key={meaning} className="hint">
+            <div key={meaning} className="legend-row">
               <div className="dot" style={{background: color}} />
               <span>{meaning}</span>
             </div>

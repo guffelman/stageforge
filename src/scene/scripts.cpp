@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <tuple>
 
 #include "stagekit/utility/files.hpp"
 #include "utility/safe_path.hpp"
@@ -11,10 +12,23 @@ namespace {
 
 namespace fs = std::filesystem;
 
+void createOnce(const fs::path& file, std::string_view text) {
+    if (!fs::exists(file)) {
+        fs::create_directories(file.parent_path());
+        stagekit::writeText(file, text);
+    }
+}
+
 }  // namespace
 
+void sortPlaces(std::vector<stagekit::ScriptPlace>& places) {
+    std::ranges::stable_sort(places, {}, [](const stagekit::ScriptPlace& place) {
+        return std::tuple(place.script, place.position.x, place.position.y, place.position.z);
+    });
+}
+
 fs::path scriptFile(const fs::path& folder, std::string_view name) {
-    return safePath(folder / "scripts", std::string(name) + ".luau");
+    return stagekit::safePath(folder / "scripts", std::string(name) + ".luau");
 }
 
 std::vector<std::string> scriptsIn(const fs::path& folder) {
@@ -43,11 +57,11 @@ std::string createScript(const fs::path& folder, const std::string& title, std::
 }
 
 void createStageScript(const fs::path& folder, std::string_view text) {
-    const fs::path file = scriptFile(folder, kStageScript);
-    if (!fs::exists(file)) {
-        fs::create_directories(folder / "scripts");
-        stagekit::writeText(file, text);
-    }
+    createOnce(scriptFile(folder, kStageScript), text);
+}
+
+void createActorScript(const fs::path& folder, const std::string& actor, std::string_view text) {
+    createOnce(scriptFile(folder, actor), text);
 }
 
 }  // namespace stageforge

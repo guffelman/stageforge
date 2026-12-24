@@ -63,7 +63,40 @@ void Navigator::goToRoom(unsigned room) {
     }
 }
 
+void Navigator::goTo(const StageView& view) {
+    const bool known = std::ranges::any_of(
+        scene_.files(), [&](const LayoutFile& file) { return file.room == view.room; });
+    (void)view_.enter(std::nullopt);
+    view_.setRoom(known ? view.room : std::nullopt);
+    view_.setLayer(view.layer);
+    camera_.place(view.eye, view.yaw, view.pitch);
+    hour_ = view.hour;
+}
+
+StageView Navigator::stageView() const {
+    Camera camera = camera_;
+    if (!view_.rooms().current()) {
+        camera.move(view_.rooms().shift(std::nullopt).inverse());
+    }
+    return {.eye = camera.eye(),
+            .yaw = camera.yaw(),
+            .pitch = camera.pitch(),
+            .hour = hour_,
+            .room = view_.rooms().current(),
+            .layer = view_.layer()};
+}
+
+void Navigator::enterSelected() {
+    const Object* object = selection_.object();
+    if (object != nullptr && !view_.rooms().current()) {
+        camera_.move(view_.enter(view_.roomOf(*object)));
+    }
+}
+
 void Navigator::showRoom(std::optional<unsigned> room) {
+    if (room) {
+        camera_.move(view_.enter(room));
+    }
     view_.setRoom(room);
     deselectHidden();
 }
@@ -101,15 +134,21 @@ void Navigator::frameSelected() {
     }
 }
 
-StartPoint Navigator::startPoint() const {
+StartPoint Navigator::startPoint(const StageView& from) const {
     StartPoint out;
-    out.layer = view_.layer().value_or(0);
-    out.hour = hour_;
-    const Ray down{camera_.eye(), {0, -1, 0}};
+    out.layer = from.layer.value_or(0);
+    out.hour = from.hour;
+    Camera camera;
+    camera.place(from.eye, from.yaw, from.pitch);
+    if (!from.room) {
+        camera.move(view_.rooms().shift(std::nullopt));
+    }
+    const Ray down{camera.eye(), {0, -1, 0}};
     if (const auto below = picker_.ground(down)) {
         out.room = below->room;
-        out.position = down.origin + down.direction * below->distance;
-        const Vec3 forward = camera_.forward();
+        const stagekit::Matrix inside = view_.rooms().shift(below->room).inverse();
+        out.position = inside.point(down.at(below->distance));
+        const Vec3 forward = inside.direction(camera.forward());
         out.facing = stagekit::normalized(Vec3{forward.x, 0, forward.z});
         return out;
     }

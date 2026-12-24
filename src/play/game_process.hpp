@@ -6,9 +6,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "play/framework.hpp"
+#include "stagekit/framework/framework.hpp"
 
 namespace stageforge {
 
@@ -16,10 +17,16 @@ class GameProcess {
 public:
     enum class State { Stopped, Starting, Playing, Stopping };
 
-    void start(const IFramework& framework, Launch next);
+    void start(const stagekit::IFramework& framework, stagekit::Launch next);
     void stop();
     void update();
+    void noteArrival();
+    void addProblem(const std::string& text);
+    [[nodiscard]] std::vector<stagekit::LogLine> takeLines() { return std::exchange(lines_, {}); }
 
+    [[nodiscard]] bool running() const {
+        return state_ == State::Starting || state_ == State::Playing;
+    }
     [[nodiscard]] State state() const { return state_; }
     [[nodiscard]] const std::vector<std::string>& problems() const { return problems_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
@@ -28,14 +35,14 @@ private:
     void launch();
     void readLog();
     void setState(State state);
-    void addProblem(const std::string& text);
 
-    const IFramework* framework_ = nullptr;
-    std::optional<Launch> next_;
+    const stagekit::IFramework* framework_ = nullptr;
+    std::optional<stagekit::Launch> next_;
     std::filesystem::path log_;
     std::streamoff read_ = 0;
     std::string partial_;
     std::vector<std::string> problems_;
+    std::vector<stagekit::LogLine> lines_;
     State state_ = State::Stopped;
     unsigned revision_ = 0;
     std::unique_ptr<stagekit::Process> process_;

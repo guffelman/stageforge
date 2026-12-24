@@ -1,0 +1,127 @@
+#include "ui/session.hpp"
+
+#include <nlohmann/json.hpp>
+#include <utility>
+
+namespace stageforge {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+void Session::use(Project project) {
+    editor_.openProject(std::move(project));
+    playtest_.setProject(editor_.document().project().playFolder());
+    asking_ = false;
+    feed_.send({{"type", "recent"}, {"projects", nullptr}, {"first", false}});
+    recent_.note(editor_.document().project());
+    restoresTab_ = true;
+    feed_.setLoading(false);
+    tellProblems();
+    if (editor_.openLast()) {
+        feed_.setLoading(true);
+    } else {
+        feed_.show("game/stages");
+    }
+}
+
+void Session::createProject(const fs::path& path) {
+    use(editor_.document().project().create(path));
+}
+
+void Session::openProject(const fs::path& path) { use(editor_.document().project().at(path)); }
+
+void Session::copyProject(const fs::path& path) {
+    editor_.keepView();
+    use(editor_.document().project().copyTo(path));
+}
+
+void Session::editProject(const json& in) {
+    stagekit::ModInfo mod = editor_.document().project().info().mod;
+    mod.name = in.value("name", mod.name);
+    mod.author = in.value("author", mod.author);
+    mod.version = in.value("version", mod.version);
+    editor_.document().setMod(mod, playtest_.framework());
+    recent_.note(editor_.document().project());
+}
+
+void Session::leaveOut() {
+    const std::string stage = editor_.scene().stage();
+    editor_.document().leaveOut(playtest_.framework());
+    feed_.say(stage + " is out of the mod until you save it again. Its files are still here");
+}
+
+void Session::save() {
+    liveMod_.save();
+    editor_.keepView();
+    recent_.note(editor_.document().project());
+    feed_.say("Saved, the mod is in " + editor_.document().modFolder().string());
+}
+
+void Session::quit(const json& in) {
+    quitting_ = mayStopGame(in);
+    if (quitting_) {
+        editor_.keepView();
+    }
+}
+
+bool Session::mayLeave(const json& in) {
+    if (!editor_.document().unsaved()) {
+        return true;
+    }
+    const auto wanted = in.find("save");
+    if (wanted == in.end()) {
+        feed_.confirm(in, "unsaved");
+        return false;
+    }
+    if (wanted->get<bool>()) {
+        save();
+    }
+    return true;
+}
+
+bool Session::mayStopGame(const json& in) {
+    if (!playtest_.game().running() || in.value("sure", false)) {
+        return true;
+    }
+    feed_.confirm(in, "running");
+    return false;
+}
+
+void Session::showRecent() const {
+    json projects = json::array();
+    for (const fs::path& path : recent_.paths()) {
+        projects.push_back(
+            {{"name", path.stem().string()}, {"path", path.string()}, {"there", fs::exists(path)}});
+    }
+    feed_.send({{"type", "recent"}, {"projects", std::move(projects)}, {"first", asking_}});
+}
+
+void Session::start() {
+    stage_.clear();
+    feed_.start();
+    if (asking_) {
+        showRecent();
+    }
+}
+
+void Session::showStage() {
+    if (stage_ == editor_.scene().stage()) {
+        return;
+    }
+    stage_ = editor_.scene().stage();
+    if (editor_.document().isOpen()) {
+        const std::string kept = editor_.views().tab();
+        feed_.show(std::exchange(restoresTab_, false) && !kept.empty() ? kept : "game/basics");
+    }
+}
+
+void Session::tellProblems() {
+    for (const std::string& problem :
+         {editor_.shelf().library().problem(), editor_.views().problem()}) {
+        if (!problem.empty()) {
+            feed_.say(problem, true);
+        }
+    }
+}
+
+}  // namespace stageforge

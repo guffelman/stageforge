@@ -8,8 +8,8 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "utility/hash.hpp"
 #include "utility/json_numbers.hpp"
-#include "utility/replace_file.hpp"
 #include "utility/safe_path.hpp"
 
 namespace stageforge {
@@ -50,15 +50,19 @@ std::vector<Piece> readPieces(const fs::path& file) {
 }  // namespace
 
 std::string Piece::fileName() const {
-    std::uint64_t hash = 0xCBF29CE484222325;
-    for (const char letter : toJson({{}, stage, room, parts}).dump()) {
-        hash = (hash ^ static_cast<unsigned char>(letter)) * 0x100000001B3;
-    }
-    return std::format("{}_{:016x}", plainName(title, "piece"), hash);
+    return std::format("{}_{:016x}", plainName(title, "piece"),
+                       Hash().add(toJson({{}, stage, room, parts}).dump()).value());
 }
 
-PieceLibrary::PieceLibrary(const fs::path& builtIn, fs::path own)
-    : file_(std::move(own)), builtIn_(readPieces(builtIn)) {
+PieceLibrary::PieceLibrary(const fs::path& builtIn, fs::path own) : builtIn_(readPieces(builtIn)) {
+    openOwn(std::move(own));
+}
+
+void PieceLibrary::openOwn(fs::path file) {
+    file_ = std::move(file);
+    own_.clear();
+    problem_.clear();
+    ++revision_;
     try {
         own_ = readPieces(file_);
     } catch (const std::exception& error) {
@@ -111,7 +115,7 @@ void PieceLibrary::save() {
     for (const Piece& piece : own_) {
         out.push_back(toJson(piece));
     }
-    replaceText(file_, out.dump() + "\n");
+    stagekit::replaceText(file_, out.dump() + "\n");
     ++revision_;
 }
 

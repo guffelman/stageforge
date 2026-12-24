@@ -31,6 +31,7 @@ public:
     [[nodiscard]] const Piece& get(const std::string& title) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] const std::string& problem() const { return problem_; }
+    void openOwn(std::filesystem::path file);
     void keep(Piece piece);
     void remove(const std::string& title);
 

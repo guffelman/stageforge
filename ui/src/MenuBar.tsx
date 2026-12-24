@@ -1,13 +1,10 @@
 import {useState} from "react";
 
-import type {Menu, Send} from "./protocol";
+import type {Send} from "./protocol";
+import {useLatest} from "./store";
 
-interface Props {
-  menus: Menu[];
-  send: Send;
-}
-
-export default function MenuBar({menus, send}: Props) {
+export default function MenuBar({send}: {send: Send}) {
+  const {menus} = useLatest("menus");
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="menu-bar">

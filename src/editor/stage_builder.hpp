@@ -17,13 +17,13 @@ public:
 
     void clear();
     void setStage(const std::filesystem::path& folder, const StageBuilt& built);
+    void setGameStage(const std::filesystem::path& folder);
     void rebuildIfChanged();
     void watch();
 
-    [[nodiscard]] bool active() const { return stage_ != nullptr; }
-    [[nodiscard]] std::string title() const { return stage_->stage.title(); }
+    [[nodiscard]] bool isCustom() const { return stage_ != nullptr; }
     void save() const;
-    [[nodiscard]] std::map<std::string, stagekit::Bytes> files();
+    [[nodiscard]] std::map<std::string, stagekit::Bytes> files(const Scene& saved);
 
 private:
     [[nodiscard]] std::vector<Object> ownObjects() const;
@@ -33,6 +33,7 @@ private:
     const Scene& scene_;
     std::filesystem::path folder_;
     std::shared_ptr<const CustomStage> stage_;
+    bool inGameStage_ = false;
     std::vector<Object> built_;
     FileTimes times_;
     StageCache cache_;

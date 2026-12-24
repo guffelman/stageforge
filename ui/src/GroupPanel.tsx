@@ -1,7 +1,10 @@
-import Icon, {COLORS} from "./Icon";
+import {COLORS} from "./Icon";
+import KindDot from "./KindDot";
 import {KIND_NAMES, KINDS} from "./kinds";
 import type {ListedObject, Send} from "./protocol";
 import Section from "./Section";
+import SelectionActions from "./SelectionActions";
+import Subject from "./Subject";
 
 interface Props {
   objects: ListedObject[];
@@ -12,21 +15,16 @@ export default function GroupPanel({objects, send}: Props) {
   const counts = KINDS.map((kind) => ({kind, count: objects.filter((object) => object.kind === kind).length}));
   return (
     <div className="inspector">
-      <div className="subject">
-        <span className="grow strong">{`${objects.length} selected`}</span>
-        <button className="tool-button" onClick={() => send({type: "duplicate"})}>
-          <Icon name="copy" />
-        </button>
-        <button className="tool-button" onClick={() => send({type: "remove"})}>
-          <Icon name="remove" color={COLORS.remove} />
-        </button>
-      </div>
+      <Subject icon="actor" color={COLORS.actor} title={`${objects.length} selected`} note="Move, turn and scale them together">
+        <SelectionActions send={send} />
+      </Subject>
       <Section title="Details">
         {counts
           .filter(({count}) => count > 0)
           .map(({kind, count}) => (
-            <div key={kind} className="pair">
-              <span className="grow quiet">{count === 1 ? KIND_NAMES[kind].one : KIND_NAMES[kind].many}</span>
+            <div key={kind} className="value">
+              <KindDot kind={kind} />
+              <span className="grow">{count === 1 ? KIND_NAMES[kind].one : KIND_NAMES[kind].many}</span>
               <span>{count}</span>
             </div>
           ))}

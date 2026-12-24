@@ -4,3 +4,4 @@ node_modules/
 ui/dist/
 /stages/
 __pycache__/
+ui/game/

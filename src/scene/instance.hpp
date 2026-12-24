@@ -1,8 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
+
+#include "stagekit/utility/math.hpp"
 
 namespace stageforge {
 
@@ -10,6 +14,9 @@ namespace stageforge {
 inline constexpr float kSolidMode = 2;
 inline constexpr float kWireMode = 3;
 inline constexpr float kSurfaceMode = 4;
+
+inline constexpr std::uint64_t kAllShapes = ~std::uint64_t{0};
+inline constexpr std::size_t kShapeBits = 64;
 
 struct Instance {
     std::array<float, 12> place{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -26,6 +33,8 @@ struct InstanceGroup {
     unsigned room = 0;
     std::vector<Instance> instances;
     LightKind light = LightKind::Actor;
+    std::span<const stagekit::Matrix> bones{};
+    std::uint64_t visibleShapes = kAllShapes;
 };
 
 }  // namespace stageforge

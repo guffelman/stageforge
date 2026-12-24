@@ -1,8 +1,11 @@
 import {useState} from "react";
 
+import {COLORS} from "./Icon";
 import {stageTitle} from "./names";
 import type {Send} from "./protocol";
+import Row from "./Row";
 import Section from "./Section";
+import Subject from "./Subject";
 import TextField from "./TextField";
 
 interface Props {
@@ -16,14 +19,16 @@ export default function PiecePanel({stage, parts, send}: Props) {
   const name = title || `${stageTitle(stage)} piece`;
   return (
     <div className="inspector">
-      <Section title="Pick a piece">
+      <Subject icon="piece" color={COLORS.stage} title="Pick a piece" note={stageTitle(stage)} />
+      <Section title="Piece">
         <span className="quiet">
           Click a tree, a house or a rock. Click more of it to add what is missing, or a lit part to leave it out
         </span>
         {parts > 0 && (
           <>
-            <span className="setting">Name</span>
-            <TextField value={name} onCommit={setTitle} />
+            <Row label="Name">
+              <TextField value={name} onCommit={setTitle} />
+            </Row>
             <div className="actions">
               <button className="action primary" onClick={() => send({type: "keepPiece", title: name})}>
                 Keep it

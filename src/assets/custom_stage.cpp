@@ -4,7 +4,6 @@
 #include "assets/solid_mesh.hpp"
 #include "assets/stage_file.hpp"
 #include "scene/layout_patch.hpp"
-#include "stagekit/stage/hidden_faces.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -31,7 +30,13 @@ void setLight(const fs::path& folder, const StageLight& light, SkyCache& skies, 
     out.stage.setEnvironment(stagekit::makeEnvironment(light.day, out.sky->files));
 }
 
-void place(const CustomModel& model, const Object& object, stagekit::Room& room) {
+}  // namespace
+
+const stagekit::Collision& CustomStage::collision() const {
+    return stage.rooms().front().collision();
+}
+
+void placeModel(const CustomModel& model, const Object& object, stagekit::Room& room) {
     const stagekit::Matrix matrix = object.placement().matrix();
     stagekit::Scene scene = model.scene;
     for (stagekit::SceneObject& part : scene.objects) {
@@ -40,12 +45,6 @@ void place(const CustomModel& model, const Object& object, stagekit::Room& room)
     }
     scene.addTo(room);
     room.addCollisionAt(model.collision(object.use), matrix);
-}
-
-}  // namespace
-
-const stagekit::Collision& CustomStage::collision() const {
-    return stage.rooms().front().collision();
 }
 
 FileTimes modelTimes(const fs::path& folder, const std::vector<Object>& objects) {
@@ -74,7 +73,7 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& object
                 continue;
             }
             const auto loaded = cache.models.load(folder, object);
-            place(*loaded, object, room);
+            placeModel(*loaded, object, room);
             out.models[modelKey(object.model)] = loaded;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());
@@ -83,11 +82,7 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& object
     if (room.spawns().empty()) {
         room.addSpawn({});
     }
-    std::vector<const stagekit::Model*> drawn;
-    for (const stagekit::ModelBatch& batch : room.models()) {
-        drawn.push_back(&batch.model());
-    }
-    out.solid = solidMesh(room.collision(), stagekit::findHiddenFaces(room.collision(), drawn));
+    out.solid = solidMesh(room);
     return out;
 }
 

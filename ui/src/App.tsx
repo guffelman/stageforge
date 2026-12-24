@@ -1,101 +1,115 @@
-import {useMemo} from "react";
+import {useEffect, useState} from "react";
 
-import AssetBrowser, {TABS} from "./AssetBrowser";
+import {ASSETS, BOTTOM_TABS, tabOf} from "./bottomTabs";
+import Confirm from "./Confirm";
 import Dock, {TAB_HEIGHT} from "./Dock";
+import {PLAYER} from "./groups";
 import {useLayout} from "./layout";
-import LeaveDialog from "./LeaveDialog";
+import LinkPanel from "./LinkPanel";
+import LiveBar from "./LiveBar";
 import MenuBar from "./MenuBar";
-import Rooms from "./Rooms";
+import ModelPanel from "./ModelPanel";
+import type {Send} from "./protocol";
+import RecentProjects from "./RecentProjects";
 import SceneTree from "./SceneTree";
 import SelectBox from "./SelectBox";
 import SidePanel from "./SidePanel";
 import Splitter from "./Splitter";
 import StatusBar from "./StatusBar";
+import {keepFolder, useEditorMessages, useGoTo, useLatest, useSend} from "./store";
 import Toolbar from "./Toolbar";
-import {useEditor} from "./useEditor";
 import ViewTools from "./ViewTools";
 
-const SCENE_TABS = [{key: "scene", title: "Scene"}];
-const INSPECTOR_TABS = [{key: "inspector", title: "Inspector"}];
+const SCENE_TABS = [{key: "scene", title: "Scene", icon: "scene" as const}];
+type SideTab = "inspector" | "link";
+const INSPECTOR_TAB = {key: "inspector" as const, title: "Inspector", icon: "inspector" as const};
+const LINK_TAB = {key: "link" as const, title: "Link", icon: "person" as const};
+const MODEL_TABS = [{key: "inspector" as const, title: "Model", icon: "actor" as const}];
 
-const sortedUnique = (values: (number | null)[]) =>
-  [...new Set(values)].filter((value) => value !== null).sort((a, b) => a - b);
+function SideDock({width, send}: {width: number; send: Send}) {
+  const {model} = useLatest("model");
+  const {selected} = useLatest("state");
+  const {status} = useLatest("player");
+  const {connected} = useLatest("live");
+  const [side, setSide] = useState<SideTab>("inspector");
+  const selectedId = selected?.id;
+  const selectedPlayer = selected?.name === PLAYER;
+  useEffect(() => {
+    if (selectedId !== undefined) setSide(selectedPlayer ? "link" : "inspector");
+  }, [selectedId, selectedPlayer]);
+
+  if (model !== null) {
+    return (
+      <Dock tabs={MODEL_TABS} style={{width}}>
+        <ModelPanel key={`${model.archive}/${model.file}`} model={model} send={send} />
+      </Dock>
+    );
+  }
+  const player = connected ? status : null;
+  return (
+    <Dock
+      tabs={player === null ? [INSPECTOR_TAB] : [INSPECTOR_TAB, LINK_TAB]}
+      active={player === null ? "inspector" : side}
+      onPick={setSide}
+      style={{width}}
+    >
+      {player !== null && side === "link" ? <LinkPanel status={player} send={send} /> : <SidePanel send={send} />}
+    </Dock>
+  );
+}
+
+function BottomDock({width, height, send}: {width: number; height: number; send: Send}) {
+  const place = useLatest("place");
+  const goTo = useGoTo();
+  const {key: tab, Panel} = tabOf(place);
+  const folder = useLatest("folder");
+  const {scriptUnsaved} = useLatest("state");
+  useEffect(() => {
+    if (tab === ASSETS.key && place !== ASSETS.key) keepFolder(place);
+  }, [tab, place]);
+  return (
+    <Dock
+      tabs={BOTTOM_TABS}
+      active={tab}
+      marked={scriptUnsaved ? "script" : undefined}
+      onPick={(next) => goTo(next === ASSETS.key ? folder : next)}
+      style={{height}}
+    >
+      <Panel width={width} height={height - TAB_HEIGHT} send={send} />
+    </Dock>
+  );
+}
 
 export default function App() {
-  const {
-    stage, objects, places, actors, pieces, state, clips, scripts, play, loading, message, leaving, setLeaving, send,
-    menus, tab, setTab,
-  } = useEditor();
-  const layout = useLayout(send, menus.length > 0);
-
-  const {selected, layer} = state;
-  const layers = useMemo(() => sortedUnique(objects.map(({layer: own}) => own)), [objects]);
-  const rooms = useMemo(() => sortedUnique(objects.map(({room}) => room)), [objects]);
-  const shown = useMemo(
-    () => objects.filter(({layer: own}) => layer === null || own === null || own === layer),
-    [objects, layer],
-  );
-  const {left, right, bottom, view} = layout;
-
+  useEditorMessages();
+  const send = useSend();
+  const {menus} = useLatest("menus");
+  const {model} = useLatest("model");
+  const {active: loading} = useLatest("loading");
+  const {width, left, right, bottom, view, ...layout} = useLayout(send, menus.length > 0);
   return (
     <div className="app">
-      {menus.length > 0 && <MenuBar menus={menus} send={send} />}
-      <Toolbar
-        stage={stage}
-        state={state}
-        layers={layers}
-        play={play}
-        send={send}
-      />
+      {menus.length > 0 && <MenuBar send={send} />}
+      <Toolbar send={send} />
       <div className="middle">
         <Dock tabs={SCENE_TABS} style={{width: left}}>
-          <SceneTree
-            stage={stage}
-            objects={shown}
-            selected={selected}
-            chosen={state.chosen}
-            height={view.height - TAB_HEIGHT}
-            send={send}
-          />
+          <SceneTree width={left} height={view.height - TAB_HEIGHT} send={send} />
         </Dock>
         <Splitter axis="x" size={left} direction={1} onResize={layout.setLeft} />
         <div className="view">
-          <ViewTools state={state} send={send} />
-          <Rooms stage={stage} rooms={rooms} shown={state.room} send={send} />
-          <SelectBox box={state.box} width={view.width} height={view.height} />
+          {model === null && <ViewTools send={send} />}
+          <LiveBar send={send} />
+          <SelectBox width={view.width} height={view.height} />
           {loading && <span className="view-note">Loading rooms...</span>}
         </div>
         <Splitter axis="x" size={right} direction={-1} onResize={layout.setRight} />
-        <Dock tabs={INSPECTOR_TABS} style={{width: right}}>
-          <SidePanel
-            stage={stage}
-            state={state}
-            objects={objects}
-            places={places}
-            clips={clips}
-            scripts={scripts}
-            play={play}
-            send={send}
-          />
-        </Dock>
+        <SideDock width={right} send={send} />
       </div>
       <Splitter axis="y" size={bottom} direction={-1} onResize={layout.setBottom} />
-      <Dock tabs={TABS} active={tab} onPick={setTab} style={{height: bottom}}>
-        <AssetBrowser
-          tab={tab}
-          stage={stage}
-          places={places}
-          actors={actors}
-          pieces={pieces}
-          width={layout.width}
-          height={bottom - TAB_HEIGHT}
-          send={send}
-        />
-      </Dock>
-      <StatusBar message={message} />
-      {leaving !== null && (
-        <LeaveDialog stage={stage} command={leaving} send={send} onClose={() => setLeaving(null)} />
-      )}
+      <BottomDock width={width} height={bottom} send={send} />
+      <StatusBar />
+      <RecentProjects send={send} />
+      <Confirm send={send} />
     </div>
   );
 }

@@ -1,10 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#include "draw.glsl"
 #include "light.glsl"
-
-#ifndef STORAGE
-#define STORAGE 8
-#endif
 
 layout(location = 0) in vec3 coords[8];
 layout(location = 8) in vec4 raster0;
@@ -23,13 +20,24 @@ struct PixelMaterial {
     uvec4 stages[16];
 };
 
-layout(set = 2, binding = 0) uniform sampler2D images[8];
-layout(std430, set = 2, binding = STORAGE) readonly buffer Materials { PixelMaterial materials[]; };
+layout(set = 0, binding = 0) uniform texture2D image0;
+layout(set = 0, binding = 1) uniform texture2D image1;
+layout(set = 0, binding = 2) uniform texture2D image2;
+layout(set = 0, binding = 3) uniform texture2D image3;
+layout(set = 0, binding = 4) uniform texture2D image4;
+layout(set = 0, binding = 5) uniform texture2D image5;
+layout(set = 0, binding = 6) uniform texture2D image6;
+layout(set = 0, binding = 7) uniform texture2D image7;
+layout(set = 1, binding = 0) uniform sampler wrap0;
+layout(set = 1, binding = 1) uniform sampler wrap1;
+layout(set = 1, binding = 2) uniform sampler wrap2;
+layout(set = 1, binding = 3) uniform sampler wrap3;
+layout(set = 1, binding = 4) uniform sampler wrap4;
+layout(set = 1, binding = 5) uniform sampler wrap5;
+layout(set = 1, binding = 6) uniform sampler wrap6;
+layout(set = 1, binding = 7) uniform sampler wrap7;
+layout(std430, set = 2, binding = 2) readonly buffer Materials { PixelMaterial materials[]; };
 
-layout(set = 3, binding = 0) uniform Draw {
-    uint materialIndex;
-    uint isActor;
-};
 layout(set = 3, binding = 1) uniform Light { LightState light; };
 
 layout(location = 0) out vec4 outColor;
@@ -59,14 +67,14 @@ vec4 sampleMap(uint map, uint coord) {
     }
     vec2 at = coord < 8u ? coords[coord].xy / coords[coord].z : vec2(0.0);
     switch (map) {
-        case 0u: return texture(images[0], at);
-        case 1u: return texture(images[1], at);
-        case 2u: return texture(images[2], at);
-        case 3u: return texture(images[3], at);
-        case 4u: return texture(images[4], at);
-        case 5u: return texture(images[5], at);
-        case 6u: return texture(images[6], at);
-        default: return texture(images[7], at);
+        case 0u: return texture(sampler2D(image0, wrap0), at);
+        case 1u: return texture(sampler2D(image1, wrap1), at);
+        case 2u: return texture(sampler2D(image2, wrap2), at);
+        case 3u: return texture(sampler2D(image3, wrap3), at);
+        case 4u: return texture(sampler2D(image4, wrap4), at);
+        case 5u: return texture(sampler2D(image5, wrap5), at);
+        case 6u: return texture(sampler2D(image6, wrap6), at);
+        default: return texture(sampler2D(image7, wrap7), at);
     }
 }
 

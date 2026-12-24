@@ -46,6 +46,7 @@ struct CameraView {
     std::array<std::array<float, 4>, 3> rows{};
     stagekit::Vec3 eye;
 
+    [[nodiscard]] CameraView within(const stagekit::Matrix& place) const;
     [[nodiscard]] std::optional<ScreenPoint> project(const stagekit::Vec3& point) const;
 };
 
@@ -56,13 +57,16 @@ public:
     void dolly(float amount);
     void changeSpeed(float steps);
     void frame(const stagekit::Bounds& bounds);
+    void shift(const stagekit::Vec3& by) { eye_ = eye_ + by; }
     void place(const stagekit::Vec3& eye, float yaw, float pitch);
+    void move(const stagekit::Matrix& by);
 
     [[nodiscard]] bool gliding() const;
     [[nodiscard]] const stagekit::Vec3& eye() const { return eye_; }
+    [[nodiscard]] float yaw() const { return yaw_; }
+    [[nodiscard]] float pitch() const { return pitch_; }
     [[nodiscard]] stagekit::Vec3 forward() const;
     [[nodiscard]] stagekit::Vec3 right() const;
-    [[nodiscard]] float speed() const { return speed_; }
     [[nodiscard]] CameraView view(float aspect) const;
     [[nodiscard]] Ray ray(float x, float y, float aspect) const;
 

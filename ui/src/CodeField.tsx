@@ -1,0 +1,94 @@
+import type {CrElement} from "@getcreact/creact";
+import {useEffect, useRef, useState} from "react";
+
+import {INDENT, tokensOf} from "./luau";
+
+const LINE = 18;
+const LETTER = 7.23;
+const GUTTER = 46;
+const OVERSCAN = 8;
+const EDGE = 24;
+
+export interface Caret {
+  at: number;
+  moved: boolean;
+}
+
+interface Props {
+  text: string;
+  problemLine: number | null;
+  height: number;
+  caret: {current: Caret};
+  onChange: (text: string) => void;
+}
+
+export default function CodeField({text, problemLine, height, caret, onChange}: Props) {
+  const [top, setTop] = useState(0);
+  const box = useRef<CrElement>(null);
+  const field = useRef<CrElement>(null);
+  const lines = text.split("\n");
+  const longest = lines.reduce((most, line) => Math.max(most, line.length), 0);
+  const first = Math.max(0, Math.floor(top / LINE) - OVERSCAN);
+  const last = Math.ceil((top + height) / LINE) + OVERSCAN;
+  const size = {height: Math.max(height - EDGE, lines.length * LINE + EDGE), width: Math.max(600, longest * LETTER + 80)};
+
+  useEffect(() => {
+    if (!caret.current.moved || field.current === null) return;
+    const {at} = caret.current;
+    field.current.focus();
+    field.current.setSelectionRange(at, at);
+    caret.current = {at, moved: false};
+  });
+  useEffect(() => {
+    if (problemLine !== null && box.current !== null) box.current.scrollTop = Math.max(0, problemLine * LINE - height / 2);
+  }, [problemLine]);
+
+  const insert = (added: string, start: number, end: number) => {
+    caret.current = {at: start + added.length, moved: true};
+    onChange(text.slice(0, start) + added + text.slice(end));
+  };
+
+  return (
+    <div ref={box} className="code-box" style={{height}} onScroll={({scrollTop}) => setTop(scrollTop)}>
+      <div className="code-page" style={{height: size.height, width: size.width + GUTTER, minWidth: "100%"}}>
+        {lines.slice(first, last).map((line, index) => {
+          const number = first + index + 1;
+          return (
+            <div key={number} className={number === problemLine ? "code-line wrong" : "code-line"} style={{top: (number - 1) * LINE}}>
+              <span className="code-number" style={{width: GUTTER - 12}}>{number}</span>
+              <pre className="code-text">
+                {tokensOf(line).map((token, at) => (
+                  <span key={at} style={{color: token.color}}>{token.text}</span>
+                ))}
+              </pre>
+            </div>
+          );
+        })}
+        <textarea
+          ref={field}
+          className="code-field"
+          style={{left: GUTTER, width: size.width, height: size.height}}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+          onSelect={() => {
+            const at = field.current?.selectionStart ?? null;
+            if (at !== null && !caret.current.moved) caret.current = {at, moved: false};
+          }}
+          onKeyDown={(event) => {
+            const {selectionStart, selectionEnd} = field.current ?? {selectionStart: null, selectionEnd: null};
+            if (selectionStart === null || selectionEnd === null) return;
+            if (event.key === "Tab") {
+              event.preventDefault();
+              insert(INDENT, selectionStart, selectionEnd);
+            }
+            if (event.key === "Enter") {
+              const line = text.slice(text.lastIndexOf("\n", selectionStart - 1) + 1, selectionStart);
+              event.preventDefault();
+              insert(`\n${/^\s*/.exec(line)?.[0] ?? ""}`, selectionStart, selectionEnd);
+            }
+          }}
+        />
+      </div>
+    </div>
+  );
+}

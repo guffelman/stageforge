@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
+
+#include "stagekit/stage/daylight.hpp"
 
 namespace stageforge {
 namespace {
@@ -188,6 +191,13 @@ Palette defaultPalette() {
 
 }  // namespace
 
+void RoomLight::clearFog() {
+    for (LightState* light : {&ground, &actors, &grass}) {
+        light->fogStart = std::numeric_limits<float>::max();
+        light->fogEnd = std::numeric_limits<float>::max();
+    }
+}
+
 const Palette& Lighting::palette(unsigned room, std::size_t time) const {
     static const Palette kDefault = defaultPalette();
     const auto& roomLayers = environment_.roomLayers;
@@ -211,7 +221,7 @@ Palette Lighting::paletteAt(unsigned room, float daytime) const {
 }
 
 std::size_t timeOfDay(float hour) {
-    const float daytime = hour * kDegreesPerHour;
+    const float daytime = hour * stagekit::kDegreesPerHour;
     const Span& span = spanAt(daytime);
     return daytime < (span.from + span.to) / 2 ? span.first : span.last;
 }
@@ -239,7 +249,7 @@ std::array<Lamp, 8> Lighting::lampsAt(unsigned room, float daytime, const Palett
 }
 
 RoomLight Lighting::at(unsigned room, float hour, const Vec3& eye) const {
-    const float daytime = std::fmod(hour * kDegreesPerHour, 360.0F);
+    const float daytime = std::fmod(hour * stagekit::kDegreesPerHour, 360.0F);
     const Palette palette = paletteAt(room, daytime);
     const auto found = environment_.settings.find(room);
     const RoomSettings settings =

@@ -68,6 +68,13 @@ void Camera::place(const Vec3& eye, float yaw, float pitch) {
     velocity_ = {};
 }
 
+void Camera::move(const stagekit::Matrix& by) {
+    const Vec3 side = by.direction(right());
+    eye_ = by.point(eye_);
+    velocity_ = by.direction(velocity_);
+    yaw_ = std::atan2(-side.z, side.x);
+}
+
 // Reversed depth with no far plane: 1 is near, 0 is infinitely far.
 CameraView Camera::view(float aspect) const {
     const Vec3 x = right();
@@ -89,6 +96,24 @@ CameraView Camera::view(float aspect) const {
     out.projection[3 * 4 + 2] = kNear;
     out.rows = {{{x.x, x.y, x.z, 0}, {y.x, y.y, y.z, 0}, {-z.x, -z.y, -z.z, 0}}};
     out.eye = eye_;
+    return out;
+}
+
+CameraView CameraView::within(const stagekit::Matrix& place) const {
+    CameraView out = *this;
+    out.eye = place.inverse().point(eye);
+    for (std::size_t column = 0; column < 4; ++column) {
+        const Vec3 axis = place.column(column);
+        for (std::size_t row = 0; row < 4; ++row) {
+            const float origin = column == 3 ? projection[12 + row] : 0;
+            out.projection[column * 4 + row] = projection[row] * axis.x +
+                                               projection[4 + row] * axis.y +
+                                               projection[8 + row] * axis.z + origin;
+        }
+        for (std::size_t row = 0; column < 3 && row < rows.size(); ++row) {
+            out.rows[row][column] = stagekit::dot({rows[row][0], rows[row][1], rows[row][2]}, axis);
+        }
+    }
     return out;
 }
 

@@ -28,6 +28,7 @@ public:
     void setStage(Task task);
     void setDraft(Task task);
     void addQuery(Task task);
+    void addProjectWork(Task task);
     void addModel(Task task);
     void cancel();
     void stop();
@@ -45,6 +46,11 @@ public:
     [[nodiscard]] unsigned request() const { return request_; }
 
 private:
+    struct Waiting {
+        LoadEvent event;
+        bool outlivesStage = false;
+    };
+
     [[nodiscard]] bool pending() const;
 
     std::function<void()> wake_;
@@ -53,9 +59,10 @@ private:
     Task stage_;
     Task draft_;
     std::deque<Task> queries_;
+    std::deque<Task> projectWork_;
     std::vector<Task> models_;
     std::set<std::string> claimed_;
-    std::vector<LoadEvent> events_;
+    std::vector<Waiting> waiting_;
     std::atomic<unsigned> request_ = 0;
     std::atomic<bool> stopping_ = false;
     bool working_ = false;
