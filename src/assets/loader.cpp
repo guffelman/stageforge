@@ -324,6 +324,7 @@ void Loader::openDisc(const fs::path& disc) {
             game_ = std::make_unique<GameData>(disc);
             pieces_ = std::make_unique<PieceSource>(*game_);
             queue_.announce(StageList{stageNames(game_->disc())});
+            queue_.announce(SoundList{musicOf(game_->disc())});
             return;
         } catch (const std::exception& error) {
             hasGame_ = false;

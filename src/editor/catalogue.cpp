@@ -27,6 +27,11 @@ void Catalogue::setModels(std::vector<GameFile> files) {
     ++revision_;
 }
 
+void Catalogue::setSounds(std::vector<std::string> names) {
+    sounds_ = std::move(names);
+    ++revision_;
+}
+
 const Object& Catalogue::actor(const std::string& name) const {
     const auto found = std::ranges::find_if(
         actors_, [&](const ActorEntry& entry) { return entry.sample.name == name; });

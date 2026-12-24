@@ -103,7 +103,7 @@ export interface OpenScript extends ScriptFile {
 
 export interface ProjectAsset {
   path: string;
-  kind: "model" | "picture" | "motion";
+  kind: "model" | "picture" | "motion" | "sound";
 }
 
 export interface ShaderFile {
@@ -179,6 +179,26 @@ export interface ModelDetails extends GameFile {
   source: string;
   pictures: ModelPicture[];
   materials: ModelMaterial[];
+}
+
+export interface SoundEdit {
+  from: number;
+  to: number;
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  loops: boolean;
+  loopFrom: number;
+}
+
+export interface OpenSound extends SoundEdit {
+  name: string;
+  source: string;
+  changed: boolean;
+  seconds: number;
+  peaks: number[];
+  loudest: number;
+  problem: string;
 }
 
 export interface EditorState {
@@ -314,6 +334,9 @@ export type Event =
   | {type: "pieces"; pieces: Piece[]}
   | {type: "models"; files: GameFile[]}
   | {type: "model"; model: ModelDetails | null; changed: string[]}
+  | {type: "sounds"; names: string[]}
+  | {type: "sound"; sound: OpenSound | null; changed: string[]}
+  | {type: "heard"; at: number | null}
   | {type: "scene"; stage: string; objects: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
@@ -366,6 +389,10 @@ export type Command =
   | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
   | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>}
+  | {type: "openSound"; name: string}
+  | {type: "loadSound" | "exportSound" | "restoreSound" | "stopSound"}
+  | {type: "playSound"; at: number}
+  | ({type: "editSound"} & Partial<SoundEdit>)
   | {type: "setNumber"; name: string; value: number}
   | {type: "setItem"; slot: number; item: number}
   | {type: "transform"}

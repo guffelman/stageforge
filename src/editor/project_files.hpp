@@ -13,7 +13,7 @@
 
 namespace stageforge {
 
-enum class AssetKind { Model, Picture, Motion };
+enum class AssetKind { Model, Picture, Motion, Sound };
 
 [[nodiscard]] std::string_view nameOf(AssetKind kind);
 [[nodiscard]] std::string typesOf(std::initializer_list<AssetKind> kinds);

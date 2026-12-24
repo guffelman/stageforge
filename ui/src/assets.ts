@@ -2,7 +2,7 @@ import type {IconName} from "./Icon";
 import type {Command, GameFile} from "./protocol";
 import type {TreeNode} from "./treeNodes";
 
-export type AssetKind = "stage" | "actor" | "model" | "picture" | "motion" | "piece" | "shape" | "script" | "shader";
+export type AssetKind = "stage" | "actor" | "model" | "picture" | "motion" | "sound" | "piece" | "shape" | "script" | "shader";
 
 export interface Action {
   title: string;

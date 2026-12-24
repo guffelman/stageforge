@@ -1,0 +1,61 @@
+.sound-body {
+  padding: 10px 10px 0;
+}
+
+.sound-controls {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 10px;
+}
+
+.sound-controls .value {
+  flex: 1;
+  max-width: 260px;
+}
+
+.waveform {
+  position: relative;
+  overflow: hidden;
+  background: var(--field);
+  border-radius: var(--corner);
+}
+
+.waveform-out {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--cut);
+}
+
+.waveform-heard {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--strong);
+}
+
+.waveform-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  gap: 3px;
+  padding: 0 4px;
+  cursor: ew-resize;
+}
+
+.waveform-marker.last {
+  flex-direction: row-reverse;
+}
+
+.waveform-line {
+  width: 2px;
+  height: 100%;
+}
+
+.waveform-title {
+  font-size: 10px;
+  white-space: nowrap;
+}

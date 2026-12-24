@@ -30,6 +30,9 @@ constexpr auto kExtensions = std::to_array<std::pair<std::string_view, AssetKind
     {".fbx", AssetKind::Motion},
     {".bvh", AssetKind::Motion},
     {".bck", AssetKind::Motion},
+    {".wav", AssetKind::Sound},
+    {".mp3", AssetKind::Sound},
+    {".flac", AssetKind::Sound},
 });
 
 void copyNew(const fs::path& from, const fs::path& to) {
@@ -64,6 +67,7 @@ std::string_view nameOf(AssetKind kind) {
         case AssetKind::Model: return "model";
         case AssetKind::Picture: return "picture";
         case AssetKind::Motion: return "motion";
+        case AssetKind::Sound: return "sound";
     }
     return {};
 }
@@ -181,7 +185,7 @@ void ProjectFiles::addFolder(const std::string& parent, const std::string& name)
 
 void ProjectFiles::add(const std::string& folder, const fs::path& file) {
     if (!kindOfFile(file)) {
-        stagekit::fail("{} is not a model, picture or animation", file.filename().string());
+        stagekit::fail("{} is not a model, picture, animation or sound", file.filename().string());
     }
     const fs::path target = asset(folder);
     for (const fs::path& part : stagekit::modelParts(file)) {

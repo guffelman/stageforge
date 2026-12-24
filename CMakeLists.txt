@@ -23,7 +23,7 @@ target_include_directories(stageforge_core PUBLIC src)
 target_link_libraries(stageforge_core PUBLIC stagekit::stagekit PRIVATE nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
-list(APPEND _app_sources src/platform/menu.cpp)
+list(APPEND _app_sources src/platform/menu.cpp src/platform/sound_player.cpp)
 if(WIN32)
     list(APPEND _app_sources
         src/platform/windows/menu_bar.cpp

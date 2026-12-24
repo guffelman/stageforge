@@ -12,6 +12,7 @@
 #include "editor/project.hpp"
 #include "editor/project_files.hpp"
 #include "editor/script_editor.hpp"
+#include "editor/sound_editor.hpp"
 #include "editor/stage_builder.hpp"
 #include "scene/history.hpp"
 #include "scene/stage_edits.hpp"
@@ -21,6 +22,7 @@ namespace stageforge {
 
 struct ProjectEdits {
     ModelEdits models;
+    SoundEdits sounds;
 };
 
 [[nodiscard]] ProjectEdits readProjectEdits(const std::filesystem::path& root);
@@ -40,7 +42,9 @@ public:
     stagekit::Mod save(const stagekit::IFramework& framework);
     [[nodiscard]] stagekit::Mod draft() const;
     [[nodiscard]] std::vector<stagekit::ScriptPlace> scriptPlaces() const;
-    [[nodiscard]] bool filesReady() const { return animations_.ready() && models_.ready(); }
+    [[nodiscard]] bool filesReady() const {
+        return animations_.ready() && models_.ready() && sounds_.ready();
+    }
     void watchFiles();
 
     void takeSky(const std::string& stage);
@@ -65,6 +69,8 @@ public:
     [[nodiscard]] Animations& animations() { return animations_; }
     [[nodiscard]] ModelEditor& models() { return models_; }
     [[nodiscard]] const ModelEditor& models() const { return models_; }
+    [[nodiscard]] SoundEditor& sounds() { return sounds_; }
+    [[nodiscard]] const SoundEditor& sounds() const { return sounds_; }
     [[nodiscard]] ScriptEditor& script() { return script_; }
     [[nodiscard]] const ScriptEditor& script() const { return script_; }
     [[nodiscard]] ProjectFiles& files() { return files_; }
@@ -81,7 +87,7 @@ public:
     [[nodiscard]] bool previews(ObjectId id) const;
     [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
     [[nodiscard]] bool unsaved() const {
-        return stageUnsaved() || models_.unsaved() || script_.unsaved();
+        return stageUnsaved() || models_.unsaved() || sounds_.unsaved() || script_.unsaved();
     }
     [[nodiscard]] unsigned revision() const { return revision_; }
     void requireOpen() const;
@@ -108,6 +114,7 @@ private:
     History history_;
     Animations animations_;
     ModelEditor models_;
+    SoundEditor sounds_;
     ProjectFiles files_;
     ScriptEditor script_;
     StageBuilder builder_;

@@ -14,7 +14,7 @@ constexpr auto kSettled = 300ms;
 void LiveMod::update() {
     Document& document = editor_.document();
     Seen now{document.animations().revision(), document.models().revision(),
-             document.files().revision(), document.scriptPlaces()};
+             document.sounds().revision(), document.files().revision(), document.scriptPlaces()};
     if (now != seen_) {
         seen_ = std::move(now);
         changed_ = Clock::now();

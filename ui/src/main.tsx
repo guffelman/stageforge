@@ -14,5 +14,6 @@ import "./play.css";
 import "./dialog.css";
 import "./script.css";
 import "./settings.css";
+import "./sound.css";
 
 createRoot().render(<App />);

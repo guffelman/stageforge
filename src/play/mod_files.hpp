@@ -23,6 +23,7 @@ struct ModScripts {
 
 struct ModFiles {
     std::map<std::string, stagekit::Bytes> overrides;
+    std::map<std::string, stagekit::Bytes> sounds;
     ModScripts scripts;
     bool operator==(const ModFiles&) const = default;
 };

@@ -18,6 +18,7 @@ import type {
   Message,
   ModelDetails,
   OpenScript,
+  OpenSound,
   OptionGroup,
   Piece,
   Play,
@@ -38,6 +39,7 @@ interface Latest {
   files: ProjectFiles;
   folder: string;
   flags: {flags: GameFlags | null};
+  heard: {at: number | null};
   live: Live;
   loading: {active: boolean};
   log: ShownLine[];
@@ -57,6 +59,8 @@ interface Latest {
   savesShown: boolean;
   scene: {stage: string; objects: ListedObject[]};
   script: {script: OpenScript | null};
+  sound: {sound: OpenSound | null; changed: string[]};
+  sounds: {names: string[]};
   stages: {names: string[]; own: string[]};
   state: EditorState;
 }
@@ -70,6 +74,7 @@ let latest: Latest = {
   files: {folders: [], assets: [], scripts: [], shaders: []},
   folder: "game/stages",
   flags: {flags: null},
+  heard: {at: null},
   live: {connected: false, here: false, stage: "", camera: "free", frozen: false, canKeep: false},
   loading: {active: false},
   log: [],
@@ -89,6 +94,8 @@ let latest: Latest = {
   savesShown: false,
   scene: {stage: "", objects: []},
   script: {script: null},
+  sound: {sound: null, changed: []},
+  sounds: {names: []},
   stages: {names: [], own: []},
   state: {
     selected: null,

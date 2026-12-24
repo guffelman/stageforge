@@ -25,6 +25,7 @@ const KINDS: Record<AssetKind, {title: string; color: string}> = {
   model: {title: "Models", color: COLORS.door},
   picture: {title: "Pictures", color: COLORS.water},
   motion: {title: "Animations", color: COLORS.path},
+  sound: {title: "Music", color: COLORS.area},
   piece: {title: "Scenery", color: COLORS.chest},
   shape: {title: "Basics", color: COLORS.arrival},
   script: {title: "Scripts", color: COLORS.area},

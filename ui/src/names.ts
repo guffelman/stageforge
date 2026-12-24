@@ -1,3 +1,4 @@
+import music from "../game/music_names.json";
 import table from "../game/names.json";
 import type {ListedObject, ScriptFile} from "./protocol";
 
@@ -5,6 +6,7 @@ const stages: Record<string, string> = table.stages;
 const rooms: Record<string, string> = table.rooms;
 const versions: Record<string, Record<string, string>> = table.versions;
 const actors: Record<string, string> = table.actors;
+const soundNames: Record<string, string> = music;
 
 export const stageTitle = (stage: string) => stages[stage] ?? stage;
 export const actorTitle = (name: string) => actors[name] ?? name;
@@ -42,6 +44,7 @@ export const fileTitle = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+export const soundTitle = (name: string) => soundNames[name] ?? fileTitle(name.replace(/^demo/, "cutscene "));
 
 export const scriptTitle = ({stage, name}: ScriptFile) => {
   if (stage === "") return `Every ${actorTitle(name)}`;

@@ -11,8 +11,9 @@ namespace fs = std::filesystem;
 using Dialog = FileChoice::Dialog;
 
 const FileChoice kModels{"model", Dialog::OpenMany, "Models", typesOf({AssetKind::Model})};
-const FileChoice kProjectAsset{"projectAsset", Dialog::OpenMany, "Models, pictures and animations",
-                               typesOf({AssetKind::Model, AssetKind::Picture, AssetKind::Motion})};
+const FileChoice kProjectAsset{
+    "projectAsset", Dialog::OpenMany, "Models, pictures, animations and sounds",
+    typesOf({AssetKind::Model, AssetKind::Picture, AssetKind::Motion, AssetKind::Sound})};
 
 json filesMessage(const ProjectFiles& files) {
     json assets = json::array();
@@ -36,7 +37,7 @@ json filesMessage(const ProjectFiles& files) {
 
 void useFile(Editor& editor, AssetKind kind, const fs::path& file) {
     Document& document = editor.document();
-    if (document.models().isOpen()) {
+    if (kind != AssetKind::Sound && document.models().isOpen()) {
         document.models().load(file);
         return;
     }
@@ -44,6 +45,7 @@ void useFile(Editor& editor, AssetKind kind, const fs::path& file) {
         case AssetKind::Model: return editor.tools().addModel(file);
         case AssetKind::Motion:
             return document.animations().replace(editor.selection().modelKey(), file);
+        case AssetKind::Sound: return document.sounds().load(file);
         case AssetKind::Picture:
             stagekit::fail("open the picture of the game that this should replace first");
     }

@@ -57,6 +57,7 @@ private:
     void openFirstStage();
     void openClip(const ClipImported& clip);
     void openSource(const SourceMade& made);
+    void openSound(const SoundCopied& copied);
     void showFailure(const std::string& message);
     void finishStage();
     bool update();

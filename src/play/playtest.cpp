@@ -34,7 +34,7 @@ stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
 }
 
 ModFiles filesOf(const stagekit::Mod& mod) {
-    ModFiles out{mod.overrides, {mod.actorScripts, {}, mod.shaders}};
+    ModFiles out{mod.overrides, mod.sounds, {mod.actorScripts, {}, mod.shaders}};
     for (const stagekit::StageMod& stage : mod.stages) {
         for (const auto& [path, data] : stage.overrides) {
             out.overrides.insert_or_assign(path, data);

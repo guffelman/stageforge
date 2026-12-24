@@ -16,6 +16,7 @@
 #include "assets/piece_source.hpp"
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
+#include "assets/sound_build.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/exits.hpp"
 #include "scene/scene.hpp"
@@ -23,6 +24,9 @@
 namespace stageforge {
 
 struct StageList {
+    std::vector<std::string> names;
+};
+struct SoundList {
     std::vector<std::string> names;
 };
 struct ActorList {
@@ -83,6 +87,6 @@ using LoadEvent =
     std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
                  ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
                  PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade, SkyTaken,
-                 StageFinished, LoadFailed>;
+                 SoundList, SoundMade, SoundCopied, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

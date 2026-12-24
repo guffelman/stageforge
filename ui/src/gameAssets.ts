@@ -1,7 +1,7 @@
 import type {Action, Asset, Folder} from "./assets";
 import {ACTOR_GROUPS, groupOf, GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
-import {actorTitle, archiveTitle, fileStem, stageTitle} from "./names";
+import {actorTitle, archiveTitle, fileStem, soundTitle, stageTitle} from "./names";
 import type {Actor, Command, GameFile, Piece} from "./protocol";
 
 const COMMON = [
@@ -105,6 +105,18 @@ export function modelAsset({archive, file}: GameFile, changed: boolean): Asset {
   };
 }
 
+export const soundAsset = (name: string, changed: boolean): Asset => ({
+  key: `sound ${name}`,
+  title: soundTitle(name),
+  code: name,
+  note: changed ? "changed" : "",
+  kind: "sound",
+  icon: "sound",
+  color: changed ? COLORS.path : COLORS.area,
+  own: changed,
+  actions: [{title: "Open", icon: "open", command: {type: "openSound", name}}],
+});
+
 export const pieceAsset = ({title, stage, own, picture}: Piece): Asset => ({
   key: `piece ${title}`,
   title,
@@ -187,9 +199,11 @@ export interface GameSources {
   pieces: Piece[];
   models: GameFile[];
   changed: ReadonlySet<string>;
+  sounds: string[];
+  changedSounds: string[];
 }
 
-export function gameFolder({stages, inMod, actors, scripted, pieces, models, changed}: GameSources): Folder {
+export function gameFolder({stages, inMod, actors, scripted, pieces, models, changed, sounds, changedSounds}: GameSources): Folder {
   const known = new Map(actors.map((actor) => [actor.name, actor]));
   const common = COMMON.flatMap((name) => known.get(name) ?? []).map((actor) => actorAsset(actor, scripted.has(actor.name)));
   return {
@@ -198,6 +212,7 @@ export function gameFolder({stages, inMod, actors, scripted, pieces, models, cha
       folderOf("game/stages", "Stages", [], stageFolders(stages, inMod)),
       folderOf("game/actors", "Actors", [], actorFolders(actors, scripted)),
       folderOf("game/models", "Models and pictures", [], modelFolders(models, actors, changed)),
+      folderOf("game/music", "Music", sounds.map((name) => soundAsset(name, changedSounds.includes(name)))),
       folderOf("game/pieces", "Scenery", pieces.filter(({own}) => !own).map(pieceAsset)),
     ]),
     icon: "game",

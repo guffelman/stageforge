@@ -1,6 +1,6 @@
 import looks from "../game/shader_looks.json";
 import type {Action, Asset, AssetKind, Folder} from "./assets";
-import {basicAsset, folderOf, modelAsset, pieceAsset, stageAsset} from "./gameAssets";
+import {basicAsset, folderOf, modelAsset, pieceAsset, soundAsset, stageAsset} from "./gameAssets";
 import {GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
 import {fileStem, fileTitle, scriptTitle, stageTitle} from "./names";
@@ -10,6 +10,7 @@ const LOOKS: Record<ProjectAsset["kind"], {icon: IconName; color: string; use: s
   model: {icon: "piece", color: COLORS.stage, use: "Use"},
   picture: {icon: "picture", color: COLORS.water, use: "Use for the open picture"},
   motion: {icon: "motion", color: COLORS.path, use: "Use for the chosen animation"},
+  sound: {icon: "sound", color: COLORS.area, use: "Use for the open music"},
 };
 
 const SHAPES = [
@@ -66,9 +67,10 @@ export interface CustomSources {
   models: GameFile[];
   changed: ReadonlySet<string>;
   files: ProjectFiles;
+  changedSounds: string[];
 }
 
-export function customFolder({own, inMod, pieces, models, changed, files}: CustomSources): Folder {
+export function customFolder({own, inMod, pieces, models, changed, files, changedSounds}: CustomSources): Folder {
   const newStage: Action = {title: "New stage", icon: "add", command: {type: "create"}};
   const changedFiles = models.filter(({archive, file}) => changed.has(`${archive}/${file}`));
   return {
@@ -77,6 +79,7 @@ export function customFolder({own, inMod, pieces, models, changed, files}: Custo
       folderOf("custom/shapes", "Shapes", SHAPES),
       folderOf("custom/pieces", "Pieces you kept", pieces.filter((piece) => piece.own).map(pieceAsset)),
       folderOf("custom/changed", "Changed models", changedFiles.map((file) => modelAsset(file, true))),
+      folderOf("custom/music", "Changed music", changedSounds.map((name) => soundAsset(name, true))),
       ...ownFolders(files, ""),
     ]),
     icon: "project",

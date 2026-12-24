@@ -23,6 +23,7 @@ private:
     struct Seen {
         unsigned animations = 0;
         unsigned models = 0;
+        unsigned sounds = 0;
         unsigned files = 0;
         std::vector<stagekit::ScriptPlace> scripts;
         bool operator==(const Seen&) const = default;

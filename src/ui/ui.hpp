@@ -39,6 +39,7 @@ public:
     [[nodiscard]] Session& session() { return session_; }
     [[nodiscard]] std::optional<Area> area() const { return area_; }
     [[nodiscard]] bool typing() const { return typing_; }
+    [[nodiscard]] bool listening() const { return player_.position().has_value(); }
     [[nodiscard]] bool stale() const { return host_->needsRedraw(); }
 
 private:
@@ -54,6 +55,7 @@ private:
     UiFeed feed_;
     Commands commands_;
     FilePicker picker_;
+    SoundPlayer player_;
     UiPorts ports_{commands_, feed_, picker_};
     Session session_;
     std::optional<Area> area_;

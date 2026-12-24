@@ -5,6 +5,7 @@
 
 #include "editor/editor.hpp"
 #include "editor/live_stage.hpp"
+#include "platform/sound_player.hpp"
 #include "play/playtest.hpp"
 #include "render/frame.hpp"
 #include "render/frame_pace.hpp"
@@ -29,6 +30,7 @@ void addBuilding(const UiPorts& ui, Editor& editor);
 void addPieces(const UiPorts& ui, Editor& editor);
 void addAnimations(const UiPorts& ui, Editor& editor);
 void addModels(const UiPorts& ui, Editor& editor);
+void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
 void addShaders(const UiPorts& ui, Editor& editor);
 void addFiles(const UiPorts& ui, Editor& editor);

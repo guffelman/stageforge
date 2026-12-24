@@ -31,7 +31,7 @@ void moveSaved(const Object& before, Object& after) {
 }  // namespace
 
 ProjectEdits readProjectEdits(const std::filesystem::path& root) {
-    return {readModelEdits(root / kModelEdits)};
+    return {readModelEdits(root / kModelEdits), readSoundEdits(root / kSoundEdits)};
 }
 
 Document::Document(Loader& loader, Project projects, std::filesystem::path previews,
@@ -40,10 +40,12 @@ Document::Document(Loader& loader, Project projects, std::filesystem::path previ
       project_(std::move(projects)),
       animations_(loader, std::move(play)),
       models_(loader, std::move(previews)),
+      sounds_(loader),
       files_(project_.root()),
       builder_(loader, scene_) {
     ProjectEdits edits = readProjectEdits(project_.root());
     models_.setProject(project_.root(), std::move(edits.models));
+    sounds_.setProject(project_.root(), std::move(edits.sounds));
 }
 
 void Document::open(const std::string& stage) {
@@ -60,6 +62,7 @@ void Document::setProject(Project projects) {
     loader_.close();
     project_ = std::move(projects);
     models_.setProject(project_.root(), std::move(edits.models));
+    sounds_.setProject(project_.root(), std::move(edits.sounds));
     files_.open(project_.root());
     script_.close();
 }
@@ -110,7 +113,7 @@ void Document::requireCustom(std::string_view name) const {
 }
 
 stagekit::Mod Document::save(const stagekit::IFramework& framework) {
-    const bool othersUnsaved = models_.unsaved() || script_.unsaved();
+    const bool othersUnsaved = models_.unsaved() || sounds_.unsaved() || script_.unsaved();
     if (!othersUnsaved) {
         requireOpen();
     }
@@ -119,6 +122,7 @@ stagekit::Mod Document::save(const stagekit::IFramework& framework) {
         saveStage();
     }
     models_.save();
+    sounds_.save();
     if (!project_.isSaved()) {
         project_.setMod(project_.info().mod);
     }
@@ -145,6 +149,7 @@ stagekit::Mod Document::projectMod() const {
     stagekit::Mod mod = readMod(project_);
     mod.shaders = files_.workingShaders();
     mod.overrides = models_.files();
+    mod.sounds = sounds_.files();
     return mod;
 }
 
@@ -181,6 +186,7 @@ std::vector<stagekit::ScriptPlace> Document::scriptPlaces() const {
 
 stagekit::Mod Document::writeMod(const stagekit::IFramework& framework) const {
     models_.requireBuilt();
+    sounds_.requireBuilt();
     stagekit::Mod mod = projectMod();
     framework.writeMod(mod, modFolder());
     return mod;
@@ -202,6 +208,7 @@ void Document::leaveOut(const stagekit::IFramework& framework) {
 void Document::watchFiles() {
     animations_.watch();
     models_.watch();
+    sounds_.watch();
     builder_.watch();
     files_.scan();
     script_.watch();

@@ -16,6 +16,7 @@ namespace {
 
 constexpr int kIdleWait = 250;
 constexpr Uint64 kFileCheck = SDL_MS_TO_NS(250);
+constexpr int kListeningWait = 50;
 constexpr float kMaxStep = 0.05F;
 
 void check(bool ok) {
@@ -194,6 +195,12 @@ void Window::receive(LoadEvent event) {
         [&](StageList&) { openFirstStage(); },
         [&](ClipImported& clip) { openClip(clip); },
         [&](SourceMade& made) { openSource(made); },
+        [&](SoundCopied& copied) { openSound(copied); },
+        [&](SoundMade& made) {
+            if (!made.problem.empty()) {
+                showFailure(made.name + ": " + made.problem);
+            }
+        },
         [&](ArrivalList& list) { sendArrivals(ui_->feed(), list); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
         [&](StageFinished&) { finishStage(); },
@@ -229,6 +236,11 @@ void Window::openSource(const SourceMade& made) {
             openPicture(made.path);
         }
     });
+}
+
+void Window::openSound(const SoundCopied& copied) {
+    ui_->feed().say("Save the file and the change shows up here");
+    attempt([&] { openFolder((copied.project / copied.edit.source).parent_path()); });
 }
 
 void Window::showFailure(const std::string& message) {
@@ -292,7 +304,7 @@ void Window::checkFiles() {
 bool Window::update() {
     SDL_Event event;
     const bool idle = !stale_ && !ui_->stale();
-    if (idle && SDL_WaitEventTimeout(&event, kIdleWait)) {
+    if (idle && SDL_WaitEventTimeout(&event, ui_->listening() ? kListeningWait : kIdleWait)) {
         handle(event);
         lastUpdate_ = SDL_GetTicksNS();
     }
