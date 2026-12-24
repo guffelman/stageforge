@@ -1,5 +1,6 @@
 import itemTable from "../game/items.json";
 import table from "../game/actor_settings.json";
+import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
 import type {Edit, ListedObject, Triple} from "./protocol";
 
 type Word = "params" | "angleX" | "angleZ";
@@ -15,8 +16,6 @@ export interface Setting {
   choices: [number, string][];
 }
 
-const FIRST_ROOM_SWITCH = 192;
-const LAST_SWITCH = 240;
 const AXIS = {angleX: 0, angleZ: 2} as const;
 const SWITCH_LIVES: [number, string][] = [
   [128, "Saved with the game"],

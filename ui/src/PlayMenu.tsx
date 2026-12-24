@@ -23,6 +23,7 @@ function Program({play, send}: {play: Play; send: Send}) {
         />
       )}
       <button className="action" onClick={() => send({type: "chooseGame"})}>{`Choose ${title}`}</button>
+      <button className="action" onClick={() => send({type: "connectGame"})}>Connect to an open game</button>
     </div>
   );
 }

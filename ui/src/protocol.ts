@@ -52,6 +52,7 @@ export interface ListedObject {
   angle: Triple;
   script: string;
   placed: boolean;
+  live: boolean;
   arrival: number | null;
   path: {path: number; point: number; count: number; closed: boolean} | null;
   exit: Exit | null;
@@ -200,6 +201,33 @@ export interface Play {
   problems: string[];
 }
 
+export interface PlayerStatus {
+  numbers: Record<string, number>;
+  items: number[];
+  wolf: boolean;
+}
+
+export interface GameFlags {
+  events: number[];
+  switches: number[];
+  room: number;
+}
+
+export interface LiveFields {
+  type: string;
+  values: {name: string; value: string}[];
+}
+
+export type CameraMode = "free" | "follow" | "game" | "steer";
+
+export interface Live {
+  connected: boolean;
+  here: boolean;
+  stage: string;
+  camera: CameraMode;
+  frozen: boolean;
+  canKeep: boolean;
+}
 
 export interface Project {
   name: string;
@@ -244,16 +272,20 @@ export type Event =
   | {type: "script"; script: OpenScript | null}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
+  | ({type: "live"} & Live)
+  | {type: "player"; status: PlayerStatus | null}
+  | {type: "flags"; flags: GameFlags | null}
+  | {type: "fields"; fields: LiveFields | null}
   | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
 
-export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival" | "path">> & {preview?: boolean};
+export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival" | "path" | "live">> & {preview?: boolean};
 
 export type SwitchCommand = {type: "openProject" | "createProject" | "copyProject"; path: string; save?: boolean; sure?: boolean};
 
 export type GameCommand =
-  | {type: "playGame" | "stopGame" | "quit"; sure?: boolean; save?: boolean}
+  | {type: "playGame" | "stopGame" | "quit"; sure?: boolean; move?: boolean; save?: boolean}
   | SwitchCommand;
 
 export type Question =
@@ -281,12 +313,21 @@ export type Command =
   | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
   | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>}
+  | {type: "setNumber"; name: string; value: number}
+  | {type: "setItem"; slot: number; item: number}
+  | {type: "transform"}
+  | {type: "setFlag"; flag: number; on: boolean}
+  | {type: "setSwitch"; number: number; room: number; on: boolean}
+  | {type: "setField"; name: string; value: string}
   | {type: "newProject" | "chooseProject" | "chooseProjectFolder" | "recentProjects" | "saveProjectAs"}
   | {type: "showProject" | "leaveOut"}
   | ({type: "editProject"} & Partial<Pick<Project, "name" | "author" | "version">>)
   | {type: "tab"; tab: string}
   | GameCommand
   | {type: "framework"; id: string}
+  | {type: "connectGame" | "placePlayer" | "keepPlace"}
+  | {type: "liveCamera"; camera: CameraMode}
+  | {type: "freeze"; on: boolean}
   | {type: "play"; archive: string; file: string}
   | {type: "setScript" | "actorScript" | "chooseMotion"; name: string}
   | ({type: "openScript"} & ScriptFile)

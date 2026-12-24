@@ -40,9 +40,12 @@ public:
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
+    void show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose);
     void playClip(const GameFile& clip);
     void openModel(const GameFile& file);
     void closeModel();
+    void clearPoses() { view_.clearPoses(); }
+    void hide(std::set<ObjectId> objects) { view_.hide(std::move(objects)); }
     void openProject(Project projects);
     [[nodiscard]] bool openLast();
     void keepView();
@@ -77,6 +80,7 @@ private:
     void addActor(const ActorData& actor);
     void showModel(const ActorData& model);
 
+    Loader& loader_;
     const ActorModels& actorModels_;
     Document document_;
     ProjectViews views_;

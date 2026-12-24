@@ -47,6 +47,7 @@ public:
                     RoomNumbers rooms);
     void draftModel(const std::filesystem::path& folder, const Object& object);
     void requestModels(const std::vector<Object>& objects);
+    void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
     void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
     void openModel(const GameFile& file, const std::filesystem::path& previews);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);

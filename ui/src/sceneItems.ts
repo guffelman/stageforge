@@ -87,6 +87,7 @@ export const sceneText = ({title, code, series}: SceneItem) => `${title} ${code}
 
 export const SCENE_CHOICES: Choice<SceneItem>[] = [
   {key: "scripted", title: "With a script", color: COLORS.white, test: ({scripted}) => scripted},
+  {key: "live", title: "Only in the game", color: COLORS.path, test: ({object}) => object?.live === true},
   ...GROUP_KEYS.map((key) => ({key, title: GROUPS[key].title, color: GROUPS[key].color, test: ({group}: SceneItem) => group === key})),
 ];
 
@@ -119,6 +120,7 @@ function groupNodes(key: string, items: SceneItem[]): TreeNode<SceneItem>[] {
   return GROUP_KEYS.flatMap((group) => {
     const own = groups.get(group);
     if (own === undefined) return [];
+    if (group === "player") return own.map(itemNode);
     const {title, icon, color} = GROUPS[group];
     return [{key: `${key} ${group}`, title, icon, color, count: own.length, children: seriesNodes(`${key} ${group}`, own)}];
   });

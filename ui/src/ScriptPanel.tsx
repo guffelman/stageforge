@@ -33,6 +33,7 @@ export default function ScriptPanel({height, send}: PanelProps) {
   const {script} = useLatest("script");
   const {scriptUnsaved: unsaved} = useLatest("state");
   const log = useLatest("log");
+  const {connected} = useLatest("live");
   const {actors} = useLatest("actors");
   const [text, setText] = useState("");
   const [after, setAfter] = useState(0);
@@ -69,7 +70,7 @@ export default function ScriptPanel({height, send}: PanelProps) {
         <div className="grow" />
         <button className={unsaved ? "action primary" : "action"} onClick={() => send({type: "saveScript"})}>
           <Icon name="save" size={12} color={unsaved ? COLORS.white : COLORS.text} />
-          <span>{saved}</span>
+          <span>{connected ? "Apply to the game" : saved}</span>
         </button>
         <button className={showsReference ? "action on" : "action"} onClick={() => setShowsReference(!showsReference)}>
           <Icon name="search" size={12} />

@@ -153,7 +153,8 @@ Menu playMenu(Editor& editor, const Playtest& playtest) {
           [&] { return playtest.game().state() != GameProcess::State::Stopped; }},
          {"Stage Script", message("stageScript"), std::nullopt, isOpen},
          {},
-         {choose, message("chooseGame")}}};
+         {choose, message("chooseGame")},
+         {"Connect to an Open Game", message("connectGame")}}};
     if (playtest.frameworks().size() > 1) {
         out.items.push_back({});
         for (const auto& framework : playtest.frameworks()) {

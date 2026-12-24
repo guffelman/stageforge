@@ -2,6 +2,7 @@ import Animations from "./Animations";
 import ExitSection from "./ExitSection";
 import {groupOf, GROUPS} from "./groups";
 import {KIND_NAMES} from "./kinds";
+import LiveState from "./LiveState";
 import {objectTitle, roomTitle, versionTitle} from "./names";
 import type {Edit, SceneObject, Send} from "./protocol";
 import ModelFiles from "./ModelFiles";
@@ -60,6 +61,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {isActor && <Script object={object} send={send} />}
       {isPoint && <PathSection object={object} edit={edit} />}
       {isActor && <SettingsSection object={object} edit={edit} send={send} />}
+      {isActor && <LiveState send={send} />}
       <Section title="Details">
         <Row label={isModel ? "File" : "Room"}>
           <span className="line-name">{isModel ? object.model.split("/").pop() : roomTitle(stage, room)}</span>

@@ -48,17 +48,20 @@ void chooseGame(const UiPorts& ui, Playtest& playtest, FilePicker::Use use) {
 
 }  // namespace
 
-void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session) {
+void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
+             Session& session) {
     ui.commands.add("playGame", [&](const json& in) {
-        if (!session.mayStopGame(in)) {
+        if (in.value("move", false)) {
+            moveGame(editor, playtest, live);
+        } else if (!session.mayStopGame(in)) {
             return;
         } else if (playtest.program().empty()) {
             chooseGame(ui, playtest, [&](const fs::path& program) {
                 playtest.setProgram(program);
-                startGame(editor, playtest);
+                startGame(editor, playtest, live);
             });
         } else {
-            startGame(editor, playtest);
+            startGame(editor, playtest, live);
         }
     });
     ui.commands.add("stopGame", [&](const json& in) {

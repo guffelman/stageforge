@@ -11,7 +11,8 @@ namespace stageforge {
 
 Editor::Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
                std::filesystem::path previews, Animations::Play play)
-    : actorModels_(actorModels),
+    : loader_(loader),
+      actorModels_(actorModels),
       document_(loader, std::move(projects), std::move(previews), std::move(play)),
       views_(document_.project().root()),
       view_(document_.scene(), actorModels),
@@ -105,8 +106,29 @@ std::string Editor::create() {
     return name;
 }
 
+void Editor::show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose) {
+    if (const SceneView::Pose* shown = view_.pose(id); shown != nullptr && shown->heard == pose) {
+        return;
+    }
+    SceneView::Pose next{pose, {}};
+    for (const stagekit::LiveModel& model : pose->models) {
+        const std::string& key =
+            next.keys.emplace_back(std::format("{}#{}", model.archive, model.entry));
+        if (!view_.hasModel(key)) {
+            loader_.requestFile(key, model.archive, model.entry);
+        }
+    }
+    view_.setPose(id, std::move(next));
+}
+
 void Editor::playClip(const GameFile& clip) {
-    document_.animations().play(selection_.modelKey(), clip);
+    Animations& animations = document_.animations();
+    const std::string key = selection_.modelKey();
+    animations.play(key, clip);
+    const bool isUsual =
+        animations.find(key)->defaultClip == clip && !animations.swaps().contains(clip);
+    const Object* object = selection_.object();
+    view_.preview(object != nullptr && !isUsual ? std::optional(object->id) : std::nullopt);
 }
 
 void Editor::openModel(const GameFile& file) {

@@ -29,6 +29,8 @@ void SceneView::reset() {
     plants_ = {};
     pieceRoom_.reset();
     asset_ = false;
+    hidden_.clear();
+    clearPoses();
     rooms_ = Rooms(scene_);
     setLayer(scene_.firstLayer());
 }
@@ -111,8 +113,15 @@ const stagekit::Bounds* SceneView::roomBounds(unsigned room) const {
 
 bool SceneView::shows(const Object& object) const {
     const auto layer = layerOf(object.tag);
-    return !asset_ && (!layer || !layer_ || layer == layer_) && rooms_.shows(roomOf(object)) &&
-           hasPlace(object) && (paths_ || !object.isPathPoint());
+    return !asset_ && !hidden_.contains(object.id) && (!layer || !layer_ || layer == layer_) &&
+           rooms_.shows(roomOf(object)) && hasPlace(object) && (paths_ || !object.isPathPoint());
+}
+
+void SceneView::hide(std::set<ObjectId> objects) {
+    if (objects != hidden_) {
+        hidden_ = std::move(objects);
+        ++revision_;
+    }
 }
 
 bool SceneView::hasPlace(const Object& object) const {
@@ -164,6 +173,14 @@ std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object)
 
 std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
+}
+
+const SceneView::Pose* SceneView::pose(ObjectId id) const {
+    const auto found = poses_.find(id);
+    const bool ready =
+        found != poses_.end() &&
+        std::ranges::any_of(found->second.keys, [&](const auto& key) { return hasModel(key); });
+    return ready ? &found->second : nullptr;
 }
 
 bool SceneView::showsPlants(const Object& object) const {

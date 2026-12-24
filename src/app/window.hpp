@@ -11,6 +11,8 @@
 #include "app/stage_display.hpp"
 #include "app/view_input.hpp"
 #include "editor/editor.hpp"
+#include "editor/live_mod.hpp"
+#include "editor/live_stage.hpp"
 #include "editor/recent_projects.hpp"
 #include "play/playtest.hpp"
 #include "render/frame_pace.hpp"
@@ -35,6 +37,8 @@ public:
 
     [[nodiscard]] Editor& editor() { return *editor_; }
     [[nodiscard]] Playtest& playtest() { return *playtest_; }
+    [[nodiscard]] LiveStage& live() { return *live_; }
+    [[nodiscard]] LiveMod& liveMod() { return *liveMod_; }
     [[nodiscard]] Ui& ui() { return *ui_; }
     [[nodiscard]] SDL_Window* sdl() const { return window_; }
     [[nodiscard]] Graphics& graphics() { return *graphics_; }
@@ -66,6 +70,8 @@ private:
     std::unique_ptr<Loader> loader_;
     std::unique_ptr<Editor> editor_;
     std::unique_ptr<Playtest> playtest_;
+    std::unique_ptr<LiveStage> live_;
+    std::unique_ptr<LiveMod> liveMod_;
     std::unique_ptr<FramePace> pace_;
     std::unique_ptr<Ui> ui_;
     std::unique_ptr<ViewInput> input_;

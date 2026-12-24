@@ -4,6 +4,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "editor/editor.hpp"
+#include "editor/live_mod.hpp"
 #include "editor/recent_projects.hpp"
 #include "play/playtest.hpp"
 #include "ui/ui_feed.hpp"
@@ -12,8 +13,9 @@ namespace stageforge {
 
 class Session {
 public:
-    Session(Editor& editor, Playtest& playtest, UiFeed& feed, RecentProjects& recent)
-        : editor_(editor), playtest_(playtest), feed_(feed), recent_(recent) {}
+    Session(Editor& editor, Playtest& playtest, LiveMod& liveMod, UiFeed& feed,
+            RecentProjects& recent)
+        : editor_(editor), playtest_(playtest), liveMod_(liveMod), feed_(feed), recent_(recent) {}
 
     void createProject(const std::filesystem::path& path);
     void openProject(const std::filesystem::path& path);
@@ -38,6 +40,7 @@ private:
 
     Editor& editor_;
     Playtest& playtest_;
+    LiveMod& liveMod_;
     UiFeed& feed_;
     RecentProjects& recent_;
     std::string stage_;

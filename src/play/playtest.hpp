@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "play/game_process.hpp"
+#include "play/mod_files.hpp"
 #include "play/start_point.hpp"
 #include "stagekit/framework/framework.hpp"
 
@@ -26,6 +27,7 @@ public:
     [[nodiscard]] const stagekit::IFramework& framework() const { return *framework_; }
     [[nodiscard]] std::filesystem::path program() const;
     [[nodiscard]] const GameProcess& game() const { return game_; }
+    [[nodiscard]] stagekit::GameLink& link() { return link_; }
     [[nodiscard]] unsigned revision() const { return revision_ + game_.revision(); }
 
     void setProject(const std::filesystem::path& folder);
@@ -33,8 +35,13 @@ public:
     void setProgram(const std::filesystem::path& chosen);
     void start(stagekit::Mod mod, const std::string& stage, const StartPoint& from,
                const std::filesystem::path& program);
+    void move(const std::string& stage, const StartPoint& to);
     void stop() { game_.stop(); }
     void update();
+    void connect() { framework_->installLink(link_); }
+    void refresh(const stagekit::Mod& mod);
+    [[nodiscard]] bool holdsOverrides(const stagekit::Mod& mod) const;
+    [[nodiscard]] bool holds(const stagekit::Mod& mod) const;
     [[nodiscard]] std::vector<stagekit::LogLine> takeLines() { return game_.takeLines(); }
 
 private:
@@ -49,6 +56,7 @@ private:
     stagekit::Frameworks frameworks_;
     PlayPaths paths_;
     std::filesystem::path project_;
+    ModFiles held_;
     const stagekit::IFramework* framework_;
     std::map<std::string, std::string> programs_;
     GameProcess game_;

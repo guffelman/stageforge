@@ -14,6 +14,7 @@ function Marks({node}: {node: TreeNode<SceneItem>}) {
   if (item?.object === undefined) return null;
   return (
     <>
+      {item.object.live && <span className="quiet">in game</span>}
       {item.scripted && <Icon name="script" size={11} color={COLORS.quiet} />}
     </>
   );

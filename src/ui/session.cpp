@@ -51,7 +51,7 @@ void Session::leaveOut() {
 }
 
 void Session::save() {
-    editor_.document().save(playtest_.framework());
+    liveMod_.save();
     editor_.keepView();
     recent_.note(editor_.document().project());
     feed_.say("Saved, the mod is in " + editor_.document().modFolder().string());

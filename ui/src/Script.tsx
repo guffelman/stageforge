@@ -1,3 +1,4 @@
+import {PLAYER} from "./groups";
 import Icon, {COLORS} from "./Icon";
 import {actorTitle} from "./names";
 import type {SceneObject, Send} from "./protocol";
@@ -34,10 +35,12 @@ export default function Script({object, send}: {object: SceneObject; send: Send}
             <span>New script</span>
           </button>
         )}
-        <button className="action" onClick={() => send({type: "actorScript", name: actor})}>
-          <Icon name="script" />
-          <span>{everyOne ? `Edit script of every ${actorTitle(actor)}` : `Script every ${actorTitle(actor)}`}</span>
-        </button>
+        {actor !== PLAYER && (
+          <button className="action" onClick={() => send({type: "actorScript", name: actor})}>
+            <Icon name="script" />
+            <span>{everyOne ? `Edit script of every ${actorTitle(actor)}` : `Script every ${actorTitle(actor)}`}</span>
+          </button>
+        )}
         {others.map(({name}) => (
           <button key={name} className="action" onClick={() => send({type: "setScript", name})}>
             {`Use ${name}`}

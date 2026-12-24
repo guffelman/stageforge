@@ -32,6 +32,19 @@ stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
             .hour = from.hour};
 }
 
+ModFiles filesOf(const stagekit::Mod& mod) {
+    ModFiles out{mod.overrides, {mod.actorScripts, {}}};
+    for (const stagekit::StageMod& stage : mod.stages) {
+        for (const auto& [path, data] : stage.overrides) {
+            out.overrides.insert_or_assign(path, data);
+        }
+        if (!stage.scripts.empty()) {
+            out.scripts.stages[stage.stage] = {stage.scripts, stage.placed};
+        }
+    }
+    return out;
+}
+
 fs::path defaultProgram(const stagekit::IFramework& framework) {
     for (const fs::path& path : framework.defaultPaths()) {
         try {
@@ -102,6 +115,7 @@ void Playtest::setProgram(const fs::path& chosen) {
 
 void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoint& from,
                      const fs::path& program) {
+    held_ = filesOf(mod);
     game_.start(*framework_, {.mod = std::move(mod),
                               .start = toPlace(stage, from),
                               .program = program,
@@ -109,6 +123,13 @@ void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoi
                               .home = home(),
                               .gameFiles = gameFiles(),
                               .link = &link_});
+}
+
+void Playtest::move(const std::string& stage, const StartPoint& to) {
+    if (game_.state() != GameProcess::State::Playing || !link_.connected()) {
+        stagekit::fail("the game is not connected yet");
+    }
+    link_.go(toPlace(stage, to));
 }
 
 void Playtest::update() {
@@ -121,6 +142,19 @@ void Playtest::update() {
         game_.addProblem(problem);
     }
 }
+
+void Playtest::refresh(const stagekit::Mod& mod) {
+    if (game_.state() == GameProcess::State::Playing) {
+        framework_->refresh(mod, home());
+        held_ = filesOf(mod);
+    }
+}
+
+bool Playtest::holdsOverrides(const stagekit::Mod& mod) const {
+    return held_.overrides == filesOf(mod).overrides;
+}
+
+bool Playtest::holds(const stagekit::Mod& mod) const { return held_ == filesOf(mod); }
 
 void Playtest::read(const fs::path& file) {
     if (!fs::is_regular_file(file)) {

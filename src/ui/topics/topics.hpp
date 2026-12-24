@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "editor/editor.hpp"
+#include "editor/live_stage.hpp"
 #include "play/playtest.hpp"
 #include "render/frame.hpp"
 #include "render/frame_pace.hpp"
@@ -30,7 +31,9 @@ void addAnimations(const UiPorts& ui, Editor& editor);
 void addModels(const UiPorts& ui, Editor& editor);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
 void addFiles(const UiPorts& ui, Editor& editor);
-void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session);
+void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
+             Session& session);
+void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live);
 
 void sendArrivals(UiFeed& feed, const ArrivalList& list);
 void dropFile(const UiPorts& ui, Editor& editor, const std::filesystem::path& file);

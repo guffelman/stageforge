@@ -19,8 +19,9 @@ namespace stageforge {
 class Ui final : public creact::IBridgeRouter {
 public:
     Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
-       RecentProjects& recent, FramePace& pace, const std::filesystem::path& interface,
-       const UiAssets::Folders& pictures, const std::filesystem::path& shaders);
+       LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
+       const std::filesystem::path& interface, const UiAssets::Folders& pictures,
+       const std::filesystem::path& shaders);
 
     void onDispatch(std::string_view text) override { commands_.run(text); }
     void onQuery(std::string name, std::string payload,
@@ -41,7 +42,7 @@ public:
     [[nodiscard]] bool stale() const { return host_->needsRedraw(); }
 
 private:
-    void addTopics(Playtest& playtest, FramePace& pace);
+    void addTopics(Playtest& playtest, LiveStage& live, FramePace& pace);
     void openHost(stratus::Device& device, const std::filesystem::path& interface);
     void setTyping(bool active, const SDL_Rect& area);
     void run(const MenuItem& item);

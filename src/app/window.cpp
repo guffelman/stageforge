@@ -77,9 +77,12 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
         });
+    live_ = std::make_unique<LiveStage>(*editor_, playtest_->link());
     playtest_->setProject(editor_->document().project().playFolder());
+    liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);
     ui_ = std::make_unique<Ui>(
-        window_, graphics_->device(), *editor_, *playtest_, *recent_, *pace_, program / "ui",
+        window_, graphics_->device(), *editor_, *playtest_, *live_, *liveMod_, *recent_, *pace_,
+        program / "ui",
         std::map<std::string, std::filesystem::path>{{kPiecePictures, data / "pieces"},
                                                      {kAssetPictures, data / "pictures"}},
         data / "shaders");
@@ -115,6 +118,8 @@ Window::~Window() {
     graphics_->device().waitIdle();
     viewport_.reset();
     ui_.reset();
+    liveMod_.reset();
+    live_.reset();
     editor_.reset();
     graphics_.reset();
     SDL_DestroyWindow(window_);
@@ -292,6 +297,8 @@ bool Window::update() {
     receive();
     checkFiles();
     attempt([&] { playtest_->update(); });
+    attempt([&] { live_->update(); });
+    attempt([&] { liveMod_->update(); });
     const Uint64 now = SDL_GetTicksNS();
     const auto passed = static_cast<float>(now - lastUpdate_);
     lastUpdate_ = now;
@@ -307,7 +314,8 @@ bool Window::update() {
     bool working = false;
     attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();
-    stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working;
+    stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working ||
+             playtest_->link().connected();
     return changed || stale_;
 }
 

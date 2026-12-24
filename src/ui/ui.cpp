@@ -16,24 +16,25 @@
 namespace stageforge {
 
 Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
-       RecentProjects& recent, FramePace& pace, const std::filesystem::path& interface,
-       const UiAssets::Folders& pictures, const std::filesystem::path& shaders)
+       LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
+       const std::filesystem::path& interface, const UiAssets::Folders& pictures,
+       const std::filesystem::path& shaders)
     : window_(window),
       editor_(editor),
       assets_(interface, pictures),
       feed_([this](const std::string& event) { host_->pushEvent(event); }),
       commands_([this](const std::string& problem) { feed_.say(problem, true); }),
       picker_(window),
-      session_(editor, playtest, feed_, recent),
+      session_(editor, playtest, liveMod, feed_, recent),
       menus_(makeMenus(editor, playtest, pace)),
       menuBar_(makeMenuBar(window, menus_, [this](const MenuItem& item) { run(item); })) {
-    addTopics(playtest, pace);
+    addTopics(playtest, live, pace);
     const std::u8string cache = shaders.u8string();
     creact_stratus::configure({.shaderCacheDirectory = {cache.begin(), cache.end()}});
     openHost(device, interface);
 }
 
-void Ui::addTopics(Playtest& playtest, FramePace& pace) {
+void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     commands_.add("ready", [this](const nlohmann::json&) { session_.start(); });
     commands_.add("ui/fatal-error",
                   [](const nlohmann::json& in) { SDL_Log("interface: %s", in.dump().c_str()); });
@@ -47,7 +48,8 @@ void Ui::addTopics(Playtest& playtest, FramePace& pace) {
     addModels(ports_, editor_);
     addScripts(ports_, editor_, playtest);
     addFiles(ports_, editor_);
-    addPlay(ports_, editor_, playtest, session_);
+    addPlay(ports_, editor_, playtest, live, session_);
+    addLive(ports_, playtest, live);
     if (menuBar_ == nullptr) {
         feed_.watch([this] { return menusMessage(menus_); });
     }

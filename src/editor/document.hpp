@@ -53,6 +53,10 @@ public:
     void edit(const std::vector<Object>& after);
     void preview(const std::vector<Object>& after);
     void finishPreview();
+    void applyLive(const std::vector<Object>& objects);
+    void forget(ObjectId id);
+    void leaveGame();
+    [[nodiscard]] ObjectId nextId() { return scene_.nextId(); }
     void undo();
     void redo();
     std::filesystem::path stageScript(std::string_view text);
@@ -73,6 +77,7 @@ public:
     [[nodiscard]] std::filesystem::path modFolder() const { return project_.modFolder(); }
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
     [[nodiscard]] bool isCustom() const { return builder_.isCustom(); }
+    [[nodiscard]] Scene savedScene() const;
     [[nodiscard]] bool previews(ObjectId id) const;
     [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
     [[nodiscard]] bool unsaved() const {

@@ -105,6 +105,23 @@
   gap: 8px;
 }
 
+.live {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+}
+
+.live .segments {
+  align-self: center;
+}
+
+.live-dot {
+  background: var(--good);
+}
+
 .select-box {
   position: absolute;
   box-sizing: border-box;

@@ -1,0 +1,29 @@
+#pragma once
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "stagekit/framework/mod.hpp"
+
+namespace stageforge {
+
+struct StageScripts {
+    std::map<std::string, std::string> scripts;
+    std::vector<stagekit::ScriptPlace> placed;
+    bool operator==(const StageScripts&) const = default;
+};
+
+struct ModScripts {
+    std::map<std::string, std::string> actors;
+    std::map<std::string, StageScripts> stages;
+    bool operator==(const ModScripts&) const = default;
+};
+
+struct ModFiles {
+    std::map<std::string, stagekit::Bytes> overrides;
+    ModScripts scripts;
+    bool operator==(const ModFiles&) const = default;
+};
+
+}  // namespace stageforge

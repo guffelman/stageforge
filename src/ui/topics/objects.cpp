@@ -63,7 +63,9 @@ json actorsMessage(const Editor& editor) {
 json sceneMessage(const Editor& editor) {
     json objects = json::array();
     for (const auto& [id, object] : editor.scene().objects()) {
-        objects.push_back(listItem(object, editor));
+        if (!editor.view().hidden().contains(id)) {
+            objects.push_back(listItem(object, editor));
+        }
     }
     return {{"type", "scene"}, {"stage", editor.scene().stage()}, {"objects", std::move(objects)}};
 }

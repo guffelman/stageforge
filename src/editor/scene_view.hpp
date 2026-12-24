@@ -44,6 +44,11 @@ public:
         stagekit::Vec3 scale;
     };
 
+    struct Pose {
+        std::shared_ptr<const stagekit::LivePose> heard;
+        std::vector<std::string> keys;
+    };
+
     SceneView(const Scene& scene, const ActorModels& actorModels)
         : scene_(scene), actorModels_(actorModels) {}
 
@@ -59,6 +64,13 @@ public:
     void setLayer(std::optional<unsigned> layer);
     void showSolids(bool on) { solids_ = on; }
     void showPaths(bool on) { paths_ = on; }
+    void hide(std::set<ObjectId> objects);
+    void setPose(ObjectId id, Pose pose) { poses_[id] = std::move(pose); }
+    void clearPoses() {
+        poses_.clear();
+        previewed_.reset();
+    }
+    void preview(std::optional<ObjectId> id) { previewed_ = id; }
     void showPiece(std::optional<unsigned> room) { pieceRoom_ = room; }
     void showAsset(bool on) { asset_ = on; }
 
@@ -69,6 +81,10 @@ public:
         return asset_ ? std::set<unsigned>() : rooms_.shown();
     }
     [[nodiscard]] std::optional<unsigned> layer() const { return layer_; }
+    [[nodiscard]] const Pose* pose(ObjectId id) const;
+    [[nodiscard]] bool previews(ObjectId id) const { return previewed_ == id; }
+    [[nodiscard]] bool hasModel(const std::string& key) const { return models_.contains(key); }
+    [[nodiscard]] const std::set<ObjectId>& hidden() const { return hidden_; }
     [[nodiscard]] bool solids() const { return solids_; }
     [[nodiscard]] bool paths() const { return paths_; }
     [[nodiscard]] const Lighting& lighting() const;
@@ -100,6 +116,9 @@ private:
     std::map<std::string, Model> models_;
     mutable PlantCache plants_;
     Rooms rooms_;
+    std::set<ObjectId> hidden_;
+    std::map<ObjectId, Pose> poses_;
+    std::optional<ObjectId> previewed_;
     std::optional<unsigned> layer_ = 0;
     bool solids_ = false;
     bool paths_ = false;

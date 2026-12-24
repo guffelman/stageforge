@@ -49,6 +49,7 @@ json listItem(const Object& object, const Editor& editor) {
             {"params", std::format("{:08X}", object.params)},
             {"angle", object.angle},
             {"script", object.script},
+            {"live", object.onlyInGame},
             {"placed", editor.view().hasPlace(object)},
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
             {"path", object.path ? pathToJson(*object.path) : json(nullptr)},

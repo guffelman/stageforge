@@ -1,7 +1,7 @@
 import Dialog from "./Dialog";
 import {COLORS} from "./Icon";
 import {stageTitle} from "./names";
-import type {Command, GameCommand, Question, Send} from "./protocol";
+import type {Command, GameCommand, Live, Question, Send} from "./protocol";
 import {closeQuestion, useLatest} from "./store";
 
 interface Choice {
@@ -19,15 +19,21 @@ const UNSAVED = {icon: "save", color: COLORS.path} as const;
 const RUNNING = {icon: "game", color: COLORS.arrival} as const;
 const LOST = "Anything you have not saved in the game is lost";
 
-function askRunning(command: GameCommand): Prompt {
+function askRunning(command: GameCommand, live: Live): Prompt {
   const sure = {...command, sure: true};
   switch (command.type) {
-    case "playGame":
+    case "playGame": {
+      const move: Choice = {title: "Move the game here", command: {...command, move: true}};
       return {
         title: "The game is still running",
         note: `Restarting closes it first. ${LOST}`,
-        choices: [{title: "Restart the game", command: sure}, {title: "Keep playing", command: null}],
+        choices: [
+          ...(live.connected ? [move] : []),
+          {title: "Restart the game", command: sure},
+          {title: "Keep playing", command: null},
+        ],
       };
+    }
     case "stopGame":
       return {
         title: "Stop the game?",
@@ -51,7 +57,7 @@ function askRunning(command: GameCommand): Prompt {
   }
 }
 
-function promptFor(question: Question, stage: string): Prompt {
+function promptFor(question: Question, stage: string, live: Live): Prompt {
   switch (question.reason) {
     case "unsaved":
       return {
@@ -64,15 +70,16 @@ function promptFor(question: Question, stage: string): Prompt {
         ],
       };
     case "running":
-      return askRunning(question.command);
+      return askRunning(question.command, live);
   }
 }
 
 export default function Confirm({send}: {send: Send}) {
   const question = useLatest("question");
   const {stage} = useLatest("scene");
+  const live = useLatest("live");
   if (question === null) return null;
-  const {title, note, choices} = promptFor(question, stage);
+  const {title, note, choices} = promptFor(question, stage, live);
   const choose = (command: Command | null) => {
     closeQuestion();
     if (command !== null) send(command);

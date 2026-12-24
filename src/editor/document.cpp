@@ -13,6 +13,22 @@
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
+namespace {
+
+void moveSaved(const Object& before, Object& after) {
+    if (!after.saved || after.saved != before.saved) {
+        return;
+    }
+    if (after.position != before.position) {
+        after.saved->position = after.position - after.saved->offset;
+    }
+    for (std::size_t axis = 0; axis < after.angle.size(); ++axis) {
+        const int turned = after.angle[axis] - before.angle[axis];
+        after.saved->angle[axis] = static_cast<std::int16_t>(after.saved->angle[axis] + turned);
+    }
+}
+
+}  // namespace
 
 ProjectEdits readProjectEdits(const std::filesystem::path& root) {
     return {readModelEdits(root / kModelEdits)};
@@ -115,10 +131,11 @@ void Document::saveStage() {
     }
     finishPreview();
     builder_.save();
-    writeStageEdits(original_, scene_, animations_.swaps(), editsFile());
+    const Scene scene = savedScene();
+    writeStageEdits(original_, scene, animations_.swaps(), editsFile());
     history_.markSaved();
     animations_.markSaved();
-    auto files = builder_.files(scene_);
+    auto files = builder_.files(scene);
     files.merge(animations_.files());
     writeBuilt(folder(), files);
     project_.add(scene_.stage());
@@ -153,8 +170,8 @@ stagekit::Mod Document::draft() const {
 std::vector<stagekit::ScriptPlace> Document::scriptPlaces() const {
     std::vector<stagekit::ScriptPlace> out;
     for (const Object& object : std::views::values(scene_.objects())) {
-        if (!object.script.empty()) {
-            out.push_back({object.script, object.position});
+        if (!object.script.empty() && !object.onlyInGame) {
+            out.push_back({object.script, object.asSaved().position});
         }
     }
     sortPlaces(out);
@@ -213,6 +230,8 @@ std::vector<ObjectId> Document::insert(std::vector<Object> objects) {
     for (Object& object : objects) {
         object.id = scene_.nextId();
         object.slot.reset();
+        object.saved.reset();
+        object.onlyInGame = false;
         if (object.isSpawn()) {
             numberArrival(object, scene_, added);
         }
@@ -251,6 +270,37 @@ std::vector<Object> Document::current(const std::vector<Object>& objects) const 
     return out;
 }
 
+void Document::applyLive(const std::vector<Object>& objects) {
+    for (const Object& object : objects) {
+        const Object* known = scene_.find(object.id);
+        if (known == nullptr || known->params != object.params) {
+            loader_.requestModels({object});
+            ++revision_;
+        }
+    }
+    scene_.replace({}, objects);
+}
+
+void Document::forget(ObjectId id) {
+    if (const Object* object = scene_.find(id)) {
+        scene_.replace({*object}, {});
+        ++revision_;
+    }
+}
+
+void Document::leaveGame() {
+    finishPreview();
+    scene_.leaveGame();
+    history_.leaveGame();
+    ++revision_;
+}
+
+Scene Document::savedScene() const {
+    Scene out = scene_;
+    out.leaveGame();
+    return out;
+}
+
 bool Document::previews(ObjectId id) const {
     return std::ranges::find(beforePreview_, id, &Object::id) != beforePreview_.end();
 }
@@ -266,6 +316,9 @@ void Document::preview(const std::vector<Object>& changed) {
     }
     if (beforePreview_.empty()) {
         beforePreview_ = std::move(before);
+    }
+    for (std::size_t index = 0; index < after.size(); ++index) {
+        moveSaved(beforePreview_[index], after[index]);
     }
     loader_.requestModels(after);
     scene_.replace(after, after);

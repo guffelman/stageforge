@@ -83,6 +83,22 @@ void Loader::requestModels(const std::vector<Object>& objects) {
     }
 }
 
+void Loader::requestFile(const std::string& key, const std::string& archive, std::size_t entry) {
+    if (!hasGame_ || !claim(key)) {
+        return;
+    }
+    queue_.addModel([this, key, archive, entry](unsigned request) {
+        attempt(request, archive, [&] {
+            const GameFile holder = resolveFile("", archive, stage_);
+            ActorModel model;
+            model.key = key;
+            model.archive = archive;
+            model.parts = {{game_->archive(holder.archive).entryName(entry), ""}};
+            loadModel(model, request);
+        });
+    });
+}
+
 void Loader::setEdits(const fs::path& root, const ModelEdits& edits) {
     edits_.set(root, edits);
     queue_.addQuery([](unsigned) {});

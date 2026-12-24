@@ -1,8 +1,11 @@
+import {isSwitchOn} from "./gameFlags";
 import {objectTitle} from "./names";
+import OnOff from "./OnOff";
 import Picker, {type Option} from "./Picker";
 import type {ListedObject, Send} from "./protocol";
 import Row from "./Row";
 import {freeNumber, isNumbered, ITEMS, lifeOf, type Setting, sharedWith, unsetOf} from "./settings";
+import {useLatest} from "./store";
 import TextField from "./TextField";
 
 const NOTHING = {
@@ -61,6 +64,18 @@ function Value({setting, value, onChange}: FieldProps) {
   );
 }
 
+function LiveSwitch({value, room, send}: {value: number; room: number; send: Send}) {
+  const {flags} = useLatest("flags");
+  const on = flags && isSwitchOn(flags, value, room);
+  if (on === null) return null;
+  return (
+    <div className="value">
+      <span className="quiet">In the game now</span>
+      <OnOff on={on} onChange={(next) => send({type: "setSwitch", number: value, room, on: next})} />
+    </div>
+  );
+}
+
 function Shared({setting, value, onChange, object, objects, send}: Props) {
   const linked = sharedWith(objects, object, setting, value);
   const more = linked.length - MOST_LINKS;
@@ -70,6 +85,7 @@ function Shared({setting, value, onChange, object, objects, send}: Props) {
   const isSet = value !== unsetOf(setting) || setting.kind === "chest";
   return (
     <>
+      {isSet && setting.kind === "switch" && object.room !== null && <LiveSwitch value={value} room={object.room} send={send} />}
       {isSet && life !== null && <span className="quiet">{life}</span>}
       {isSet &&
         linked.slice(0, MOST_LINKS).map((other) => (

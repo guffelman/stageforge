@@ -87,6 +87,19 @@ void add(const PlantGroup& plants, unsigned room, const Tint& tint, Batches<Plan
     }
 }
 
+void add(const SceneView::Pose& look, const Object& object, unsigned room, const Tint& tint,
+         std::vector<InstanceGroup>& out) {
+    const Instance instance{stagekit::Placement{object.position}.matrix().cells(), tint};
+    for (std::size_t index = 0; index < look.keys.size(); ++index) {
+        const stagekit::LiveModel& model = look.heard->models[index];
+        out.push_back({.key = look.keys[index],
+                       .room = room,
+                       .instances = {instance},
+                       .bones = model.bones,
+                       .visibleShapes = model.visibleShapes});
+    }
+}
+
 template <typename Key>
 void moveInto(std::vector<InstanceGroup>& out, Batches<Key> batches) {
     for (auto& [batch, instances] : batches) {
@@ -108,6 +121,10 @@ std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& select
         const unsigned room = view_.lightRoom(object);
         if (view_.showsPlants(object)) {
             add(view_.plants(object), room, tint, plants);
+        } else if (const SceneView::Pose* look = view_.pose(object.id);
+                   look != nullptr &&
+                   !(view_.previews(object.id) && selected.contains(object.id))) {
+            add(*look, object, room, tint, out);
         } else if (const auto placed = view_.findModel(object)) {
             stagekit::Placement placement = object.placement();
             placement.scale = placed->scale;

@@ -1,9 +1,12 @@
-import {useEffect} from "react";
+import {useEffect, useState} from "react";
 
 import {ASSETS, BOTTOM_TABS, tabOf} from "./bottomTabs";
 import Confirm from "./Confirm";
 import Dock, {TAB_HEIGHT} from "./Dock";
+import {PLAYER} from "./groups";
 import {useLayout} from "./layout";
+import LinkPanel from "./LinkPanel";
+import LiveBar from "./LiveBar";
 import MenuBar from "./MenuBar";
 import ModelPanel from "./ModelPanel";
 import type {Send} from "./protocol";
@@ -18,11 +21,23 @@ import Toolbar from "./Toolbar";
 import ViewTools from "./ViewTools";
 
 const SCENE_TABS = [{key: "scene", title: "Scene", icon: "scene" as const}];
-const INSPECTOR_TABS = [{key: "inspector" as const, title: "Inspector", icon: "inspector" as const}];
+type SideTab = "inspector" | "link";
+const INSPECTOR_TAB = {key: "inspector" as const, title: "Inspector", icon: "inspector" as const};
+const LINK_TAB = {key: "link" as const, title: "Link", icon: "person" as const};
 const MODEL_TABS = [{key: "inspector" as const, title: "Model", icon: "actor" as const}];
 
 function SideDock({width, send}: {width: number; send: Send}) {
   const {model} = useLatest("model");
+  const {selected} = useLatest("state");
+  const {status} = useLatest("player");
+  const {connected} = useLatest("live");
+  const [side, setSide] = useState<SideTab>("inspector");
+  const selectedId = selected?.id;
+  const selectedPlayer = selected?.name === PLAYER;
+  useEffect(() => {
+    if (selectedId !== undefined) setSide(selectedPlayer ? "link" : "inspector");
+  }, [selectedId, selectedPlayer]);
+
   if (model !== null) {
     return (
       <Dock tabs={MODEL_TABS} style={{width}}>
@@ -30,9 +45,15 @@ function SideDock({width, send}: {width: number; send: Send}) {
       </Dock>
     );
   }
+  const player = connected ? status : null;
   return (
-    <Dock tabs={INSPECTOR_TABS} style={{width}}>
-      <SidePanel send={send} />
+    <Dock
+      tabs={player === null ? [INSPECTOR_TAB] : [INSPECTOR_TAB, LINK_TAB]}
+      active={player === null ? "inspector" : side}
+      onPick={setSide}
+      style={{width}}
+    >
+      {player !== null && side === "link" ? <LinkPanel status={player} send={send} /> : <SidePanel send={send} />}
     </Dock>
   );
 }
@@ -77,6 +98,7 @@ export default function App() {
         <Splitter axis="x" size={left} direction={1} onResize={layout.setLeft} />
         <div className="view">
           {model === null && <ViewTools send={send} />}
+          <LiveBar send={send} />
           <SelectBox width={view.width} height={view.height} />
           {loading && <span className="view-note">Loading rooms...</span>}
         </div>

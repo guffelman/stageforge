@@ -10,13 +10,17 @@ import type {
   EditorState,
   Event,
   GameFile,
+  GameFlags,
   ListedObject,
+  Live,
+  LiveFields,
   Menu,
   Message,
   ModelDetails,
   OpenScript,
   Piece,
   Play,
+  PlayerStatus,
   Project,
   ProjectFiles,
   Question,
@@ -28,8 +32,11 @@ interface Latest {
   actors: {actors: Actor[]};
   arrivals: Record<string, Arrival[]>;
   clips: Clips;
+  fields: {fields: LiveFields | null};
   files: ProjectFiles;
   folder: string;
+  flags: {flags: GameFlags | null};
+  live: Live;
   loading: {active: boolean};
   log: ShownLine[];
   menus: {menus: Menu[]};
@@ -39,6 +46,7 @@ interface Latest {
   pieces: {pieces: Piece[]};
   place: string;
   play: Play;
+  player: {status: PlayerStatus | null};
   project: Project;
   question: Question | null;
   recent: {projects: RecentProject[] | null; first: boolean};
@@ -54,8 +62,11 @@ let latest: Latest = {
   actors: {actors: []},
   arrivals: {},
   clips: {clips: [], playing: null, default: null, changed: false, motions: [], motion: ""},
+  fields: {fields: null},
   files: {folders: [], assets: [], scripts: []},
   folder: "game/stages",
+  flags: {flags: null},
+  live: {connected: false, here: false, stage: "", camera: "free", frozen: false, canKeep: false},
   loading: {active: false},
   log: [],
   menus: {menus: []},
@@ -65,6 +76,7 @@ let latest: Latest = {
   pieces: {pieces: []},
   place: "game/stages",
   play: {state: "stopped", framework: "", frameworks: [], program: "", problems: []},
+  player: {status: null},
   project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
   question: null,
   recent: {projects: null, first: false},
