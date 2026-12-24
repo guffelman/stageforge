@@ -5,19 +5,17 @@
 
 namespace stageforge {
 
-inline constexpr SDL_GPUSampleCount kSamples = SDL_GPU_SAMPLECOUNT_4;
-inline constexpr SDL_GPUTextureFormat kDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+inline constexpr std::uint32_t kSamples = 4;
+inline constexpr stratus::TextureFormat kDepthFormat = stratus::TextureFormat::Depth32F;
 
-struct PipelineSpec {
-    SDL_GPUShader* vertex = nullptr;
-    SDL_GPUShader* pixel = nullptr;
-    SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID;
-    RenderState state;
+struct MeshShaders {
+    stratus::ShaderHandle vertex;
+    stratus::ShaderHandle pixel;
 };
 
-[[nodiscard]] Gpu<SDL_GPUShader> vertexShader(SDL_GPUDevice* device);
-[[nodiscard]] Gpu<SDL_GPUShader> pixelShader(SDL_GPUDevice* device);
-[[nodiscard]] Gpu<SDL_GPUGraphicsPipeline> makePipeline(SDL_GPUDevice* device,
-                                                        const PipelineSpec& spec);
+[[nodiscard]] GpuShader vertexShader(stratus::Device& device);
+[[nodiscard]] GpuShader pixelShader(stratus::Device& device);
+[[nodiscard]] GpuPipeline makePipeline(stratus::Device& device, const MeshShaders& shaders,
+                                       const RenderState& state);
 
 }  // namespace stageforge

@@ -1,5 +1,6 @@
 import NumberField from "./NumberField";
 import type {Edit, SceneObject, Triple} from "./protocol";
+import Row from "./Row";
 import Section from "./Section";
 
 const AXES = ["x", "y", "z"] as const;
@@ -21,13 +22,12 @@ interface TripleProps {
   values: Triple;
   step: number;
   shown?: (axis: number) => boolean;
-  onChange: (index: number, value: number, live: boolean) => void;
+  onChange: (index: number, value: number, preview: boolean) => void;
 }
 
 function TripleField({label, values, step, shown = () => true, onChange}: TripleProps) {
   return (
-    <>
-      <span className="label">{label}</span>
+    <Row label={label}>
       <div className="triple">
         {AXES.map((axis, index) =>
           shown(index) ? (
@@ -36,12 +36,12 @@ function TripleField({label, values, step, shown = () => true, onChange}: Triple
               axis={axis}
               value={values[index] ?? 0}
               step={step}
-              onChange={(value, live) => onChange(index, value, live)}
+              onChange={(value, preview) => onChange(index, value, preview)}
             />
           ) : null,
         )}
       </div>
-    </>
+    </Row>
   );
 }
 
@@ -59,21 +59,23 @@ export default function Transform({object, isModel, edit}: Props) {
         label="Position"
         values={position}
         step={2}
-        onChange={(index, value, live) => edit({position: withAxis(position, index, value), live})}
+        onChange={(index, value, preview) => edit({position: withAxis(position, index, value), preview})}
       />
-      <TripleField
-        label="Facing"
-        values={[angle[0] / UNITS_PER_DEGREE, angle[1] / UNITS_PER_DEGREE, angle[2] / UNITS_PER_DEGREE]}
-        step={1}
-        shown={(index) => isModel || AXES[index] === "y"}
-        onChange={(index, value, live) => edit({angle: withAxis(angle, index, toUnits(value)), live})}
-      />
+      {object.kind !== "pathPoint" && (
+        <TripleField
+          label="Facing"
+          values={[angle[0] / UNITS_PER_DEGREE, angle[1] / UNITS_PER_DEGREE, angle[2] / UNITS_PER_DEGREE]}
+          step={1}
+          shown={(index) => isModel || AXES[index] === "y"}
+          onChange={(index, value, preview) => edit({angle: withAxis(angle, index, toUnits(value)), preview})}
+        />
+      )}
       {scale !== null && (
         <TripleField
           label="Scale"
           values={scale}
           step={0.02}
-          onChange={(index, value, live) => edit({scale: withAxis(scale, index, value), live})}
+          onChange={(index, value, preview) => edit({scale: withAxis(scale, index, value), preview})}
         />
       )}
     </Section>

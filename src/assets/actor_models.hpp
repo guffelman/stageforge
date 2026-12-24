@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,7 @@ public:
     [[nodiscard]] const ActorModel* find(const Object& object) const;
     [[nodiscard]] const ActorModel* byKey(const std::string& key) const;
     [[nodiscard]] bool hidden(const Object& object) const;
+    [[nodiscard]] std::vector<GameFile> files(const Object& object, const std::string& stage) const;
 
 private:
     std::map<std::string, std::vector<ActorModel>, std::less<>> models_;
@@ -71,11 +73,20 @@ struct ActorData {
 
     [[nodiscard]] std::vector<std::vector<stagekit::Matrix>> skinMatrices(
         float seconds, const Wind& wind = {}) const;
+    [[nodiscard]] std::vector<std::vector<stagekit::Matrix>> skinMatrices(
+        std::span<const stagekit::Matrix> joints) const;
+    [[nodiscard]] bool fits(std::span<const stagekit::Matrix> joints) const {
+        return !joints.empty() && !bodies.empty() &&
+               joints.size() == bodies.front().skeleton.joints.size();
+    }
     [[nodiscard]] bool animated() const { return animation || plant; }
 };
 
 [[nodiscard]] GameFile resolveFile(const std::string& name, const std::string& archive,
                                    const std::string& stage);
+inline constexpr const char* kAssetKey = "asset";
+
+[[nodiscard]] ActorData loadAsset(stagekit::GameData& game, const GameFile& file);
 [[nodiscard]] ActorData loadActor(stagekit::GameData& game, const std::string& stage,
                                   const ActorModel& model);
 

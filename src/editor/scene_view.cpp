@@ -1,5 +1,6 @@
 #include "editor/scene_view.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -14,6 +15,7 @@ using stagekit::Vec3;
 
 constexpr float kMarkerHalf = 35;
 constexpr float kHiddenMarkerHalf = 18;
+constexpr float kPointHalf = 14;
 constexpr float kMinHalf = 8;
 
 constexpr float kBoxExitHalf = 75;
@@ -26,6 +28,7 @@ void SceneView::reset() {
     models_.clear();
     plants_ = {};
     pieceRoom_.reset();
+    asset_ = false;
     rooms_ = Rooms(scene_);
     setLayer(scene_.firstLayer());
 }
@@ -34,6 +37,14 @@ void SceneView::addRoom(RoomData room) {
     plants_.setGround(room.room, room.collision.triangles);
     findExitFloors(room.room, room.collision);
     collision_[room.room] = {std::move(room.collision), room.mesh.bounds};
+}
+
+void SceneView::placeRooms() {
+    RoomGround ground;
+    for (const auto& [room, collision] : collision_) {
+        ground[room] = &collision.mesh;
+    }
+    rooms_.place(scene_, ground);
 }
 
 void SceneView::addActor(const ActorData& actor) {
@@ -50,6 +61,13 @@ void SceneView::setCustomStage(const CustomStage& stage) {
     }
     plants_.setGround(0, stage.collision().triangles);
     findExitFloors(0, stage.collision());
+}
+
+void SceneView::setAdded(const AddedModels& added) {
+    for (const auto& [key, model] : added.models) {
+        addModel(model);
+    }
+    ++revision_;
 }
 
 void SceneView::findExitFloors(unsigned room, const stagekit::Collision& collision) {
@@ -93,8 +111,8 @@ const stagekit::Bounds* SceneView::roomBounds(unsigned room) const {
 
 bool SceneView::shows(const Object& object) const {
     const auto layer = layerOf(object.tag);
-    return (!layer || !layer_ || layer == layer_) && rooms_.shows(roomOf(object)) &&
-           hasPlace(object);
+    return !asset_ && (!layer || !layer_ || layer == layer_) && rooms_.shows(roomOf(object)) &&
+           hasPlace(object) && (paths_ || !object.isPathPoint());
 }
 
 bool SceneView::hasPlace(const Object& object) const {
@@ -144,6 +162,10 @@ std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object)
                        actor->usesScale ? object.scale * scale : Vec3{scale, scale, scale}};
 }
 
+std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
+    return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
+}
+
 bool SceneView::showsPlants(const Object& object) const {
     return isPlant(object) && models_.contains(plantKey(Plant::Grass));
 }
@@ -159,6 +181,9 @@ const PlantGroup& SceneView::plants(const Object& object) const {
 SceneView::Box SceneView::boundingBox(const Object& object) const {
     if (const auto area = areaBox(object)) {
         return *area;
+    }
+    if (object.isPathPoint()) {
+        return {object.position, {kPointHalf, kPointHalf, kPointHalf}};
     }
     if (showsPlants(object)) {
         const stagekit::Bounds& bounds = plants(object).bounds;
@@ -181,7 +206,8 @@ SceneView::Box SceneView::boundingBox(const Object& object) const {
 stagekit::Bounds SceneView::boundsOf(const std::vector<const Object*>& objects) const {
     stagekit::Bounds out;
     for (const Object* object : objects) {
-        const auto [center, half] = boundingBox(*object);
+        const auto [place, half] = boundingBox(*object);
+        const stagekit::Vec3 center = shift(*object).point(place);
         out.merge({center - half, center + half});
     }
     return out;

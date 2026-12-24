@@ -1,3 +1,4 @@
+import Icon, {COLORS} from "./Icon";
 import Slider from "./Slider";
 
 interface Props {
@@ -15,9 +16,9 @@ export default function TimeSlider({hour, onChange}: Props) {
 
   return (
     <div className="time">
-      <span className="quiet">Time</span>
+      <Icon name="light" color={COLORS.light} />
       <span className="clock">{`${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`}</span>
-      <Slider share={hour / DAY} width={140} onChange={(share) => onChange(Math.min(LAST, share * DAY))} />
+      <Slider share={hour / DAY} onChange={(share) => onChange(Math.min(LAST, share * DAY))} />
     </div>
   );
 }

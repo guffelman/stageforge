@@ -30,7 +30,7 @@ std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
         }
         const Scene scene = openStage(disc, stage);
         for (const auto& [id, object] : scene.objects()) {
-            if (object.isSpawn() || object.isExitRow()) {
+            if (object.isSpawn() || object.isExitRow() || object.isPathPoint()) {
                 continue;
             }
             Usage& usage = usages[object.name];

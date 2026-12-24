@@ -1,28 +1,61 @@
-import type {Message} from "./protocol";
+import {useEffect, useMemo} from "react";
 
+import Connection, {type ConnectionState} from "./Connection";
+import {roomTitle} from "./names";
+import type {Play} from "./protocol";
+import {inVersion} from "./sceneItems";
+import {clearMessage, useLatest} from "./store";
+
+const MESSAGE_TIME = 5000;
 const HINTS = [
   ["WASD", "Fly"],
   ["Q E", "Down, up"],
   ["Right mouse", "Look"],
   ["Shift", "Faster"],
 ] as const;
+const GAME: Record<Play["state"], {state: ConnectionState; text: string}> = {
+  stopped: {state: "off", text: "Game not running"},
+  starting: {state: "waiting", text: "Starting the game"},
+  playing: {state: "on", text: "Game running"},
+  stopping: {state: "waiting", text: "Stopping the game"},
+};
 
-export default function StatusBar({message}: {message: Message | null}) {
-  if (message !== null) {
-    return (
-      <div className="status">
-        <span className={message.failed ? "error" : ""}>{message.text}</span>
-      </div>
-    );
-  }
+function Hints() {
+  return HINTS.map(([key, meaning]) => (
+    <div key={key} className="status-part">
+      <span className="key">{key}</span>
+      <span>{meaning}</span>
+    </div>
+  ));
+}
+
+export default function StatusBar() {
+  const message = useLatest("message");
+  const {state} = useLatest("play");
+  const {stage, objects} = useLatest("scene");
+  const {layer, room, selectedIds} = useLatest("state");
+  const count = useMemo(() => inVersion(objects, layer).length, [objects, layer]);
+  useEffect(() => {
+    if (message === null) return;
+    const timer = setTimeout(clearMessage, MESSAGE_TIME);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   return (
     <div className="status">
-      {HINTS.map(([key, meaning]) => (
-        <div key={key} className="hint">
-          <span className="key">{key}</span>
-          <span>{meaning}</span>
-        </div>
-      ))}
+      {message === null ? (
+        <Hints />
+      ) : (
+        <span className={message.failed ? "status-message failed" : "status-message"}>{message.text}</span>
+      )}
+      <div className="grow" />
+      {selectedIds.length > 0 && <span className="status-part">{`${selectedIds.length} selected`}</span>}
+      {stage !== "" && (
+        <span className="status-part">
+          {`${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}`}
+        </span>
+      )}
+      <Connection {...GAME[state]} />
     </div>
   );
 }

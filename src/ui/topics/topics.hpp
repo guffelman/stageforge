@@ -1,0 +1,38 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+
+#include "editor/editor.hpp"
+#include "play/playtest.hpp"
+#include "render/frame.hpp"
+#include "render/frame_pace.hpp"
+#include "ui/commands.hpp"
+#include "ui/file_picker.hpp"
+#include "ui/session.hpp"
+#include "ui/ui_feed.hpp"
+
+namespace stageforge {
+
+struct UiPorts {
+    Commands& commands;
+    UiFeed& feed;
+    FilePicker& picker;
+};
+
+void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session);
+void addStages(const UiPorts& ui, Editor& editor, Session& session);
+void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<Area>& area);
+void addObjects(const UiPorts& ui, Editor& editor);
+void addBuilding(const UiPorts& ui, Editor& editor);
+void addPieces(const UiPorts& ui, Editor& editor);
+void addAnimations(const UiPorts& ui, Editor& editor);
+void addModels(const UiPorts& ui, Editor& editor);
+void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
+void addFiles(const UiPorts& ui, Editor& editor);
+void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session);
+
+void sendArrivals(UiFeed& feed, const ArrivalList& list);
+void dropFile(const UiPorts& ui, Editor& editor, const std::filesystem::path& file);
+
+}  // namespace stageforge

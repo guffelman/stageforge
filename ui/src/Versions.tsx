@@ -1,7 +1,8 @@
 import {useState} from "react";
 
-import Icon from "./Icon";
+import Icon, {COLORS} from "./Icon";
 import {versionTitle} from "./names";
+import Popover from "./Popover";
 import type {Send} from "./protocol";
 
 interface Props {
@@ -19,13 +20,12 @@ export default function Versions({stage, room, layers, shown, send}: Props) {
   const title = (layer: number | null) => (layer === null ? "Every version" : `Version ${layer}`);
   return (
     <div className="versions">
-      {open && <div className="menu-shade" onClick={() => setOpen(false)} />}
-      <button className="tool-text" onClick={() => setOpen(!open)}>
+      <button className={open ? "tool-text open" : "tool-text"} onClick={() => setOpen(!open)}>
         <span>{title(shown)}</span>
-        <Icon name="closed" size={9} />
+        <Icon name="closed" size={9} color={COLORS.quiet} />
       </button>
       {open && (
-        <div className="menu-items">
+        <Popover className="menu-items" onClose={() => setOpen(false)}>
           {[...layers, null].map((layer) => (
             <div
               key={layer ?? "all"}
@@ -41,7 +41,7 @@ export default function Versions({stage, room, layers, shown, send}: Props) {
               <span className="quiet line-name">{meaning(layer)}</span>
             </div>
           ))}
-        </div>
+        </Popover>
       )}
     </div>
   );

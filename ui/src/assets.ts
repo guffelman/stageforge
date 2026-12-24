@@ -1,0 +1,63 @@
+import type {IconName} from "./Icon";
+import type {Command, GameFile} from "./protocol";
+import type {TreeNode} from "./treeNodes";
+
+export type AssetKind = "stage" | "actor" | "model" | "picture" | "motion" | "piece" | "shape" | "script";
+
+export interface Action {
+  title: string;
+  icon: IconName;
+  command: Command;
+}
+
+export interface Asset {
+  key: string;
+  title: string;
+  code: string;
+  note: string;
+  kind: AssetKind;
+  icon: IconName;
+  color: string;
+  actions: Action[];
+  own?: boolean;
+  picture?: string | null;
+  uses?: number;
+  models?: GameFile[];
+  remove?: Command;
+}
+
+export interface Folder {
+  key: string;
+  title: string;
+  code?: string;
+  icon: IconName;
+  color: string;
+  folders: Folder[];
+  assets: Asset[];
+  showsAll?: boolean;
+  actions?: Action[];
+  path?: string;
+}
+
+export const allAssets = ({folders, assets}: Folder): Asset[] => [...assets, ...folders.flatMap(allAssets)];
+
+export function findFolder(folders: Folder[], key: string): Folder | null {
+  for (const folder of folders) {
+    const found = folder.key === key ? folder : findFolder(folder.folders, key);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+export const folderNodes = (folders: Folder[], depth = 0): TreeNode<Folder>[] =>
+  folders.map((folder) => ({
+    key: folder.key,
+    title: folder.title,
+    code: folder.code,
+    icon: folder.icon,
+    color: folder.color,
+    count: allAssets(folder).length,
+    startsOpen: depth === 0,
+    value: folder,
+    children: folderNodes(folder.folders, depth + 1),
+  }));

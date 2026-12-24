@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "scene/surface_kind.hpp"
+#include "stagekit/stage/hidden_faces.hpp"
 
 namespace stageforge {
 namespace {
@@ -67,6 +68,14 @@ MeshData solidMesh(const stagekit::Collision& collision, const std::vector<bool>
                                      .writesDepth = false},
                            .translucent = true});
     return out;
+}
+
+MeshData solidMesh(const stagekit::Room& room) {
+    std::vector<const stagekit::Model*> drawn;
+    for (const stagekit::ModelBatch& batch : room.models()) {
+        drawn.push_back(&batch.model());
+    }
+    return solidMesh(room.collision(), stagekit::findHiddenFaces(room.collision(), drawn));
 }
 
 }  // namespace stageforge

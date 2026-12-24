@@ -9,6 +9,7 @@
 #include "assets/material.hpp"
 #include "stagekit/formats/collision.hpp"
 #include "stagekit/formats/image.hpp"
+#include "stagekit/formats/texture_pack.hpp"
 #include "stagekit/game/game_data.hpp"
 
 namespace stageforge {
@@ -32,6 +33,7 @@ struct Batch {
     std::size_t first = 0;
     std::size_t count = 0;
     std::size_t material = 0;
+    std::size_t shape = 0;
     std::array<TextureRef, stagekit::kTextureSlots> textures{};
     RenderState state;
     bool translucent = false;
@@ -48,6 +50,7 @@ struct MeshData {
     std::vector<MeshVertex> vertices;
     std::vector<Batch> batches;
     std::vector<stagekit::Image> images;
+    std::vector<stagekit::TextureKey> imageKeys;
     std::vector<VertexMaterial> vertexMaterials;
     std::vector<PixelMaterial> pixelMaterials;
     std::vector<std::string> materials;

@@ -11,6 +11,7 @@ export const KIND_NAMES: Record<Kind, {one: string; many: string}> = {
   model: {one: "Model", many: "Models"},
   numberedExit: {one: "Exit by number", many: "Exits by number"},
   light: {one: "Light and sky", many: "Light and sky"},
+  pathPoint: {one: "Path point", many: "Path points"},
 };
 
 export const KINDS = Object.keys(KIND_NAMES) as Kind[];
@@ -25,4 +26,5 @@ export const KIND_COLORS: Record<Kind, string> = {
   model: COLORS.stage,
   numberedExit: COLORS.exit,
   light: COLORS.light,
+  pathPoint: COLORS.path,
 };

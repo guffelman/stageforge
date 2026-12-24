@@ -17,12 +17,13 @@ public:
 
 private:
     void showStage(const StageBuilt& built);
-    void showSky(const std::shared_ptr<const OwnSky>& sky);
+    void showAdded(const AddedModels& added);
+    void showSky(const std::shared_ptr<const CustomSky>& sky);
     void showModel(const std::shared_ptr<const CustomModel>& model);
 
     Viewport& viewport_;
     std::map<std::string, std::shared_ptr<const CustomModel>> models_;
-    std::shared_ptr<const OwnSky> sky_;
+    std::shared_ptr<const CustomSky> sky_;
 };
 
 }  // namespace stageforge

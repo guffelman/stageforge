@@ -2,19 +2,16 @@ import {followPointer} from "./drag";
 
 interface Props {
   share: number;
-  width: number;
-  onChange: (share: number, live: boolean) => void;
+  onChange: (share: number, preview: boolean) => void;
 }
 
-const THUMB = 10;
-
-export default function Slider({share, width, onChange}: Props) {
+export default function Slider({share, onChange}: Props) {
+  const place = `${share * 100}%`;
   return (
     <div
       className="slider"
-      style={{width}}
       onPointerDown={(event) => {
-        const {left} = event.currentTarget.getBoundingClientRect();
+        const {left, width} = event.currentTarget.getBoundingClientRect();
         const from = event.clientX;
         const shareAt = (x: number) => Math.max(0, Math.min(1, (x - left) / width));
         let latest = shareAt(from);
@@ -30,7 +27,8 @@ export default function Slider({share, width, onChange}: Props) {
       }}
     >
       <div className="slider-line" />
-      <div className="slider-thumb" style={{left: share * width - THUMB / 2}} />
+      <div className="slider-fill" style={{width: place}} />
+      <div className="slider-thumb" style={{left: place}} />
     </div>
   );
 }

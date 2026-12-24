@@ -1,10 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#include "draw.glsl"
 #include "light.glsl"
-
-#ifndef STORAGE
-#define STORAGE 0
-#endif
 
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -32,20 +29,14 @@ struct VertexMaterial {
     vec4 projector[3];
 };
 
-layout(std430, set = 0, binding = STORAGE) readonly buffer Materials { VertexMaterial materials[]; };
-layout(std430, set = 0, binding = STORAGE + 1) readonly buffer Bones { vec4 bones[]; };
+layout(std430, set = 2, binding = 0) readonly buffer Materials { VertexMaterial materials[]; };
+layout(std430, set = 2, binding = 1) readonly buffer Bones { vec4 bones[]; };
 
-layout(set = 1, binding = 0) uniform Frame {
+layout(set = 3, binding = 0) uniform Frame {
     mat4 viewProjection;
     vec4 viewRows[3];
 };
-layout(set = 1, binding = 1) uniform Draw {
-    uint materialIndex;
-    uint firstBone;
-    uint skinned;
-    uint ground;
-};
-layout(set = 1, binding = 2) uniform Light { LightState light; };
+layout(set = 3, binding = 1) uniform Light { LightState light; };
 
 const uint GX_TG_POS = 0u;
 const uint GX_TG_NRM = 1u;

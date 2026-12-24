@@ -1,0 +1,92 @@
+#include "ui/topics/topics.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "scene/light_json.hpp"
+#include "ui/topics/object_json.hpp"
+#include "utility/json_numbers.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+
+constexpr float kMinutes = 60;
+
+json toJson(const std::optional<ScreenBox>& box) {
+    if (!box) {
+        return nullptr;
+    }
+    return {{"left", (box->low.x + 1) / 2},
+            {"top", (1 - box->high.y) / 2},
+            {"width", (box->high.x - box->low.x) / 2},
+            {"height", (box->high.y - box->low.y) / 2}};
+}
+
+json toJson(const LandTool& tool) {
+    const Brush& brush = tool.brush();
+    return {{"placed", tool.hasLand()},     {"kind", nameOf(brush.kind)},
+            {"paint", nameOf(brush.paint)}, {"radius", brush.radius},
+            {"strength", brush.strength},   {"smallest", Brush::kMinRadius},
+            {"largest", Brush::kMaxRadius}};
+}
+
+json stateMessage(Editor& editor) {
+    const Object* object = editor.selection().only();
+    return {{"type", "state"},
+            {"selected", object != nullptr ? details(*object, editor) : json(nullptr)},
+            {"selectedIds", editor.selection().ids()},
+            {"box", toJson(editor.handles().box())},
+            {"tool", nameOf(editor.handles().tool())},
+            {"hour", std::round(editor.navigator().hour() * kMinutes) / kMinutes},
+            {"dayPart", timeOfDay(editor.navigator().hour())},
+            {"layer", orNull(editor.view().layer())},
+            {"room", orNull(editor.view().rooms().current())},
+            {"solids", editor.view().solids()},
+            {"paths", editor.view().paths()},
+            {"mode", nameOf(editor.mode())},
+            {"canPick", editor.canPick()},
+            {"canShape", editor.document().isOpen()},
+            {"land", toJson(editor.landTool())},
+            {"pickedParts", editor.pieceTool().chosen().parts.size()},
+            {"scriptUnsaved", editor.document().script().unsaved()},
+            {"unsaved", editor.document().unsaved()}};
+}
+
+}  // namespace
+
+void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<Area>& area) {
+    ui.commands.add("viewport", [&](const json& in) {
+        area = Area{in.at("x").get<float>(), in.at("y").get<float>(),
+                    std::max(in.at("width").get<float>(), 1.0F),
+                    std::max(in.at("height").get<float>(), 1.0F)};
+    });
+    ui.commands.add("layer", [&](const json& in) {
+        editor.navigator().showLayer(readOptional(in.at("layer")));
+    });
+    ui.commands.add("room", [&](const json& in) {
+        const auto room = readOptional(in.at("room"));
+        if (room && in.value("go", false)) {
+            editor.navigator().goToRoom(*room);
+        } else {
+            editor.navigator().showRoom(room);
+        }
+    });
+    ui.commands.add(
+        "hour", [&](const json& in) { editor.navigator().setHour(in.at("hour").get<float>()); });
+    ui.commands.add("frameRate",
+                    [&](const json& in) { pace.setRate(in.at("rate").get<unsigned>()); });
+    ui.commands.add("paths", [&](const json& in) {
+        editor.navigator().showPaths(in.value("on", !editor.view().paths()));
+    });
+    ui.commands.add("solids", [&](const json& in) {
+        editor.navigator().showSolids(in.value("on", !editor.view().solids()));
+    });
+    ui.commands.add("show", [&](const json& in) { ui.feed.show(in.at("tab").get<std::string>()); });
+    ui.commands.add(
+        "tab", [&](const json& in) { editor.views().setTab(in.at("tab").get<std::string>()); });
+    ui.feed.watch([&] { return stateMessage(editor); });
+}
+
+}  // namespace stageforge

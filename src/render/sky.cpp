@@ -34,7 +34,7 @@ Instance billboard(const Vec3& at, const Vec3& toward, float size) {
 
 }  // namespace
 
-Sky::Sky(SDL_GPUDevice* device, const SkyData& data)
+Sky::Sky(stratus::Device& device, const SkyData& data)
     : dome_(device, data.dome),
       haze_(device, data.haze),
       clouds_(device, data.clouds),
@@ -88,20 +88,21 @@ void Sky::moveClouds(const SkyFrame& frame) {
     }
 }
 
-void Sky::update(SDL_GPUCommandBuffer* commands, const SkyFrame& frame) {
+void Sky::update(stratus::CommandList& commands, const SkyFrame& frame) {
     setColors(frame.light);
     moveClouds(frame);
-    dome_.uploadPixelMaterials(commands);
-    haze_.uploadPixelMaterials(commands);
-    clouds_.uploadVertexMaterials(commands);
-    clouds_.uploadPixelMaterials(commands);
+    dome_.writePixelMaterials(commands);
+    haze_.writePixelMaterials(commands);
+    clouds_.writeVertexMaterials(commands);
+    clouds_.writePixelMaterials(commands);
     if (!sun_) {
         return;
     }
     if (frame.light.sun.low > 0) {
-        sun_->animate(commands, frame.seconds);
+        sun_->animate(frame.seconds);
     }
-    sun_->uploadPixelMaterials(commands);
+    sun_->writeVertexMaterials(commands);
+    sun_->writePixelMaterials(commands);
 }
 
 std::vector<SkyLayer> Sky::layers(const SkyFrame& frame) const {

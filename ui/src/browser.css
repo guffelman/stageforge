@@ -1,0 +1,179 @@
+.browser {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.browser-tree {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding-top: 4px;
+  background: var(--base);
+  border-right: 1px solid var(--gap);
+}
+
+.browser-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-left: 12px;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.crumb {
+  overflow: hidden;
+  color: var(--quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.crumb:hover {
+  color: var(--strong);
+}
+
+.crumb.here {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.browser-head > .action {
+  margin-top: 6px;
+}
+
+.browser-head > .action:last-child,
+.folder-name:last-child {
+  margin-right: 8px;
+}
+
+.folder-name {
+  flex: none;
+  width: 150px;
+  margin-top: 6px;
+}
+
+.tile {
+  box-sizing: border-box;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  height: 92px;
+  overflow: hidden;
+  background: var(--raised);
+  border: 1px solid var(--divide);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--control);
+  border-color: var(--faint);
+}
+
+.tile.marked {
+  background: var(--chosen);
+  border-color: var(--ring);
+}
+
+.tile-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  flex-shrink: 0;
+  background: var(--field);
+}
+
+.tile-shade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.tile-picture {
+  width: 100%;
+  height: 50px;
+  object-fit: cover;
+}
+
+.tile-strip {
+  height: 2px;
+  flex-shrink: 0;
+}
+
+.tile-about {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.tile-name {
+  overflow: hidden;
+  color: var(--strong);
+  font-size: var(--small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-note {
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile.marked .tile-note {
+  color: var(--strong);
+}
+
+.tile-badge {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  padding: 1px 6px;
+  color: var(--strong);
+  background: var(--accent);
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.asset-details {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 250px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  background: var(--base);
+  border-left: 1px solid var(--gap);
+}
+
+.asset-picture {
+  width: 100%;
+  height: 110px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.asset-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}

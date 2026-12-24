@@ -41,9 +41,56 @@ std::vector<Node> readNodes(const Reader& in) {
     return out;
 }
 
+Object readPoint(const Reader& in, std::size_t at, const std::string& tag) {
+    Object out;
+    out.tag = tag;
+    out.name = "path point";
+    out.params = in.at<std::uint32_t>(at);
+    out.position = in.vec3(at + 4);
+    return out;
+}
+
+Bytes encodePoint(const Object& point) {
+    Writer out;
+    out.put<std::uint32_t>(point.params);
+    out.put(point.position);
+    return out.take();
+}
+
+void readPaths(ByteView data, std::vector<Object>& objects) {
+    const stagekit::Layout layout = stagekit::Layout::read(data);
+    for (const auto& [pathList, pointList] :
+         {std::pair{"RPAT", kRoomPointList}, std::pair{"PATH", kStagePointList}}) {
+        const auto* paths = layout.find(pathList);
+        if (paths == nullptr) {
+            continue;
+        }
+        std::map<std::size_t, PathSpot> spots;
+        for (std::size_t path = 0; path < paths->count; ++path) {
+            const auto record =
+                stagekit::PathRecord::read(paths->record(path, stagekit::kPathSize));
+            for (std::size_t point = 0; point < record.pointCount; ++point) {
+                spots.try_emplace(record.firstPoint + point,
+                                  PathSpot{path, point, record.pointCount, record.closed});
+            }
+        }
+        for (Object& object : objects) {
+            if (object.tag != pointList) {
+                continue;
+            }
+            if (const auto spot = spots.find(*object.slot); spot != spots.end()) {
+                object.path = spot->second;
+            }
+        }
+    }
+}
+
 Object readObject(const Reader& in, std::size_t at, const std::string& tag) {
     Object out;
     out.tag = tag;
+    if (out.isPathPoint()) {
+        return readPoint(in, at, tag);
+    }
     if (out.isExitRow()) {
         out.name = "exit";
         out.exit = stagekit::ExitRecord::read(in.slice(at, stagekit::kExitSize));
@@ -74,6 +121,9 @@ Bytes encodeExit(const stagekit::ExitRecord& exit, ByteView original) {
 Bytes encode(const Object& object, ByteView original) {
     if (object.isExitRow()) {
         return encodeExit(*object.exit, original);
+    }
+    if (object.isPathPoint()) {
+        return encodePoint(object);
     }
     Writer out;
     if (!nameFits(object)) {
@@ -159,7 +209,7 @@ Bytes encodeList(const std::vector<Object>& objects, const Reader& in, const Nod
 
 std::size_t recordSize(std::string_view tag) {
     const std::string_view kind = layerOf(tag) ? tag.substr(0, 3) : "";
-    if (tag == "ACTR" || tag == "TGOB" || tag == "TRES" || tag == kSpawnList || kind == "ACT" ||
+    if (tag == kActorList || tag == "TGOB" || tag == "TRES" || tag == kSpawnList || kind == "ACT" ||
         kind == "TRE") {
         return stagekit::kActorSize;
     }
@@ -170,6 +220,9 @@ std::size_t recordSize(std::string_view tag) {
     if (tag == kExitList) {
         return stagekit::kExitSize;
     }
+    if (tag == kRoomPointList || tag == kStagePointList) {
+        return stagekit::kPathPointSize;
+    }
     return 0;
 }
 
@@ -178,7 +231,8 @@ bool hasScale(std::string_view tag) {
 }
 
 bool nameFits(const Object& object) {
-    return !object.name.empty() && (object.isOwn() || object.name.size() < kNameSize);
+    return !object.name.empty() &&
+           (object.isOwn() || object.isPathPoint() || object.name.size() < kNameSize);
 }
 
 stagekit::Vec3 fitScale(const Object& object, const stagekit::Vec3& scale) {
@@ -202,7 +256,7 @@ std::string everyLayerList(std::string_view tag) {
     }};
     const auto found = std::ranges::find_if(
         kLists, [&](const auto& entry) { return tag.starts_with(entry.first); });
-    return std::string(found != kLists.end() ? found->second : "ACTR");
+    return std::string(found != kLists.end() ? found->second : kActorList);
 }
 
 std::vector<Object> readObjects(ByteView layout) {
@@ -219,6 +273,7 @@ std::vector<Object> readObjects(ByteView layout) {
         }
     }
     readDestinations(out);
+    readPaths(layout, out);
     return out;
 }
 

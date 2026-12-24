@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
+#include <tuple>
 #include <utility>
 
 #include "stagekit/utility/error.hpp"
@@ -11,7 +13,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr std::string_view kClips = "game animations";
+
 std::string stemOf(const std::string& path) { return fs::path(path).stem().string(); }
+
+std::string pathInMod(const GameFile& clip) { return clip.path().substr(1); }
 
 }  // namespace
 
@@ -35,8 +41,18 @@ void Animations::load(const GameFile& clip) {
         watched_[clip] = fileTime(fileOf(swap));
     }
     if (loader_.hasGame()) {
-        loader_.loadSwap(clip, swap, folder_);
+        loader_.ask(kClips, [clip, swap, folder = folder_](const GameWork& work) {
+            std::vector<std::string> motions = motionNames(folder / swap.source);
+            work.send(ClipLoaded{clip, readSwap(work.game, clip, swap, work.stage, folder), true,
+                                 std::move(motions)});
+        });
     }
+}
+
+void Animations::loadOriginal(const GameFile& clip) {
+    loader_.ask(kClips, [clip](const GameWork& work) {
+        work.send(ClipLoaded{clip, readClip(work.game, clip), false, {}});
+    });
 }
 
 fs::path Animations::fileOf(const Swap& swap) const { return folder_ / swap.source; }
@@ -55,7 +71,9 @@ void Animations::listClips(const ActorModel& model) {
     const auto found = actors_.find(model.key);
     if (found != actors_.end() && !found->second.requested) {
         found->second.requested = true;
-        loader_.listClips(model);
+        loader_.ask(kClips, [model](const GameWork& work) {
+            work.send(ClipList{model.key, findClips(work.game, model, work.stage)});
+        });
     }
 }
 
@@ -104,7 +122,7 @@ void Animations::play(const std::string& key, const GameFile& clip) {
     } else if (swaps_.contains(clip)) {
         load(clip);
     } else {
-        loader_.loadClip(clip);
+        loadOriginal(clip);
     }
 }
 
@@ -121,7 +139,9 @@ void Animations::replace(const std::string& key, const fs::path& file) {
     if (clip.empty()) {
         stagekit::fail("pick the animation to replace first");
     }
-    loader_.importClip(key, clip, file, folder_);
+    loader_.ask(kClips, [key, clip, file, folder = folder_](const GameWork& work) {
+        work.send(ClipImported{key, clip, importFile(file, folder), {}});
+    });
 }
 
 void Animations::useFile(const ClipImported& imported) {
@@ -163,7 +183,13 @@ void Animations::restore(const std::string& key) {
     loaded_.erase(clip);
     watched_.erase(clip);
     ++revision_;
-    loader_.loadClip(clip);
+    loadOriginal(clip);
+}
+
+void Animations::restoreDefault(const std::string& key) {
+    Actor& actor = at(key);
+    actor.clip = actor.defaultClip;
+    restore(key);
 }
 
 std::optional<fs::path> Animations::edit(const std::string& key) {
@@ -189,7 +215,12 @@ std::optional<fs::path> Animations::edit(const std::string& key) {
     const std::string source = "animations/" + stemOf(actor.clip.archive) + "/" + name + ".blend";
     const fs::path file = folder_ / source;
     if (!fs::exists(file)) {
-        loader_.makeBlend(actor.model, actor.clip, file, source, std::move(edited));
+        loader_.ask(kClips, [model = actor.model, clip = actor.clip, file, source,
+                             edited = std::move(edited)](const GameWork& work) {
+            writeBlend(work.game, model, work.stage, clip,
+                       edited ? *edited : readClip(work.game, clip), file);
+            work.send(ClipImported{model.key, clip, source, file});
+        });
         return std::nullopt;
     }
     setSwap(actor, actor.clip, source);
@@ -206,6 +237,19 @@ void Animations::watch() {
     }
 }
 
+std::vector<std::string> Animations::savedFiles() const {
+    std::vector<std::string> out;
+    for (const auto& [clip, swap] : saved_) {
+        out.push_back(pathInMod(clip));
+    }
+    return out;
+}
+
+bool Animations::ready() const {
+    return std::ranges::all_of(swaps_,
+                               [&](const auto& entry) { return loaded_.contains(entry.first); });
+}
+
 std::map<std::string, stagekit::Bytes> Animations::files() const {
     std::map<std::string, stagekit::Bytes> out;
     for (const auto& [clip, swap] : swaps_) {
@@ -215,7 +259,7 @@ std::map<std::string, stagekit::Bytes> Animations::files() const {
                            loader_.hasGame() ? "is still loading or could not be read"
                                              : "needs the game disc");
         }
-        out[clip.path().substr(1)] = found->second.write();
+        out[pathInMod(clip)] = found->second.write();
     }
     return out;
 }

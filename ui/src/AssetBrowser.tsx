@@ -1,103 +1,124 @@
-import {useEffect, useMemo, useState} from "react";
+import {Fragment, useMemo, useState} from "react";
 
+import AssetDetails from "./AssetDetails";
+import {allAssets, findFolder, folderNodes, type Asset, type AssetKind, type Folder} from "./assets";
+import {useFilter, type Choice} from "./filter";
+import FilterBar, {useFilterBar} from "./FilterBar";
+import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
-import {withCode} from "./names";
-import type {Actor, Piece, Places, Send, Tab} from "./protocol";
-import Search from "./Search";
-import {tilesOf, type Tile} from "./tiles";
-import {Tip, useTip} from "./Tip";
+import NewFolder from "./NewFolder";
+import type {PanelProps} from "./panel";
+import {useGoTo, useLatest} from "./store";
+import TileGrid, {type Tile} from "./TileGrid";
+import Tree from "./Tree";
+import {parentsOf} from "./treeNodes";
+import {useAssets} from "./useAssets";
 
-export const TABS: {key: Tab; title: string; hint: string}[] = [
-  {key: "stages", title: "Stages", hint: "stages"},
-  {key: "basics", title: "Basics", hint: "basics, click one to place it"},
-  {key: "pieces", title: "Pieces", hint: "pieces, click one to place it in your stage"},
-  {key: "actors", title: "Actors", hint: "actors, click one to place it"},
-];
+const TREE_WIDTH = 240;
+const DETAILS_WIDTH = 250;
+const TREE_TOP = 4;
+const CHOICES_HEIGHT = 58;
 
-interface Props {
-  tab: Tab;
-  stage: string;
-  places: Places;
-  actors: Actor[];
-  pieces: Piece[];
-  width: number;
-  height: number;
-  send: Send;
+const KINDS: Record<AssetKind, {title: string; color: string}> = {
+  stage: {title: "Stages", color: COLORS.stage},
+  actor: {title: "Actors", color: COLORS.actor},
+  model: {title: "Models", color: COLORS.door},
+  picture: {title: "Pictures", color: COLORS.water},
+  motion: {title: "Animations", color: COLORS.path},
+  piece: {title: "Scenery", color: COLORS.chest},
+  shape: {title: "Basics", color: COLORS.arrival},
+  script: {title: "Scripts", color: COLORS.area},
+};
+
+interface Entry extends Tile {
+  folder?: Folder;
+  asset?: Asset;
 }
 
-const TILE_WIDTH = 134;
-const TILE_HEIGHT = 74;
-const SEARCH_HEIGHT = 34;
+const textOf = ({title, code, note}: Asset) => `${title} ${code} ${note}`;
+const assetEntry = (asset: Asset): Entry => ({...asset, note: asset.code || asset.note, asset});
+const folderEntry = (folder: Folder): Entry => ({...folder, note: String(allAssets(folder).length), folder});
 
-function TileFace({tile, send}: {tile: Tile; send: Send}) {
-  const {title, note, icon, color, picture, onRemove} = tile;
-  return (
-    <>
-      {picture ? <img className="tile-picture" src={picture} /> : <Icon name={icon} size={24} color={color} />}
-      <span className="tile-name">{title}</span>
-      {!picture && <span className="quiet">{note}</span>}
-      {onRemove !== undefined && (
-        <button
-          className="tile-remove"
-          onClick={(event) => {
-            event.stopPropagation();
-            send(onRemove);
-          }}
-        >
-          <Icon name="remove" size={11} color={COLORS.quiet} />
-        </button>
-      )}
-    </>
+export default function AssetBrowser({width, height, send}: PanelProps) {
+  const place = useLatest("folder");
+  const roots = useAssets();
+  const goTo = useGoTo();
+  const {stage, objects} = useLatest("scene");
+  const placed = useMemo(() => new Set(objects.map(({name}) => name)), [objects]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const bar = useFilterBar(CHOICES_HEIGHT);
+  const nodes = useMemo(() => folderNodes(roots), [roots]);
+  const folder = useMemo(() => findFolder(roots, place) ?? roots[0], [roots, place]);
+  const inside = useMemo(() => (folder === undefined ? [] : allAssets(folder)), [folder]);
+  const choices = useMemo(
+    (): Choice<Asset>[] => [
+      ...(Object.keys(KINDS) as AssetKind[]).map((kind) => ({key: kind, ...KINDS[kind], test: (asset: Asset) => asset.kind === kind})),
+      {key: "placed", title: "In this stage", color: COLORS.white, test: ({kind, code}) => kind === "actor" && placed.has(code)},
+      {key: "own", title: "Changed or yours", color: COLORS.path, test: ({own}) => own === true},
+    ],
+    [placed],
   );
-}
+  const filter = useFilter(inside, choices, textOf);
+  const asset = useMemo(() => inside.find(({key}) => key === picked) ?? null, [inside, picked]);
+  if (folder === undefined) return null;
 
-export default function AssetBrowser({tab, stage, places, actors, pieces, width, height, send}: Props) {
-  const [search, setSearch] = useState("");
-  const [top, setTop] = useState(0);
-  const {tip, tipProps, hide} = useTip();
-  useEffect(() => setTop(0), [tab]);
-  const all = useMemo(() => tilesOf(tab, places, actors, pieces), [tab, places, actors, pieces]);
-  const tiles = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    return all.filter(({name, title}) => `${name} ${title}`.toLowerCase().includes(words));
-  }, [all, search]);
-
-  const across = Math.max(1, Math.floor((width - 16) / TILE_WIDTH));
-  const firstRow = Math.max(0, Math.floor(top / TILE_HEIGHT) - 1);
-  const lastRow = Math.ceil((top + height) / TILE_HEIGHT) + 1;
-  const shown = tiles.slice(firstRow * across, lastRow * across);
-  const hint = `Search ${all.length} ${TABS.find(({key}) => key === tab)?.hint ?? ""}`;
-
+  const above = parentsOf(nodes, folder.key) ?? [];
+  const flat = filter.active || folder.showsAll === true;
+  const tiles = flat ? filter.shown.map(assetEntry) : [...folder.folders.map(folderEntry), ...folder.assets.map(assetEntry)];
+  const gridWidth = width - TREE_WIDTH - (asset === null ? 0 : DETAILS_WIDTH);
   return (
-    <div className="column">
-      <Search hint={hint} value={search} onChange={setSearch} />
-      <div
-        key={tab}
-        className="list"
-        style={{height: height - SEARCH_HEIGHT}}
-        onScroll={(event) => {
-          hide();
-          setTop(event.scrollTop);
-        }}
-      >
-        <div style={{height: Math.ceil(tiles.length / across) * TILE_HEIGHT, position: "relative", flexShrink: 0}}>
-          {shown.map((tile, index) => {
-            const at = firstRow * across + index;
-            return (
-              <div
-                key={tile.name}
-                {...tipProps(withCode(tile.title, tile.name))}
-                className={tab === "stages" && tile.name === stage ? "tile current" : "tile"}
-                style={{left: 8 + (at % across) * TILE_WIDTH, top: Math.floor(at / across) * TILE_HEIGHT}}
-                onClick={() => send(tile.command)}
-              >
-                <TileFace tile={tile} send={send} />
-              </div>
-            );
-          })}
-        </div>
+    <div className="browser">
+      <div className="browser-tree" style={{width: TREE_WIDTH}}>
+        <Tree
+          nodes={nodes}
+          shown={folder.key}
+          marked={new Set([folder.key])}
+          height={height - TREE_TOP}
+          onPick={({key}) => goTo(key)}
+        />
       </div>
-      <Tip tip={tip} />
+      <div className="column" style={{width: gridWidth}}>
+        <div className="browser-head">
+          <div className="crumbs">
+            <Icon name={folder.icon} size={13} color={folder.color} />
+            {above.map(({key, title}) => (
+              <Fragment key={key}>
+                <span className="crumb" onClick={() => goTo(key)}>{title}</span>
+                <Icon name="open" size={8} color={COLORS.faint} />
+              </Fragment>
+            ))}
+            <span className="crumb here">{folder.title}</span>
+          </div>
+          <div className="grow">
+            <FilterBar hint={`Search ${inside.length} in ${folder.title}`} filter={filter} bar={bar} />
+          </div>
+          {folder.path !== undefined && <NewFolder parent={folder.path} send={send} />}
+          {folder.actions?.map(({title, icon, command}) => (
+            <button key={title} className="action" onClick={() => send(command)}>
+              <Icon name={icon} size={12} />
+              <span>{title}</span>
+            </button>
+          ))}
+        </div>
+        <TileGrid
+          key={folder.key}
+          tiles={tiles}
+          marked={picked}
+          current={`stage ${stage}`}
+          width={gridWidth}
+          height={height - bar.height}
+          empty={
+            <Empty
+              icon={folder.icon}
+              text={filter.active ? "Nothing here matches" : "Nothing here yet"}
+              height={height - bar.height}
+            />
+          }
+          onPick={(entry) => (entry.folder ? goTo(entry.folder.key) : setPicked(entry.key))}
+          onUse={({asset: used}) => used?.actions[0] && send(used.actions[0].command)}
+        />
+      </div>
+      {asset !== null && <AssetDetails asset={asset} height={height} send={send} />}
     </div>
   );
 }

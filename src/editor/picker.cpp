@@ -73,7 +73,8 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
     }
     for (const auto& [room, collision] : view_.collision()) {
         if (view_.rooms().shows(room)) {
-            nearest.offer(hitMesh(ray, collision.bounds, collision.mesh, layer), {.room = room});
+            const Ray local = ray.inside(view_.rooms().shift(room));
+            nearest.offer(hitMesh(local, collision.bounds, collision.mesh, layer), {.room = room});
         }
     }
     if (nearest.value) {
@@ -89,7 +90,8 @@ std::optional<ObjectId> Picker::pickArea(const Ray& ray, float reach) const {
             continue;
         }
         const auto [center, half] = view_.boundingBox(object);
-        const auto distance = hitBox(ray, center, half, yawDegrees(object));
+        const auto distance =
+            hitBox(ray.inside(view_.shift(object)), center, half, yawDegrees(object));
         const bool standingInside = distance == 0.0F;
         if (!standingInside) {
             nearest.offer(distance, id);
@@ -111,7 +113,7 @@ std::optional<ObjectId> Picker::pick(const Ray& ray) const {
         }
         const auto [center, half] = view_.boundingBox(object);
         const float yaw = view_.showsPlants(object) ? 0 : yawDegrees(object);
-        nearest.offer(hitBox(ray, center, half, yaw), id);
+        nearest.offer(hitBox(ray.inside(view_.shift(object)), center, half, yaw), id);
     }
     if (nearest.value) {
         return nearest.value;
@@ -127,8 +129,10 @@ std::vector<ObjectId> Picker::inside(const ScreenBox& area, const CameraView& ca
             continue;
         }
         const auto box = view_.boundingBox(object);
+        const stagekit::Matrix shift = view_.shift(object);
         const auto isInside = [&](const Vec3& corner) {
-            const auto point = camera.project(box.center + rotateY(corner, yawDegrees(object)));
+            const Vec3 place = box.center + rotateY(corner, yawDegrees(object));
+            const auto point = camera.project(shift.point(place));
             return point && area.contains(*point);
         };
         if (std::ranges::all_of(cornersOf(box.half), isInside)) {

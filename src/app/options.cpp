@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "editor/project_info.hpp"
 #include "scene/scene.hpp"
 #include "stagekit/utility/error.hpp"
 
@@ -12,8 +13,9 @@ namespace stageforge {
 namespace {
 
 constexpr std::string_view kUsage =
-    "usage: stageforge [DISC] [--stage NAME | --new] [--projects FOLDER] [--shot FILE.png] "
-    "[--select ACTOR] [--tool move|turn|scale] [--version NUMBER] [--hour HOUR] [--seconds TIME] "
+    "usage: stageforge [DISC] [PROJECT] [--stage NAME | --new] [--projects PROJECT] [--shot "
+    "FILE.png] "
+    "[--select ACTOR] [--tool move|turn|scale] [--layer NUMBER] [--hour HOUR] [--seconds TIME] "
     "[--hover X,Y] [--eye X,Y,Z,YAW,PITCH] [--solids] [--export] [--play] [--game PROGRAM] [--data "
     "FOLDER]\n";
 
@@ -42,7 +44,7 @@ float readHour(const std::string& text) {
 unsigned readLayer(const std::string& text) {
     const unsigned long layer = std::stoul(text);
     if (layer >= kLayers.size()) {
-        throw std::out_of_range("version");
+        throw std::out_of_range("layer");
     }
     return static_cast<unsigned>(layer);
 }
@@ -62,7 +64,7 @@ const std::map<std::string_view, Reader> kReaders{
     {"--stage", [](Options& out, const std::string& text) { out.stage = text; }},
     {"--select", [](Options& out, const std::string& text) { out.select = text; }},
     {"--tool", [](Options& out, const std::string& text) { out.tool = readTool(text); }},
-    {"--version", [](Options& out, const std::string& text) { out.layer = readLayer(text); }},
+    {"--layer", [](Options& out, const std::string& text) { out.layer = readLayer(text); }},
     {"--hour", [](Options& out, const std::string& text) { out.hour = readHour(text); }},
     {"--seconds", [](Options& out, const std::string& text) { out.seconds = std::stof(text); }},
     {"--hover",
@@ -77,7 +79,8 @@ Options Options::parse(std::span<char*> arguments) {
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view name = arguments[index];
         if (!name.starts_with("--")) {
-            out.disc = name;
+            const bool isProject = std::filesystem::path(name).extension() == kProjectExtension;
+            (isProject ? out.projects : out.disc) = name;
             continue;
         }
         if (const auto flag = kFlags.find(name); flag != kFlags.end()) {

@@ -1,6 +1,7 @@
 #include "app/window.hpp"
 
 #include <algorithm>
+#include <format>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -13,8 +14,8 @@ namespace stageforge {
 namespace {
 
 constexpr int kIdleWait = 250;
+constexpr Uint64 kFileCheck = SDL_MS_TO_NS(250);
 constexpr float kMaxStep = 0.05F;
-constexpr SDL_GPUShaderFormat kFormats = SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL;
 
 void check(bool ok) {
     if (!ok) {
@@ -29,6 +30,21 @@ std::filesystem::path dataFolder() {
     return out;
 }
 
+std::filesystem::path unnamedProject(const std::filesystem::path& data) {
+    const char* documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    return (documents != nullptr ? std::filesystem::path(documents) / "Stageforge" : data) /
+           "My Mod";
+}
+
+std::filesystem::path freeName(const std::filesystem::path& wanted) {
+    std::filesystem::path out = wanted;
+    for (int number = 2; std::filesystem::exists(out); ++number) {
+        out = wanted;
+        out += std::format(" {}", number);
+    }
+    return out;
+}
+
 }  // namespace
 
 Window::Window(Options options) : options_(std::move(options)), seconds_(options_.seconds) {
@@ -40,9 +56,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     window_ = SDL_CreateWindow("stageforge", 1440, 900,
                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | hidden);
     check(window_ != nullptr);
-    device_ = SDL_CreateGPUDevice(kFormats, false, nullptr);
-    check(device_ != nullptr);
-    check(SDL_ClaimWindowForGPUDevice(device_, window_));
+    graphics_ = std::make_unique<Graphics>(window_, options_.hidden());
     const std::filesystem::path program = SDL_GetBasePath();
     actorModels_ = ActorModels::read(program / "data/actor_models.json");
     loader_ = std::make_unique<Loader>(options_.disc, actorModels_, [] {
@@ -51,42 +65,64 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         SDL_PushEvent(&event);
     });
     const auto data = options_.data.empty() ? dataFolder() : options_.data;
-    playtest_ = std::make_unique<Playtest>(builtInFrameworks(),
+    recent_ = std::make_unique<RecentProjects>(data / "projects.json");
+    playtest_ = std::make_unique<Playtest>(stagekit::builtInFrameworks(),
                                            PlayPaths{options_.disc, data, options_.game});
-    viewport_ =
-        std::make_unique<Viewport>(device_, SDL_GetGPUSwapchainTextureFormat(device_, window_));
+    pace_ = std::make_unique<FramePace>(window_, data / "window.json");
+    viewport_ = std::make_unique<Viewport>(graphics_->device());
     display_ = std::make_unique<StageDisplay>(*viewport_);
     editor_ = std::make_unique<Editor>(
-        *loader_, actorModels_,
-        Projects(options_.projects, program / "data/shapes",
-                 readFirstLight(program / "data/skies.json")),
-        PiecePaths{program / "data/pieces.json", data / "pieces"},
+        *loader_, actorModels_, firstProject(program, unnamedProject(data)),
+        PiecePaths{program / "data/pieces.json", data / "pieces"}, data / "pictures",
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
         });
-    editor_->navigator().setHour(options_.hour);
-    ui_ = std::make_unique<Ui>(window_, device_, *editor_, *playtest_, program / "ui",
-                               data / "pieces");
+    playtest_->setProject(editor_->document().project().playFolder());
+    ui_ = std::make_unique<Ui>(
+        window_, graphics_->device(), *editor_, *playtest_, *recent_, *pace_, program / "ui",
+        std::map<std::string, std::filesystem::path>{{kPiecePictures, data / "pieces"},
+                                                     {kAssetPictures, data / "pictures"}},
+        data / "shaders");
     input_ = std::make_unique<ViewInput>(window_, *editor_);
-    if (const std::string& problem = editor_->shelf().library().problem(); !problem.empty()) {
-        ui_->feed().say(problem, true);
+    ui_->session().tellProblems();
+    if (options_.asksProject()) {
+        ui_->session().askForProject();
     }
+    if (!projectProblem_.empty()) {
+        ui_->feed().say(projectProblem_, true);
+    }
+}
+
+Project Window::firstProject(const std::filesystem::path& program,
+                             const std::filesystem::path& unnamed) {
+    const std::filesystem::path shapes = program / "data/shapes";
+    const StageLight light = readFirstLight(program / "data/skies.json");
+    if (!options_.projects.empty()) {
+        return Project(options_.projects, shapes, light);
+    }
+    try {
+        Project project(unnamed, shapes, light);
+        (void)readProjectEdits(project.root());
+        return project;
+    } catch (const std::exception& error) {
+        projectProblem_ = error.what();
+    }
+    return Project(freeName(unnamed), shapes, light);
 }
 
 Window::~Window() {
     loader_.reset();
-    SDL_WaitForGPUIdle(device_);
+    graphics_->device().waitIdle();
     viewport_.reset();
     ui_.reset();
     editor_.reset();
-    SDL_ReleaseWindowFromGPUDevice(device_, window_);
-    SDL_DestroyGPUDevice(device_);
+    graphics_.reset();
     SDL_DestroyWindow(window_);
     SDL_Quit();
 }
 
 Area Window::area() const {
-    if (const auto area = ui_->commands().area()) {
+    if (const auto area = ui_->area()) {
         return *area;
     }
     int width = 1;
@@ -106,7 +142,7 @@ void Window::handle(const SDL_Event& event) {
     stale_ = true;
     switch (event.type) {
         case SDL_EVENT_QUIT: return ui_->commands().perform(nlohmann::json{{"type", "quit"}});
-        case SDL_EVENT_DROP_FILE: return attempt([&] { ui_->commands().drop(event.drop); });
+        case SDL_EVENT_DROP_FILE: return attempt([&] { ui_->drop(event.drop); });
         case SDL_EVENT_WINDOW_RESIZED:
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: resize(); break;
         default: break;
@@ -145,10 +181,10 @@ void Window::receive() {
 void Window::receive(LoadEvent event) {
     display_->show(event);
     const Overloaded handler{
-        [&](StageList& list) { openFirstStage(std::move(list.names)); },
-        [&](ActorList& list) { ui_->feed().setActors(std::move(list.actors)); },
+        [&](StageList&) { openFirstStage(); },
         [&](ClipImported& clip) { openClip(clip); },
-        [&](ArrivalList& list) { ui_->feed().setArrivals(list); },
+        [&](SourceMade& made) { openSource(made); },
+        [&](ArrivalList& list) { sendArrivals(ui_->feed(), list); },
         [&](LoadFailed& failure) { showFailure(failure.message); },
         [&](StageFinished&) { finishStage(); },
         [](auto&) {},
@@ -157,20 +193,32 @@ void Window::receive(LoadEvent event) {
     editor_->receive(std::move(event));
 }
 
-void Window::openFirstStage(std::vector<std::string> names) {
-    ui_->feed().setStages(std::move(names));
+void Window::openFirstStage() {
     if (options_.create) {
         editor_->create();
     } else if (!options_.stage.empty()) {
         editor_->open(options_.stage);
+    } else if (!options_.asksProject() && editor_->openLast()) {
+        ui_->feed().setLoading(true);
     }
 }
 
 void Window::openClip(const ClipImported& clip) {
     if (!clip.blend.empty()) {
-        ui_->feed().say("Save in Blender and the change shows up here");
+        ui_->feed().say("Edit in Blender and the change shows up here");
         attempt([&] { openBlender(clip.blend); });
     }
+}
+
+void Window::openSource(const SourceMade& made) {
+    ui_->feed().say("Save the file and the change shows up here");
+    attempt([&] {
+        if (made.picture.empty()) {
+            openBlender(made.path);
+        } else {
+            openPicture(made.path);
+        }
+    });
 }
 
 void Window::showFailure(const std::string& message) {
@@ -180,6 +228,9 @@ void Window::showFailure(const std::string& message) {
 }
 
 void Window::finishStage() {
+    if (!loaded_ && options_.hour) {
+        editor_->navigator().setHour(*options_.hour);
+    }
     loaded_ = true;
     ui_->feed().setLoading(false);
 }
@@ -206,22 +257,26 @@ void Window::draw(const Frame& frame) {
                             .groups = groups,
                             .markers = markers,
                             .handles = handles,
-                            .rooms = scene.rooms().shown(),
+                            .rooms = scene.shownRooms(),
+                            .shift = [&](unsigned room) { return scene.rooms().shift(room); },
                             .mainRoom = scene.rooms().current(),
-                            .solids = scene.solids()});
+                            .solids = scene.solids(),
+                            .outside = !scene.showsAsset()});
     ui_->draw(frame);
 }
 
 void Window::present() {
-    Frame frame;
-    frame.commands = SDL_AcquireGPUCommandBuffer(device_);
-    check(frame.commands != nullptr);
-    check(SDL_WaitAndAcquireGPUSwapchainTexture(frame.commands, window_, &frame.target,
-                                                &frame.width, &frame.height));
-    if (frame.target != nullptr) {
-        draw(frame);
+    if (!graphics_->present([this](const Frame& frame) { draw(frame); })) {
+        SDL_Delay(kIdleWait);
     }
-    check(SDL_SubmitGPUCommandBuffer(frame.commands));
+    pace_->wait();
+}
+
+void Window::checkFiles() {
+    if (const Uint64 now = SDL_GetTicksNS(); now >= nextFileCheck_) {
+        nextFileCheck_ = now + kFileCheck;
+        attempt([&] { editor_->document().watchFiles(); });
+    }
 }
 
 bool Window::update() {
@@ -235,7 +290,7 @@ bool Window::update() {
         handle(event);
     }
     receive();
-    attempt([&] { editor_->document().watchFiles(); });
+    checkFiles();
     attempt([&] { playtest_->update(); });
     const Uint64 now = SDL_GetTicksNS();
     const auto passed = static_cast<float>(now - lastUpdate_);
@@ -244,6 +299,7 @@ bool Window::update() {
     if (!options_.hidden()) {
         seconds_ += seconds;
     }
+    editor_->navigator().enterSelected();
     Camera& camera = editor_->navigator().camera();
     const FlyInput fly = ui_->typing() ? FlyInput{} : input_->fly();
     camera.fly(fly, seconds);
@@ -256,7 +312,7 @@ bool Window::update() {
 }
 
 void Window::run() {
-    while (!ui_->commands().quitting()) {
+    while (!ui_->session().quitting()) {
         if (update()) {
             present();
         }
@@ -264,7 +320,7 @@ void Window::run() {
 }
 
 void Window::waitForStage() {
-    while (!loaded_ && !failed_) {
+    while (!loaded_ && !failed_ && !options_.asksProject()) {
         update();
     }
 }

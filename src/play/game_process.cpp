@@ -14,7 +14,7 @@ constexpr std::size_t kMaxProblems = 20;
 
 }  // namespace
 
-void GameProcess::start(const IFramework& framework, Launch next) {
+void GameProcess::start(const stagekit::IFramework& framework, stagekit::Launch next) {
     stop();
     framework_ = &framework;
     next_ = std::move(next);
@@ -25,7 +25,7 @@ void GameProcess::start(const IFramework& framework, Launch next) {
 
 void GameProcess::stop() {
     next_.reset();
-    if (state_ == State::Starting || state_ == State::Playing) {
+    if (running()) {
         setState(State::Stopping);
         stopping_ = std::async(std::launch::async, [game = process_.get()] { game->stop(); });
     }
@@ -57,7 +57,7 @@ void GameProcess::update() {
 }
 
 void GameProcess::launch() {
-    const Launch launch = *std::exchange(next_, std::nullopt);
+    const stagekit::Launch launch = *std::exchange(next_, std::nullopt);
     problems_.clear();
     partial_.clear();
     read_ = 0;
@@ -79,16 +79,22 @@ void GameProcess::readLog() {
     std::size_t from = 0;
     for (std::size_t end = partial_.find('\n'); end != std::string::npos;
          end = partial_.find('\n', from)) {
-        const auto report =
-            framework_->parseLog(std::string_view(partial_).substr(from, end - from));
-        if (report && report->kind == Report::Kind::Arrived) {
-            setState(State::Playing);
-        } else if (report) {
-            addProblem(report->text);
+        const std::string_view line = std::string_view(partial_).substr(from, end - from);
+        if (const auto problem = framework_->findProblem(line)) {
+            addProblem(*problem);
+        }
+        if (!line.empty()) {
+            lines_.push_back(framework_->readLogLine(line));
         }
         from = end + 1;
     }
     partial_.erase(0, from);
+}
+
+void GameProcess::noteArrival() {
+    if (state_ == State::Starting) {
+        setState(State::Playing);
+    }
 }
 
 void GameProcess::setState(State state) {

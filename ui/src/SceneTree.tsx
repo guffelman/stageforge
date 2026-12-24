@@ -1,74 +1,56 @@
-import {useEffect, useMemo, useState} from "react";
+import {useMemo} from "react";
 
-import Icon from "./Icon";
-import KindDot from "./KindDot";
-import List from "./List";
-import {objectTitle} from "./names";
-import type {ListedObject, Send} from "./protocol";
-import Search from "./Search";
-import {filterObjects, kindKey, treeRows, type Row} from "./tree";
+import {useFilter} from "./filter";
+import FilterBar, {useFilterBar} from "./FilterBar";
+import Icon, {COLORS} from "./Icon";
+import type {PanelProps} from "./panel";
+import {inVersion, objectKey, SCENE_CHOICES, sceneItems, sceneNodes, sceneText, type SceneItem} from "./sceneItems";
+import {useLatest} from "./store";
+import Tree from "./Tree";
+import type {TreeNode} from "./treeNodes";
 
-interface Props {
-  stage: string;
-  objects: ListedObject[];
-  selected: ListedObject | null;
-  chosen: number[];
-  height: number;
-  send: Send;
+function Marks({node}: {node: TreeNode<SceneItem>}) {
+  const item = node.value;
+  if (item?.object === undefined) return null;
+  return (
+    <>
+      {item.scripted && <Icon name="script" size={11} color={COLORS.quiet} />}
+    </>
+  );
 }
 
-const SEARCH_HEIGHT = 34;
+export default function SceneTree({height, send}: PanelProps) {
+  const {stage, objects: all} = useLatest("scene");
+  const {files: models} = useLatest("models");
+  const {scripts} = useLatest("files");
+  const {selected, selectedIds, layer} = useLatest("state");
+  const objects = useMemo(() => inVersion(all, layer), [all, layer]);
+  const bar = useFilterBar();
+  const items = useMemo(() => sceneItems({stage, objects, models, scripts}), [stage, objects, models, scripts]);
+  const filter = useFilter(items, SCENE_CHOICES, sceneText);
+  const nodes = useMemo(() => sceneNodes(stage, filter.shown), [stage, filter.shown]);
+  const keys = useMemo(() => new Set(selectedIds.map(objectKey)), [selectedIds.join()]);
 
-export default function SceneTree({stage, objects, selected, chosen, height, send}: Props) {
-  const [search, setSearch] = useState("");
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const rows = useMemo(
-    () => treeRows(stage, filterObjects(objects, search), opened, search !== ""),
-    [stage, objects, search, opened],
-  );
-  const marked = useMemo(() => new Set(chosen), [chosen]);
-  const group = selected === null ? null : kindKey(selected.room, selected.kind);
-  useEffect(() => {
-    if (group !== null) setOpened((before) => (before.has(group) ? before : new Set(before).add(group)));
-  }, [group]);
-
-  const toggle = (row: Row & {type: "group"}) => {
-    const key = row.depth === 0 ? `closed ${row.key}` : row.key;
-    const next = new Set(opened);
-    if (!next.delete(key)) next.add(key);
-    setOpened(next);
+  const pick = ({value}: TreeNode<SceneItem>, adds: boolean) => {
+    if (value?.command !== undefined) send(value.command);
+    if (value?.object === undefined) return;
+    const {id, path} = value.object;
+    if (path !== null) send({type: "paths", on: true});
+    send({type: "select", id, frame: true, add: adds});
   };
 
   return (
     <div className="column">
-      <Search hint={`Search ${objects.length} objects`} value={search} onChange={setSearch} />
-      <List items={rows} height={height - SEARCH_HEIGHT} keyOf={(row) => row.key}>
-        {(row) => {
-          if (row.type === "group") {
-            return (
-              <div className="line" style={{paddingLeft: 6 + row.depth * 14}} onClick={() => toggle(row)}>
-                <Icon name={row.open ? "closed" : "open"} size={9} />
-                <span className={row.depth === 0 ? "grow strong" : "grow"}>{row.title}</span>
-                <span className="quiet">{row.count}</span>
-              </div>
-            );
-          }
-          const {id, name, exit, arrival} = row.object;
-          const title = objectTitle(row.object);
-          const coded = exit === null && arrival === null && title !== name;
-          return (
-            <div
-              className={marked.has(id) ? "line chosen" : "line"}
-              style={{paddingLeft: 38}}
-              onClick={({shiftKey}) => send({type: "select", id, frame: true, add: shiftKey})}
-            >
-              <KindDot kind={row.object.kind} />
-              <span className="line-name">{title}</span>
-              {coded && <span className="code">{`(${name})`}</span>}
-            </div>
-          );
-        }}
-      </List>
+      <FilterBar hint={`Search ${items.length} in this scene`} filter={filter} bar={bar} />
+      <Tree
+        nodes={nodes}
+        shown={selected === null ? null : objectKey(selected.id)}
+        marked={keys}
+        openAll={filter.active}
+        height={height - bar.height}
+        onPick={pick}
+        extras={(node) => <Marks node={node} />}
+      />
     </div>
   );
 }

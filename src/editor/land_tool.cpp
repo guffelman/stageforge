@@ -30,7 +30,7 @@ bool LandTool::hasLand() const {
 }
 
 void LandTool::addLand() {
-    document_.requireCustom("land");
+    document_.requireOpen();
     Object land = newLand();
     land.file = document_.roomFile(std::nullopt);
     for (const auto& [id, object] : document_.scene().objects()) {

@@ -5,6 +5,8 @@
 
 namespace stageforge {
 
+using nlohmann::json;
+
 stagekit::Vec3 readVec3(const nlohmann::json& in) {
     return {checkedNumber<float>(in.at(0)), checkedNumber<float>(in.at(1)),
             checkedNumber<float>(in.at(2))};
@@ -24,6 +26,12 @@ std::uint32_t readParams(const nlohmann::json& in) {
         stagekit::fail("\"{}\" is not a value of up to eight hex digits", text);
     }
     return value;
+}
+
+json orNull(const std::optional<unsigned>& value) { return value ? json(*value) : json(nullptr); }
+
+std::optional<unsigned> readOptional(const json& in) {
+    return in.is_null() ? std::nullopt : std::optional(checkedNumber<unsigned>(in));
 }
 
 }  // namespace stageforge

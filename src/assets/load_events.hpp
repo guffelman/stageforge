@@ -8,8 +8,11 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "assets/added_models.hpp"
 #include "assets/clips.hpp"
 #include "assets/custom_stage.hpp"
+#include "assets/edited_files.hpp"
+#include "assets/model_build.hpp"
 #include "assets/piece_source.hpp"
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
@@ -28,6 +31,9 @@ struct ActorList {
 struct StageBuilt {
     std::shared_ptr<const CustomStage> stage;
     std::optional<Scene> scene;
+};
+struct AddedBuilt {
+    std::shared_ptr<const AddedModels> added;
 };
 struct ClipList {
     std::string key;
@@ -49,6 +55,18 @@ struct ArrivalList {
     std::string stage;
     std::vector<Arrival> arrivals;
 };
+struct ModelList {
+    std::vector<GameFile> files;
+};
+struct ModelOpened {
+    ModelDetails details;
+};
+struct SourceMade {
+    GameFile file;
+    std::string picture;
+    std::string source;
+    std::filesystem::path path;
+};
 struct ModelBuilt {
     std::shared_ptr<const CustomModel> model;
 };
@@ -62,8 +80,9 @@ struct LoadFailed {
 };
 
 using LoadEvent =
-    std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, ClipList,
-                 ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade, PieceDrawn,
-                 ModelBuilt, SkyTaken, StageFinished, LoadFailed>;
+    std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
+                 ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
+                 PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade, SkyTaken,
+                 StageFinished, LoadFailed>;
 
 }  // namespace stageforge

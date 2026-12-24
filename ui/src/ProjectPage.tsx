@@ -1,0 +1,50 @@
+import Icon, {COLORS} from "./Icon";
+import {stageTitle} from "./names";
+import type {Send} from "./protocol";
+import Row from "./Row";
+import {useLatest} from "./store";
+import TextField from "./TextField";
+
+const FIELDS = [
+  {key: "name", label: "Name"},
+  {key: "author", label: "Author"},
+  {key: "version", label: "Version"},
+] as const;
+
+export default function ProjectPage({height, send}: {height: number; send: Send}) {
+  const project = useLatest("project");
+  const {id, folder, stages} = project;
+  return (
+    <div className="project-page" style={{height}}>
+      <div className="project-form">
+        <span className="form-title">Project</span>
+        {FIELDS.map(({key, label}) => (
+          <Row key={key} label={label}>
+            <TextField value={project[key]} onCommit={(value) => send({type: "editProject", [key]: value})} />
+          </Row>
+        ))}
+        <Row label="Folder">
+          <span className="quiet path">{folder}</span>
+          <button className="link" onClick={() => send({type: "showProject"})}>Show the folder</button>
+        </Row>
+      </div>
+      <div className="project-form">
+        <span className="form-title">{`Stages in the mod (${stages.length})`}</span>
+        <span className="quiet">
+          {stages.length === 0 ? "Every stage you save goes into one mod" : `The mod is called ${id}`}
+        </span>
+        {stages.length > 0 && (
+          <div className="well">
+            {stages.map((stage) => (
+              <div key={stage} className="project-stage">
+                <Icon name="stage" size={13} color={COLORS.stage} />
+                <span className="line-name">{stageTitle(stage)}</span>
+                {stageTitle(stage) !== stage && <span className="code">{stage}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

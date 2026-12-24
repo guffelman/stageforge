@@ -1,5 +1,5 @@
-import itemTable from "../../data/items.json";
-import table from "../../data/actor_settings.json";
+import itemTable from "../game/items.json";
+import table from "../game/actor_settings.json";
 import type {Edit, ListedObject, Triple} from "./protocol";
 
 type Word = "params" | "angleX" | "angleZ";
@@ -15,11 +15,12 @@ export interface Setting {
   choices: [number, string][];
 }
 
-const AXIS = {angleX: 0, angleZ: 2} as const;
+const FIRST_ROOM_SWITCH = 192;
 const LAST_SWITCH = 240;
+const AXIS = {angleX: 0, angleZ: 2} as const;
 const SWITCH_LIVES: [number, string][] = [
   [128, "Saved with the game"],
-  [192, "Forgotten on leaving the area"],
+  [FIRST_ROOM_SWITCH, "Forgotten on leaving the area"],
   [224, "Forgotten a few rooms away"],
   [LAST_SWITCH, "Forgotten on leaving the room"],
 ];

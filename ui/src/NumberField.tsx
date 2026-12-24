@@ -5,7 +5,7 @@ interface Props {
   axis: "x" | "y" | "z";
   value: number;
   step: number;
-  onChange: (value: number, live: boolean) => void;
+  onChange: (value: number, preview: boolean) => void;
 }
 
 const rounded = (value: number) => Math.round(value * 100) / 100;

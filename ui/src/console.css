@@ -1,0 +1,16 @@
+.panel-bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  background: var(--dock);
+  border-bottom: 1px solid var(--gap);
+  font-family: system-ui, sans-serif;
+}
+
+.panel-bar .search {
+  width: 220px;
+}

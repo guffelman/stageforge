@@ -1,0 +1,96 @@
+.play {
+  position: relative;
+}
+
+.play-buttons {
+  display: flex;
+  box-shadow: var(--drop);
+}
+
+.play-main,
+.play-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  color: var(--strong);
+  border: none;
+  font-size: var(--body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.play-main {
+  padding: 0 14px 0 12px;
+  background: var(--play);
+  border-radius: 5px 0 0 5px;
+  font-weight: 600;
+}
+
+.play-main:hover {
+  background: var(--play-hover);
+}
+
+.play-main.running {
+  background: var(--stop);
+}
+
+.play-main.running:hover {
+  background: var(--stop-hover);
+}
+
+.play-main:disabled {
+  opacity: 0.45;
+}
+
+.play-from {
+  max-width: 220px;
+  margin-left: 1px;
+  padding: 0 10px 0 12px;
+  background: var(--control);
+  border-radius: 0 5px 5px 0;
+}
+
+.play-from:hover,
+.play-from.open {
+  background: var(--hover);
+}
+
+.play-main:focus-visible,
+.play-from:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.play-menu {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  top: 36px;
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  overflow: hidden;
+  background: var(--dock);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-large);
+  box-shadow: var(--lift);
+}
+
+.play-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--raised);
+  border-top: 1px solid var(--gap);
+}
+
+.play-program {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}

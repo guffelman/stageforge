@@ -6,8 +6,12 @@ namespace stageforge {
 
 void StageDisplay::show(const LoadEvent& event) {
     const Overloaded handler{
-        [&](const Scene&) { viewport_.clear(); },
+        [&](const Scene&) {
+            viewport_.clear();
+            models_.clear();
+        },
         [&](const StageBuilt& built) { showStage(built); },
+        [&](const AddedBuilt& built) { showAdded(*built.added); },
         [&](const RoomData& room) {
             viewport_.addRoom(room.room, room.mesh);
             viewport_.addSolid(room.room, room.solid);
@@ -35,7 +39,17 @@ void StageDisplay::showStage(const StageBuilt& built) {
     }
 }
 
-void StageDisplay::showSky(const std::shared_ptr<const OwnSky>& sky) {
+void StageDisplay::showAdded(const AddedModels& added) {
+    viewport_.clearAddedSolids();
+    for (const auto& [room, solid] : added.solids) {
+        viewport_.addAddedSolid(room, solid);
+    }
+    for (const auto& [key, model] : added.models) {
+        showModel(model);
+    }
+}
+
+void StageDisplay::showSky(const std::shared_ptr<const CustomSky>& sky) {
     if (sky == sky_) {
         return;
     }

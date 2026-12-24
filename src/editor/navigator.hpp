@@ -3,9 +3,10 @@
 #include <optional>
 
 #include "editor/picker.hpp"
+#include "editor/project_views.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
-#include "play/framework.hpp"
+#include "play/start_point.hpp"
 #include "scene/camera.hpp"
 #include "scene/exits.hpp"
 
@@ -19,16 +20,21 @@ public:
     void goToStart();
     void goToArrival(const Arrival& arrival);
     void goToRoom(unsigned room);
+    void goTo(const StageView& view);
     void showRoom(std::optional<unsigned> room);
     void showLayer(std::optional<unsigned> layer);
     void showSolids(bool on) { view_.showSolids(on); }
+    void showPaths(bool on) { view_.showPaths(on); }
     void reveal(ObjectId id);
+    void enterSelected();
     void frameSelected();
     void setHour(float hour) { hour_ = hour; }
 
     [[nodiscard]] Camera& camera() { return camera_; }
     [[nodiscard]] float hour() const { return hour_; }
-    [[nodiscard]] StartPoint startPoint() const;
+    [[nodiscard]] stagekit::Matrix shift(unsigned room) const { return view_.rooms().shift(room); }
+    [[nodiscard]] StageView stageView() const;
+    [[nodiscard]] StartPoint startPoint(const StageView& from) const;
 
 private:
     void standAt(const Object& spawn);

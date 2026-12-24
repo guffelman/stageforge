@@ -1,0 +1,95 @@
+.script-head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--gap);
+}
+
+.script-problem {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 12px;
+  color: var(--error);
+  background: var(--error-back);
+  border-top: 1px solid var(--error);
+}
+
+.code-box {
+  overflow: auto;
+  background: var(--field);
+}
+
+.code-page {
+  position: relative;
+  flex-shrink: 0;
+  font-family: var(--code);
+  font-size: var(--body);
+  line-height: 18px;
+}
+
+.code-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  height: 18px;
+}
+
+.code-text {
+  margin: 0;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.code-line.wrong {
+  background: var(--error-back);
+}
+
+.code-number {
+  flex-shrink: 0;
+  margin-right: 12px;
+  color: var(--faint);
+  text-align: right;
+}
+
+.code-field {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  color: transparent;
+  caret-color: var(--strong);
+  background: transparent;
+  border: none;
+  white-space: pre;
+  tab-size: 4;
+  font-family: var(--code);
+  font-size: var(--body);
+  line-height: 18px;
+}
+
+.code-field:focus {
+  outline: 1px solid var(--ring);
+}
+
+.script-body {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.script-reference {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--gap);
+}
+
+.reference .line-name {
+  flex-shrink: 0;
+  max-width: 290px;
+}

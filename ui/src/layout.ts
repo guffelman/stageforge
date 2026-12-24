@@ -2,9 +2,9 @@ import {useEffect, useState} from "react";
 
 import type {Send} from "./protocol";
 
-const MENU_BAR = 24;
-const TOOLBAR = 38;
-const STATUS = 24;
+const MENU_BAR = 26;
+const TOOLBAR = 44;
+const STATUS = 26;
 const SPLITTER = 4;
 const MIN_DOCK = 180;
 const MIN_BOTTOM = 110;
@@ -14,9 +14,9 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 
 export function useLayout(send: Send, menuBar: boolean) {
   const [size, setSize] = useState({width: window.innerWidth, height: window.innerHeight});
-  const [left, setLeft] = useState(250);
-  const [right, setRight] = useState(290);
-  const [bottom, setBottom] = useState(210);
+  const [left, setLeft] = useState(290);
+  const [right, setRight] = useState(320);
+  const [bottom, setBottom] = useState(290);
   useEffect(() => {
     const resized = () => setSize({width: window.innerWidth, height: window.innerHeight});
     window.addEventListener("resize", resized);

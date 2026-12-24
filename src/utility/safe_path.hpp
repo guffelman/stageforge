@@ -6,9 +6,9 @@
 
 namespace stageforge {
 
-[[nodiscard]] std::filesystem::path safePath(const std::filesystem::path& folder,
-                                             const std::filesystem::path& name);
 [[nodiscard]] std::string localPath(std::string path);
+[[nodiscard]] std::string projectPath(std::string path);
+[[nodiscard]] std::string lowerExtension(const std::filesystem::path& file);
 [[nodiscard]] std::string plainName(std::string_view title, std::string_view fallback);
 
 }  // namespace stageforge

@@ -1,18 +1,21 @@
 import ColorField from "./ColorField";
 import {DAY_PARTS, fogUntil, SKIES} from "./daylight";
-import Icon, {COLORS} from "./Icon";
+import {COLORS} from "./Icon";
 import {stageTitle} from "./names";
 import Picker from "./Picker";
 import type {DayPart, Send, StageLight} from "./protocol";
+import Row from "./Row";
 import Section from "./Section";
+import Segments from "./Segments";
 import Slider from "./Slider";
+import Subject from "./Subject";
 
 interface Props {
   light: StageLight;
-  time: number;
+  dayPart: number;
   stages: string[];
   send: Send;
-  onChange: (light: StageLight, live: boolean) => void;
+  onChange: (light: StageLight, preview: boolean) => void;
 }
 
 type Colors = {[Key in keyof DayPart]: DayPart[Key] extends string ? Key : never}[keyof DayPart];
@@ -29,7 +32,6 @@ const LIGHT: [Colors, string][] = [
   ["shade", "Shade"],
   ["actorShade", "On people"],
 ];
-const SLIDER_WIDTH = 130;
 const FULL_COVER = 255;
 const NEAREST_FOG = 1000;
 const FARTHEST_FOG = 200000;
@@ -39,25 +41,22 @@ const toShare = (fogEnd: number) =>
   Math.log(Math.max(fogEnd, NEAREST_FOG) / NEAREST_FOG) / Math.log(FARTHEST_FOG / NEAREST_FOG);
 const toFogEnd = (share: number) => NEAREST_FOG * (FARTHEST_FOG / NEAREST_FOG) ** share;
 
-export default function LightPanel({light, time, stages, send, onChange}: Props) {
-  const part = light.parts[time];
-  const change = (next: Partial<DayPart>, live: boolean) =>
-    onChange({...light, parts: light.parts.map((one, at) => (at === time ? {...one, ...next} : one))}, live);
+export default function LightPanel({light, dayPart, stages, send, onChange}: Props) {
+  const part = light.parts[dayPart];
+  const change = (next: Partial<DayPart>, preview: boolean) =>
+    onChange({...light, parts: light.parts.map((one, at) => (at === dayPart ? {...one, ...next} : one))}, preview);
   const color = ([key, label]: [Colors, string]) => (
     <ColorField
-      key={`${time} ${key}`}
+      key={`${dayPart} ${key}`}
       label={label}
       value={part[key]}
-      onChange={(value, live) => change({[key]: value}, live)}
+      onChange={(value, preview) => change({[key]: value}, preview)}
     />
   );
 
   return (
     <div className="inspector">
-      <div className="subject">
-        <Icon name="light" size={16} color={COLORS.light} />
-        <span className="strong">Light and sky</span>
-      </div>
+      <Subject icon="light" color={COLORS.light} title="Light and sky" />
       <Section title="Start from">
         <div className="actions">
           {SKIES.map(({title, parts}) => (
@@ -76,42 +75,34 @@ export default function LightPanel({light, time, stages, send, onChange}: Props)
         )}
       </Section>
       <Section title="Time of day">
-        <div className="actions">
-          {DAY_PARTS.map(({title, hour: shown}, at) => (
-            <button
-              key={title}
-              className={at === time ? "action primary" : "action"}
-              onClick={() => send({type: "hour", hour: shown})}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
+        <Segments
+          options={DAY_PARTS.map(({title}, at) => ({key: at, title}))}
+          value={dayPart}
+          onPick={(at) => send({type: "hour", hour: DAY_PARTS[at].hour})}
+        />
         <span className="quiet">The game blends from one to the next</span>
       </Section>
       <Section title="Sky">
         {SKY.map(color)}
-        <div className="value">
-          <span className="label">Cloud cover</span>
+        <Row label="Cloud cover">
           <Slider
             share={part.cloudCover / FULL_COVER}
-            width={SLIDER_WIDTH}
-            onChange={(share, live) => change({cloudCover: Math.round(share * FULL_COVER)}, live)}
+            onChange={(share, preview) => change({cloudCover: Math.round(share * FULL_COVER)}, preview)}
           />
-        </div>
+        </Row>
       </Section>
       <Section title="Light">{LIGHT.map(color)}</Section>
       <Section title="Fog">
         {color(["fog", "Color"])}
-        <div className="value">
-          <span className="label">Hides all at</span>
-          <Slider
-            share={toShare(part.fogEnd)}
-            width={SLIDER_WIDTH}
-            onChange={(share, live) => change(fogUntil(part, toFogEnd(share)), live)}
-          />
-          <span>{`${Math.round(part.fogEnd / UNITS_PER_METER)} m`}</span>
-        </div>
+        <Row label="Hides all at">
+          <div className="value">
+            <Slider
+              share={toShare(part.fogEnd)}
+              onChange={(share, preview) => change(fogUntil(part, toFogEnd(share)), preview)}
+            />
+            <span className="amount">{`${Math.round(part.fogEnd / UNITS_PER_METER)} m`}</span>
+          </div>
+        </Row>
       </Section>
     </div>
   );

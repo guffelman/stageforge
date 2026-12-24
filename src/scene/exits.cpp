@@ -1,9 +1,9 @@
 #include "scene/exits.hpp"
 
 #include <algorithm>
-#include <array>
 #include <set>
 
+#include "stagekit/stage/exits.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -18,34 +18,6 @@ constexpr std::uint32_t kPlayerParams = 0xFF000000;
 constexpr std::int16_t kNoEvent = 0x0FFF;
 constexpr stagekit::Vec3 kExitScale{4, 2, 1};
 
-struct RowBits {
-    std::string_view name;
-    unsigned shift = 0;
-    std::uint32_t mask = 0;
-};
-
-constexpr std::array<RowBits, 14> kRowBits{{
-    {kExitBox, 0, 0xFF},
-    {kExitHole, 0, 0xFF},
-    {"kdoor", 25, 0x3F},
-    {"ddoor", 25, 0x3F},
-    {"bdoor", 25, 0x3F},
-    {"pdoor", 4, 0x3F},
-    {"L1Bdoor", 25, 0x3F},
-    {"L2Bdoor", 25, 0x3F},
-    {"L4Bdoor", 25, 0x3F},
-    {"L5Bdoor", 25, 0x3F},
-    {"L6Bdoor", 25, 0x3F},
-    {"L7Bdoor", 25, 0x3F},
-    {"L8Bdoor", 25, 0x3F},
-    {"L9Bdoor", 25, 0x3F},
-}};
-
-const RowBits* rowBits(const Object& object) {
-    const auto found = std::ranges::find(kRowBits, object.name, &RowBits::name);
-    return found != kRowBits.end() ? &*found : nullptr;
-}
-
 }  // namespace
 
 bool isExitBox(const Object& object) { return object.name == kExitBox; }
@@ -53,13 +25,15 @@ bool isExitHole(const Object& object) { return object.name == kExitHole; }
 bool isExitArea(const Object& object) {
     return object.isExitRow() || isExitBox(object) || isExitHole(object);
 }
-bool canLead(const Object& object) { return object.isExitRow() || rowBits(object) != nullptr; }
+bool canLead(const Object& object) {
+    return object.isExitRow() || stagekit::exitBits(object.name) != nullptr;
+}
 
 std::optional<std::size_t> exitRow(const Object& object) {
     if (object.isExitRow()) {
         return object.slot;
     }
-    if (const RowBits* bits = rowBits(object)) {
+    if (const stagekit::ExitBits* bits = stagekit::exitBits(object.name)) {
         return object.params >> bits->shift & bits->mask;
     }
     return std::nullopt;
@@ -150,7 +124,7 @@ void readDestination(Object& object, const Scene& scene) {
 }
 
 void ExitRows::place(Object& object) {
-    const RowBits* bits = rowBits(object);
+    const stagekit::ExitBits* bits = stagekit::exitBits(object.name);
     if (bits == nullptr || !object.exit) {
         return;
     }

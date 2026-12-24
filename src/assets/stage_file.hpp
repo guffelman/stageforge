@@ -17,6 +17,10 @@ inline constexpr std::size_t kRoomFile = 1;
 void createStage(const std::filesystem::path& folder, const std::filesystem::path& paints,
                  const StageLight& light);
 [[nodiscard]] std::vector<Object> readOwnObjects(const std::filesystem::path& folder);
+[[nodiscard]] std::vector<Object> readAddedModels(const std::filesystem::path& folder,
+                                                  const Scene& scene);
+void writeAddedModels(const std::filesystem::path& folder, const std::vector<Object>& objects,
+                      const Scene& scene);
 void writeOwnObjects(const std::filesystem::path& folder, const std::vector<Object>& objects);
 
 }  // namespace stageforge

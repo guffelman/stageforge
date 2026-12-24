@@ -10,16 +10,17 @@
 
 #include "platform/menu_bar.hpp"
 #include "render/frame.hpp"
+#include "ui/topics/topics.hpp"
 #include "ui/ui_assets.hpp"
-#include "ui/ui_commands.hpp"
 #include "ui/ui_feed.hpp"
 
 namespace stageforge {
 
 class Ui final : public creact::IBridgeRouter {
 public:
-    Ui(SDL_Window* window, SDL_GPUDevice* device, Editor& editor, Playtest& playtest,
-       const std::filesystem::path& interface, const std::filesystem::path& pictures);
+    Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
+       RecentProjects& recent, FramePace& pace, const std::filesystem::path& interface,
+       const UiAssets::Folders& pictures, const std::filesystem::path& shaders);
 
     void onDispatch(std::string_view text) override { commands_.run(text); }
     void onQuery(std::string name, std::string payload,
@@ -30,22 +31,31 @@ public:
     void runShortcut(const SDL_KeyboardEvent& key);
     void tick(float seconds);
     void draw(const Frame& frame);
+    void drop(const SDL_DropEvent& event);
 
     [[nodiscard]] UiFeed& feed() { return feed_; }
-    [[nodiscard]] UiCommands& commands() { return commands_; }
+    [[nodiscard]] Commands& commands() { return commands_; }
+    [[nodiscard]] Session& session() { return session_; }
+    [[nodiscard]] std::optional<Area> area() const { return area_; }
     [[nodiscard]] bool typing() const { return typing_; }
     [[nodiscard]] bool stale() const { return host_->needsRedraw(); }
 
 private:
-    void openHost(SDL_GPUDevice* device, const std::filesystem::path& interface);
+    void addTopics(Playtest& playtest, FramePace& pace);
+    void openHost(stratus::Device& device, const std::filesystem::path& interface);
     void setTyping(bool active, const SDL_Rect& area);
     void run(const MenuItem& item);
 
     SDL_Window* window_;
+    Editor& editor_;
     UiAssets assets_;
     std::unique_ptr<creact::Host> host_;
     UiFeed feed_;
-    UiCommands commands_;
+    Commands commands_;
+    FilePicker picker_;
+    UiPorts ports_{commands_, feed_, picker_};
+    Session session_;
+    std::optional<Area> area_;
     std::vector<Menu> menus_;
     std::unique_ptr<IMenuBar> menuBar_;
     bool typing_ = false;

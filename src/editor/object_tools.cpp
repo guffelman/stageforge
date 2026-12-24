@@ -59,11 +59,12 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     first.position.y = floorBelow(first).value_or(first.position.y) + spot.height;
     const stagekit::Vec3 shift = first.position - objects.front().position;
     const std::size_t file = document_.roomFile(room);
+    const stagekit::Matrix inside = view_.rooms().shift(room).inverse();
     for (Object& object : objects) {
         object.position = object.position + shift;
+        object = movedBy(inside, std::move(object));
         object.file = file;
         if (object.isModel()) {
-            document_.requireCustom(object.name);
             object.model = modelPath(object.model);
         } else {
             object.tag = everyLayerList(object.tag);
@@ -90,8 +91,8 @@ void ObjectTools::addPiece(const PieceMade& piece) {
 }
 
 void ObjectTools::addShape(const Shape& shape) {
-    document_.requireCustom(shape.name);
-    const auto file = document_.projects().addShape(document_.scene().stage(), shape.file);
+    document_.requireOpen();
+    const auto file = document_.project().addShape(document_.scene().stage(), shape.file);
     place({modelFrom(file, std::string(shape.title), shape.use)},
           {.height = shape.height, .away = 0});
 }
@@ -116,7 +117,7 @@ void ObjectTools::addLight() {
     if (const Object* light = findLight(document_.scene())) {
         selection_.set(light->id);
     } else {
-        selection_.set(document_.insert({newLight(document_.projects().firstLight())}));
+        selection_.set(document_.insert({newLight(document_.project().firstLight())}));
     }
 }
 
@@ -142,11 +143,22 @@ std::vector<const Object*> ObjectTools::movable() const {
     if (std::ranges::any_of(objects, &Object::isLight)) {
         stagekit::fail("a stage has one light and sky, so it has to stay");
     }
+    if (std::ranges::any_of(objects, [](const Object* one) { return one->name == kPlayerName; })) {
+        stagekit::fail("Link belongs to the game, and can only be moved");
+    }
+    return objects;
+}
+
+std::vector<const Object*> ObjectTools::replaceable() const {
+    std::vector<const Object*> objects = movable();
+    if (std::ranges::any_of(objects, &Object::isPathPoint)) {
+        stagekit::fail("a path keeps its number of points, they can only be moved");
+    }
     return objects;
 }
 
 void ObjectTools::remove() {
-    if (const auto objects = movable(); !objects.empty()) {
+    if (const auto objects = replaceable(); !objects.empty()) {
         document_.remove(objects);
         selection_.clear();
     }
@@ -154,7 +166,7 @@ void ObjectTools::remove() {
 
 void ObjectTools::duplicate() {
     std::vector<Object> copies;
-    for (const Object* object : movable()) {
+    for (const Object* object : replaceable()) {
         copies.push_back(*object);
         copies.back().position.x += kCopyOffset;
     }
@@ -165,7 +177,7 @@ void ObjectTools::duplicate() {
 
 void ObjectTools::copy() {
     std::vector<Object> copies;
-    for (const Object* object : movable()) {
+    for (const Object* object : replaceable()) {
         copies.push_back(*object);
         if (object->isModel()) {
             copies.back().model = fullPath(document_.folder() / object->model);
@@ -201,9 +213,12 @@ std::optional<float> ObjectTools::floorBelow(const Object& object) const {
 void ObjectTools::dropToGround() {
     std::vector<Object> dropped;
     for (const Object* object : movable()) {
-        if (const auto floor = floorBelow(*object)) {
+        const stagekit::Matrix shift = view_.shift(*object);
+        Object shown = movedBy(shift, *object);
+        if (const auto floor = floorBelow(shown)) {
+            shown.position.y = *floor;
             dropped.push_back(*object);
-            dropped.back().position.y = *floor;
+            dropped.back().position.y = shift.inverse().point(shown.position).y;
         }
     }
     if (dropped.empty() && selection_.object() != nullptr) {

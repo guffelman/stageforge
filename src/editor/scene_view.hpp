@@ -1,19 +1,27 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "assets/added_models.hpp"
 #include "assets/custom_stage.hpp"
 #include "scene/lighting.hpp"
 #include "scene/plant_cache.hpp"
 #include "scene/rooms.hpp"
+#include "stagekit/link/live_game.hpp"
 
 namespace stageforge {
+
+inline constexpr std::string_view kPlayerName = "live player";
 
 class SceneView {
 public:
@@ -44,16 +52,30 @@ public:
     void addActor(const ActorData& actor);
     void addModel(const std::shared_ptr<const CustomModel>& model);
     void setCustomStage(const CustomStage& stage);
+    void setAdded(const AddedModels& added);
     void setRoom(std::optional<unsigned> room) { rooms_.show(room); }
+    void placeRooms();
+    stagekit::Matrix enter(std::optional<unsigned> room) { return rooms_.enter(room); }
     void setLayer(std::optional<unsigned> layer);
     void showSolids(bool on) { solids_ = on; }
+    void showPaths(bool on) { paths_ = on; }
     void showPiece(std::optional<unsigned> room) { pieceRoom_ = room; }
+    void showAsset(bool on) { asset_ = on; }
 
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
+    [[nodiscard]] bool showsAsset() const { return asset_; }
+    [[nodiscard]] std::vector<GameFile> modelFiles(const Object& object) const;
+    [[nodiscard]] std::set<unsigned> shownRooms() const {
+        return asset_ ? std::set<unsigned>() : rooms_.shown();
+    }
     [[nodiscard]] std::optional<unsigned> layer() const { return layer_; }
     [[nodiscard]] bool solids() const { return solids_; }
+    [[nodiscard]] bool paths() const { return paths_; }
     [[nodiscard]] const Lighting& lighting() const;
     [[nodiscard]] std::optional<unsigned> roomOf(const Object& object) const;
+    [[nodiscard]] stagekit::Matrix shift(const Object& object) const {
+        return rooms_.shift(roomOf(object));
+    }
     [[nodiscard]] const stagekit::Bounds* roomBounds(unsigned room) const;
     [[nodiscard]] bool shows(const Object& object) const;
     [[nodiscard]] bool hasPlace(const Object& object) const;
@@ -80,6 +102,8 @@ private:
     Rooms rooms_;
     std::optional<unsigned> layer_ = 0;
     bool solids_ = false;
+    bool paths_ = false;
+    bool asset_ = false;
     std::optional<unsigned> pieceRoom_;
     unsigned revision_ = 0;
     mutable std::shared_ptr<const StageLight> light_;

@@ -14,7 +14,7 @@ export interface Exit extends Arrival {
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit" | "light";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit" | "light" | "pathPoint";
 
 export type ModelUse = "solid" | "shown" | "water" | "barrier";
 
@@ -53,21 +53,17 @@ export interface ListedObject {
   script: string;
   placed: boolean;
   arrival: number | null;
+  path: {path: number; point: number; count: number; closed: boolean} | null;
   exit: Exit | null;
 }
 
 export interface SceneObject extends ListedObject {
   position: Triple;
   scale: Triple | null;
+  modelFiles: GameFile[];
   model: string;
   use: ModelUse;
   light: StageLight | null;
-}
-
-export interface Places {
-  stages: string[];
-  own: string[];
-  arrivals: Record<string, Arrival[]>;
 }
 
 export interface Clip {
@@ -82,6 +78,7 @@ export interface Clips {
   clips: Clip[];
   playing: string | null;
   default: string | null;
+  changed: boolean;
   motions: string[];
   motion: string;
 }
@@ -90,9 +87,39 @@ export interface Actor {
   name: string;
   kind: Kind;
   uses: number;
+  models: GameFile[];
 }
 
-export type Tab = "stages" | "basics" | "pieces" | "actors";
+export interface ScriptFile {
+  stage: string;
+  name: string;
+}
+
+export interface OpenScript extends ScriptFile {
+  text: string;
+}
+
+export interface ProjectAsset {
+  path: string;
+  kind: "model" | "picture" | "motion";
+}
+
+export interface ProjectFiles {
+  folders: string[];
+  assets: ProjectAsset[];
+  scripts: ScriptFile[];
+}
+
+export type LogSource = "game" | "engine" | "mods";
+export type LogLevel = "debug" | "info" | "warning" | "error";
+
+export interface LogLine {
+  source: LogSource;
+  level: LogLevel;
+  time: string;
+  mod: string;
+  text: string;
+}
 export type Mode = "edit" | "pieces" | "land";
 export type Paint = "Grass" | "Dirt" | "Rock" | "Sand" | "Snow";
 
@@ -113,6 +140,38 @@ export interface Piece {
   picture: string | null;
 }
 
+export interface GameFile {
+  archive: string;
+  file: string;
+}
+
+export interface ModelPicture {
+  name: string;
+  width: number;
+  height: number;
+  preview: string | null;
+  source: string | null;
+}
+
+export type AlphaMode = "opaque" | "cutout" | "blend";
+
+export interface ModelMaterial {
+  name: string;
+  alpha: AlphaMode | null;
+  doubleSided: boolean;
+  colors: Record<string, string>;
+  pictures: string[];
+  changed: boolean;
+}
+
+export interface ModelDetails extends GameFile {
+  triangles: number;
+  joints: number;
+  source: string;
+  pictures: ModelPicture[];
+  materials: ModelMaterial[];
+}
+
 export interface EditorState {
   mode: Mode;
   canPick: boolean;
@@ -120,14 +179,16 @@ export interface EditorState {
   land: LandBrush;
   pickedParts: number;
   selected: SceneObject | null;
-  chosen: number[];
+  selectedIds: number[];
   box: {left: number; top: number; width: number; height: number} | null;
   tool: Tool;
   hour: number;
-  time: number;
+  dayPart: number;
   layer: number | null;
   room: number | null;
   solids: boolean;
+  paths: boolean;
+  scriptUnsaved: boolean;
   unsaved: boolean;
 }
 
@@ -137,6 +198,22 @@ export interface Play {
   frameworks: {id: string; title: string}[];
   program: string;
   problems: string[];
+}
+
+
+export interface Project {
+  name: string;
+  id: string;
+  author: string;
+  version: string;
+  folder: string;
+  stages: string[];
+}
+
+export interface RecentProject {
+  name: string;
+  path: string;
+  there: boolean;
 }
 
 export interface Message {
@@ -150,30 +227,48 @@ export interface Menu {
 }
 
 export type Event =
-  | {type: "show"; tab: Tab}
-  | {type: "confirm"; command: LeaveCommand}
+  | {type: "show"; tab: string}
+  | ({type: "confirm"} & Question)
   | {type: "menus"; menus: Menu[]}
+  | ({type: "project"} & Project)
+  | {type: "recent"; projects: RecentProject[] | null; first: boolean}
   | {type: "stages"; names: string[]; own: string[]}
   | {type: "actors"; actors: Actor[]}
   | {type: "pieces"; pieces: Piece[]}
+  | {type: "models"; files: GameFile[]}
+  | {type: "model"; model: ModelDetails | null; changed: string[]}
   | {type: "scene"; stage: string; objects: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
-  | {type: "scripts"; names: string[]}
+  | ({type: "files"} & ProjectFiles)
+  | {type: "script"; script: OpenScript | null}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
+  | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
 
-export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival">> & {live?: boolean};
+export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival" | "path">> & {preview?: boolean};
 
-export type LeaveCommand = ({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean};
+export type SwitchCommand = {type: "openProject" | "createProject" | "copyProject"; path: string; save?: boolean; sure?: boolean};
+
+export type GameCommand =
+  | {type: "playGame" | "stopGame" | "quit"; sure?: boolean; save?: boolean}
+  | SwitchCommand;
+
+export type Question =
+  | {reason: "unsaved"; command: LeaveCommand}
+  | {reason: "running"; command: GameCommand};
+
+export type LeaveCommand =
+  | (({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean})
+  | SwitchCommand;
 
 export type Command =
   | {type: "selectAll" | "copy" | "paste" | "frame" | "deselect"}
-  | {type: "show"; tab: Tab}
+  | {type: "show"; tab: string}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
-  | {type: "animate" | "replaceClip" | "makeDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
+  | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
   | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addWeather" | "clearPiece"}
   | {type: "takeSky"; stage: string}
   | {type: "mode"; mode: Mode}
@@ -181,11 +276,26 @@ export type Command =
   | ({type: "brush"} & Partial<Pick<LandBrush, "kind" | "paint" | "radius" | "strength">>)
   | {type: "resizeBrush"; by: number}
   | {type: "arrivals"; stage: string}
-  | {type: "playGame" | "stopGame" | "chooseGame"}
+  | {type: "chooseGame"}
+  | ({type: "openModel"} & GameFile)
+  | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
+  | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
+  | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>}
+  | {type: "newProject" | "chooseProject" | "chooseProjectFolder" | "recentProjects" | "saveProjectAs"}
+  | {type: "showProject" | "leaveOut"}
+  | ({type: "editProject"} & Partial<Pick<Project, "name" | "author" | "version">>)
+  | {type: "tab"; tab: string}
+  | GameCommand
   | {type: "framework"; id: string}
   | {type: "play"; archive: string; file: string}
-  | {type: "setScript" | "openScript" | "chooseMotion"; name: string}
-  | {type: "snap" | "solids"; on?: boolean}
+  | {type: "setScript" | "actorScript" | "chooseMotion"; name: string}
+  | ({type: "openScript"} & ScriptFile)
+  | {type: "editScript"; text: string}
+  | {type: "saveScript" | "closeScript" | "openScriptOutside"}
+  | {type: "addAssets"; folder: string}
+  | {type: "addFolder"; parent: string; name: string}
+  | {type: "useAsset" | "showAsset"; path: string}
+  | {type: "snap" | "solids" | "paths"; on?: boolean}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}

@@ -44,10 +44,11 @@ struct RoomLight {
     Sun sun;
     Wind wind;
     float seaLevel = 0;
+
+    void clearFog();
 };
 
 inline constexpr float kNoon = 12;
-inline constexpr float kDegreesPerHour = 15;
 
 [[nodiscard]] std::size_t timeOfDay(float hour);
 

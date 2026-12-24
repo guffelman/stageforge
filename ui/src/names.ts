@@ -1,5 +1,5 @@
-import table from "../../data/names.json";
-import type {ListedObject} from "./protocol";
+import table from "../game/names.json";
+import type {ListedObject, ScriptFile} from "./protocol";
 
 const stages: Record<string, string> = table.stages;
 const rooms: Record<string, string> = table.rooms;
@@ -13,17 +13,31 @@ const roomKey = (stage: string, room: number) => `${stage}-R${String(room).padSt
 export const versionTitle = (stage: string, room: number | null, version: number) =>
   room === null ? "" : (versions[roomKey(stage, room)]?.[String(version)] ?? "");
 
-export function objectTitle({name, tag, arrival, exit}: ListedObject): string {
+export function objectTitle({name, tag, arrival, path, exit}: ListedObject): string {
+  if (path !== null) return `Path ${path.path}, point ${path.point + 1} of ${path.count}`;
   if (arrival !== null) return `Arrival point ${arrival}`;
   if (exit === null) return actorTitle(name);
   const kind = tag.startsWith("SC") ? "Exit" : actorTitle(name);
   return `${kind} to ${stageTitle(exit.stage)}`;
 }
 
-export const withCode = (title: string, code: string) => (title === code ? code : `${title} (${code})`);
-
 export function roomTitle(stage: string, room: number | null): string {
   if (room === null) return "Whole stage";
   const name = rooms[roomKey(stage, room)];
   return name === undefined ? `Room ${room}` : `${room}  ${name}`;
 }
+
+export const fileStem = (file: string) => file.slice(file.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
+
+export function archiveTitle(archive: string): string {
+  const parts = archive.split("/");
+  const name = fileStem(archive);
+  return archive.startsWith("/res/Stage/") ? `${stageTitle(parts[3])}, ${name}` : name;
+}
+
+
+
+export const scriptTitle = ({stage, name}: ScriptFile) => {
+  if (stage === "") return `Every ${actorTitle(name)}`;
+  return name === "stage" ? stageTitle(stage) : name;
+};
