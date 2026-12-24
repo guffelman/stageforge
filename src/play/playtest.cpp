@@ -122,6 +122,7 @@ void Playtest::setProgram(const fs::path& chosen) {
 void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoint& from,
                      const fs::path& program) {
     held_ = filesOf(mod);
+    packs_ = mod.texturePacks;
     game_.start(*framework_, {.mod = std::move(mod),
                               .start = toPlace(stage, from),
                               .program = program,
@@ -201,6 +202,10 @@ void Playtest::refresh(const stagekit::Mod& mod) {
     if (game_.state() == GameProcess::State::Playing) {
         framework_->refresh(mod, home());
         held_ = filesOf(mod);
+        if (packs_ != mod.texturePacks) {
+            packs_ = mod.texturePacks;
+            link_.reloadTextures();
+        }
     }
 }
 
@@ -208,7 +213,9 @@ bool Playtest::holdsOverrides(const stagekit::Mod& mod) const {
     return held_.overrides == filesOf(mod).overrides;
 }
 
-bool Playtest::holds(const stagekit::Mod& mod) const { return held_ == filesOf(mod); }
+bool Playtest::holds(const stagekit::Mod& mod) const {
+    return held_ == filesOf(mod) && packs_ == mod.texturePacks;
+}
 
 void Playtest::read(const fs::path& file) {
     if (!fs::is_regular_file(file)) {

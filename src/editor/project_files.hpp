@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "scene/texture_packs.hpp"
 #include "utility/file_time.hpp"
 
 namespace stageforge {
@@ -52,6 +53,7 @@ public:
     void scan();
     void addFolder(const std::string& parent, const std::string& name);
     void add(const std::string& folder, const std::filesystem::path& file);
+    void addPack(const PackEntry& pack);
 
     [[nodiscard]] std::filesystem::path stage(const std::string& name) const;
     [[nodiscard]] std::filesystem::path assets() const;
@@ -62,6 +64,8 @@ public:
     [[nodiscard]] const std::vector<ScriptFile>& scripts() const { return found_.scripts; }
     [[nodiscard]] const std::vector<ShaderFile>& shaders() const { return found_.shaders; }
     [[nodiscard]] std::map<std::string, std::string> workingShaders() const;
+    [[nodiscard]] const std::vector<PackEntry>& packs() const { return found_.packs; }
+    [[nodiscard]] std::vector<std::filesystem::path> packsOn() const;
     [[nodiscard]] const std::filesystem::path& root() const { return root_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
 
@@ -71,6 +75,7 @@ private:
         std::vector<AssetFile> files;
         std::vector<ScriptFile> scripts;
         std::vector<ShaderFile> shaders;
+        std::vector<PackEntry> packs;
         bool operator==(const Found&) const = default;
     };
 

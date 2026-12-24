@@ -14,6 +14,7 @@ const FileChoice kModels{"model", Dialog::OpenMany, "Models", typesOf({AssetKind
 const FileChoice kProjectAsset{
     "projectAsset", Dialog::OpenMany, "Models, pictures, animations and sounds",
     typesOf({AssetKind::Model, AssetKind::Picture, AssetKind::Motion, AssetKind::Sound})};
+const FileChoice kTexturePack{"texturePack", Dialog::OpenFolder};
 
 json filesMessage(const ProjectFiles& files) {
     json assets = json::array();
@@ -24,6 +25,10 @@ json filesMessage(const ProjectFiles& files) {
     for (const ScriptFile& script : files.scripts()) {
         scripts.push_back({{"stage", script.stage}, {"name", script.name}});
     }
+    json packs = json::array();
+    for (const PackEntry& pack : files.packs()) {
+        packs.push_back({{"name", pack.name}, {"on", pack.on}, {"pictures", pack.pictures}});
+    }
     json shaders = json::array();
     for (const ShaderFile& shader : files.shaders()) {
         shaders.push_back({{"name", shader.name}, {"on", shader.on}, {"problem", shader.problem}});
@@ -32,7 +37,8 @@ json filesMessage(const ProjectFiles& files) {
             {"folders", files.folders()},
             {"assets", std::move(assets)},
             {"scripts", std::move(scripts)},
-            {"shaders", std::move(shaders)}};
+            {"shaders", std::move(shaders)},
+            {"packs", std::move(packs)}};
 }
 
 void useFile(Editor& editor, AssetKind kind, const fs::path& file) {
@@ -75,6 +81,25 @@ void addFiles(const UiPorts& ui, Editor& editor) {
         ui.picker.pick(kModels, [&](const fs::path& file) { dropFile(ui, editor, file); });
     });
     ui.feed.watch([&] { return files.revision(); }, [&] { return filesMessage(files); });
+}
+
+void addPacks(const UiPorts& ui, Editor& editor) {
+    ProjectFiles& files = editor.document().files();
+    ui.commands.add("addPack", [&](const json&) {
+        ui.picker.pick(kTexturePack,
+                       [&](const fs::path& folder) { editor.document().copyPack(folder); });
+    });
+    ui.commands.add("turnPack", [&](const json& in) {
+        turnPack(files.root(), in.at("name").get<std::string>(), in.at("on").get<bool>());
+        files.scan();
+    });
+    ui.commands.add("raisePack", [&](const json& in) {
+        raisePack(files.root(), in.at("name").get<std::string>());
+        files.scan();
+    });
+    ui.commands.add("showPack", [&](const json& in) {
+        openFolder(packFolder(files.root(), in.at("name").get<std::string>()));
+    });
 }
 
 void dropFile(const UiPorts& ui, Editor& editor, const fs::path& file) {

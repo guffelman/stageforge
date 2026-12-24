@@ -102,6 +102,7 @@ void ProjectFiles::scan() {
     findAssets(now);
     findScripts(now);
     findShaders(now);
+    now.packs = packsIn(root_);
     if (now != found_) {
         found_ = std::move(now);
         ++revision_;
@@ -169,6 +170,21 @@ std::map<std::string, std::string> ProjectFiles::workingShaders() const {
     for (const ShaderFile& shader : found_.shaders) {
         if (shader.on && shader.problem.empty()) {
             out[shader.name] = shader.text;
+        }
+    }
+    return out;
+}
+
+void ProjectFiles::addPack(const PackEntry& pack) {
+    stageforge::addPack(root_, pack);
+    scan();
+}
+
+std::vector<fs::path> ProjectFiles::packsOn() const {
+    std::vector<fs::path> out;
+    for (const PackEntry& pack : found_.packs) {
+        if (pack.on) {
+            out.push_back(packFolder(root_, pack.name));
         }
     }
     return out;

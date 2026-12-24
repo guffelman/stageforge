@@ -13,6 +13,7 @@
 
 #include "assets/edited_files.hpp"
 #include "assets/load_queue.hpp"
+#include "assets/pack_pictures.hpp"
 
 namespace stageforge {
 
@@ -49,6 +50,8 @@ public:
     void requestModels(const std::vector<Object>& objects);
     void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
     void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
+    void setPacks(std::vector<std::filesystem::path> folders);
+    void copyPack(const std::filesystem::path& root, const std::filesystem::path& from);
     void openModel(const GameFile& file, const std::filesystem::path& previews);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
@@ -68,8 +71,11 @@ private:
     void loadActors(const Scene& scene, unsigned request);
     void loadModel(const ActorModel& model, unsigned request);
     void applyEdits(unsigned request);
+    void applyPacks(unsigned request);
     void sendRoom(unsigned room, unsigned request);
     void sendSky(unsigned request);
+    template <typename Shown>
+    void sendPainted(unsigned request, Shown shown);
     void reloadUsers(const GameFile& file, unsigned request);
     void sendAsset(unsigned request);
     void listAssets();
@@ -83,6 +89,7 @@ private:
     std::atomic<bool> listed_ = false;
     bool actorsListed_ = false;
     EditedFiles edits_;
+    PackPictures packs_;
     std::string requestedStage_;
 
     std::unique_ptr<stagekit::GameData> game_;

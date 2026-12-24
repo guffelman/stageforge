@@ -112,11 +112,18 @@ export interface ShaderFile {
   problem: string;
 }
 
+export interface TexturePack {
+  name: string;
+  on: boolean;
+  pictures: number;
+}
+
 export interface ProjectFiles {
   folders: string[];
   assets: ProjectAsset[];
   scripts: ScriptFile[];
   shaders: ShaderFile[];
+  packs: TexturePack[];
 }
 
 export type LogSource = "game" | "engine" | "mods" | "command";
@@ -415,6 +422,10 @@ export type Command =
   | ({type: "openScript"} & ScriptFile)
   | {type: "editScript"; text: string}
   | {type: "newShader"; title: string; text: string}
+  | {type: "addPack"}
+  | {type: "turnPack"; name: string; on: boolean}
+  | {type: "raisePack"; name: string}
+  | {type: "showPack"; name: string}
   | {type: "openShader"; name: string}
   | {type: "turnShader"; name: string; on: boolean}
   | {type: "saveScript" | "closeScript" | "openScriptOutside"}

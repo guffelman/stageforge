@@ -46,6 +46,8 @@ public:
         return animations_.ready() && models_.ready() && sounds_.ready();
     }
     void watchFiles();
+    void applyPacks();
+    void copyPack(const std::filesystem::path& from);
 
     void takeSky(const std::string& stage);
     void listArrivals(const std::string& stage) {
@@ -116,6 +118,8 @@ private:
     ModelEditor models_;
     SoundEditor sounds_;
     ProjectFiles files_;
+    std::vector<std::filesystem::path> shownPacks_;
+    std::optional<unsigned> packsSeen_;
     ScriptEditor script_;
     StageBuilder builder_;
     std::vector<Object> beforePreview_;

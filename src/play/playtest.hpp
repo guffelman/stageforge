@@ -66,6 +66,7 @@ private:
     PlayPaths paths_;
     std::filesystem::path project_;
     ModFiles held_;
+    std::vector<std::filesystem::path> packs_;
     const stagekit::IFramework* framework_;
     std::map<std::string, std::string> programs_;
     SaveLibrary saves_;

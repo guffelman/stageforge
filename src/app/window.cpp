@@ -313,6 +313,7 @@ bool Window::update() {
     }
     receive();
     checkFiles();
+    attempt([&] { editor_->document().applyPacks(); });
     attempt([&] { playtest_->update(); });
     attempt([&] { live_->update(); });
     attempt([&] { liveMod_->update(); });

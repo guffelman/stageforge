@@ -20,6 +20,7 @@
 #include "scene/actor_catalogue.hpp"
 #include "scene/exits.hpp"
 #include "scene/scene.hpp"
+#include "scene/texture_packs.hpp"
 
 namespace stageforge {
 
@@ -77,6 +78,10 @@ struct ModelBuilt {
 struct SkyTaken {
     StageLight light;
 };
+struct PackCopied {
+    std::filesystem::path project;
+    PackEntry pack;
+};
 struct PieceDrawn {};
 struct StageFinished {};
 struct LoadFailed {
@@ -87,6 +92,6 @@ using LoadEvent =
     std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
                  ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
                  PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade, SkyTaken,
-                 SoundList, SoundMade, SoundCopied, StageFinished, LoadFailed>;
+                 PackCopied, SoundList, SoundMade, SoundCopied, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

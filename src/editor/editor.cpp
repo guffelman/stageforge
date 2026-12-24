@@ -170,6 +170,11 @@ void Editor::receive(LoadEvent event) {
         [&](PiecePicked& picked) { pieceTool_.show(picked); },
         [&](PieceMade& piece) { tools_.addPiece(piece); },
         [&](ModelBuilt& built) { view_.addModel(built.model); },
+        [&](PackCopied& copied) {
+            if (copied.project == document_.project().root()) {
+                document_.files().addPack(copied.pack);
+            }
+        },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList& list) {
             catalogue_.setStages(std::move(list.names));

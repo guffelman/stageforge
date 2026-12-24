@@ -4,7 +4,7 @@ import {basicAsset, folderOf, modelAsset, pieceAsset, soundAsset, stageAsset} fr
 import {GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
 import {fileStem, fileTitle, scriptTitle, stageTitle} from "./names";
-import type {GameFile, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile} from "./protocol";
+import type {GameFile, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile, TexturePack} from "./protocol";
 
 const LOOKS: Record<ProjectAsset["kind"], {icon: IconName; color: string; use: string}> = {
   model: {icon: "piece", color: COLORS.stage, use: "Use"},
@@ -161,3 +161,25 @@ export const shadersFolder = (shaders: ShaderFile[]): Folder => ({
   actions: [{title: "New shader", icon: "add", command: {type: "newShader", title: "shader", text: NEW_SHADER}}],
 });
 
+const packAsset = ({name, on, pictures}: TexturePack, index: number): Asset => ({
+  key: `pack ${name}`,
+  title: fileTitle(name),
+  code: "",
+  note: `${on ? "on" : "off"}, ${pictures} pictures`,
+  kind: "pack",
+  icon: "picture",
+  color: on ? COLORS.water : COLORS.quiet,
+  own: true,
+  actions: [
+    {title: on ? "Turn off" : "Turn on", icon: on ? "close" : "play", command: {type: "turnPack", name, on: !on}},
+    ...(index > 0 ? [{title: "Put first", icon: "up" as const, command: {type: "raisePack" as const, name}}] : []),
+    {title: "Show the files", icon: "folder", command: {type: "showPack", name}},
+  ],
+});
+
+export const packsFolder = (packs: TexturePack[]): Folder => ({
+  ...folderOf("packs", "Texture packs", packs.map(packAsset)),
+  icon: "picture",
+  color: COLORS.water,
+  actions: [{title: "Add a texture pack", icon: "add", command: {type: "addPack"}}],
+});

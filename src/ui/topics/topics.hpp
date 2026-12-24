@@ -34,6 +34,7 @@ void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
 void addShaders(const UiPorts& ui, Editor& editor);
 void addFiles(const UiPorts& ui, Editor& editor);
+void addPacks(const UiPorts& ui, Editor& editor);
 void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
              Session& session);
 void addSaves(const UiPorts& ui, SaveLibrary& saves);

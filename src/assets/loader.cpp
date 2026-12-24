@@ -104,13 +104,56 @@ void Loader::setEdits(const fs::path& root, const ModelEdits& edits) {
     queue_.addQuery([](unsigned) {});
 }
 
+void Loader::setPacks(std::vector<fs::path> folders) {
+    packs_.set(std::move(folders));
+    queue_.addQuery([](unsigned) {});
+}
+
+void Loader::copyPack(const fs::path& root, const fs::path& from) {
+    queue_.addQuery([this, root, from](unsigned) {
+        const std::size_t pictures = stagekit::TexturePack::read(from).size();
+        if (pictures == 0) {
+            stagekit::fail("{} holds no pictures named like tex1_64x64_0123456789abcdef_14.png",
+                           from.filename().string());
+        }
+        const std::string name = newPackName(root, from);
+        fs::create_directories(packFolder(root, name).parent_path());
+        fs::copy(from, packFolder(root, name), fs::copy_options::recursive);
+        queue_.announce(PackCopied{root, {.name = name, .pictures = pictures}});
+    });
+}
+
+template <typename Shown>
+void Loader::sendPainted(unsigned request, Shown shown) {
+    packs_.apply(shown);
+    for (const std::string& problem : packs_.takeProblems()) {
+        queue_.send(request, LoadFailed{problem});
+    }
+    queue_.send(request, std::move(shown));
+}
+
 void Loader::sendRoom(unsigned room, unsigned request) {
-    queue_.send(request, loadRoom(*game_, stage_, room, rooms_.at(room)));
+    sendPainted(request, loadRoom(*game_, stage_, room, rooms_.at(room)));
 }
 
 void Loader::sendSky(unsigned request) {
     if (auto sky = loadSky(*game_, stage_)) {
-        queue_.send(request, std::move(*sky));
+        sendPainted(request, std::move(*sky));
+    }
+}
+
+void Loader::applyPacks(unsigned request) {
+    if (!packs_.update() || !game_) {
+        return;
+    }
+    for (const auto& [key, model] : std::map(shown_)) {
+        loadModel(model, request);
+    }
+    for (const unsigned room : std::views::keys(rooms_)) {
+        attempt(request, std::format("Room {}", room), [&] { sendRoom(room, request); });
+    }
+    if (!rooms_.empty()) {
+        attempt(request, "Sky", [&] { sendSky(request); });
     }
 }
 
@@ -124,7 +167,7 @@ void Loader::openModel(const GameFile& file, const fs::path& previews) {
 
 void Loader::sendAsset(unsigned request) {
     if (!isPicture(asset_)) {
-        queue_.send(request, loadAsset(*game_, asset_));
+        sendPainted(request, loadAsset(*game_, asset_));
     }
     queue_.send(request, ModelOpened{readDetails(*game_, asset_, previews_)});
 }
@@ -219,7 +262,7 @@ void Loader::attempt(unsigned request, const std::string& what, const std::funct
 void Loader::loadModel(const ActorModel& model, unsigned request) {
     attempt(request, model.archive, [&] {
         shown_[model.key] = model;
-        queue_.send(request, loadActor(*game_, stage_, model));
+        sendPainted(request, loadActor(*game_, stage_, model));
     });
 }
 
@@ -344,6 +387,7 @@ void Loader::run(const fs::path& disc) {
         if (const auto job = queue_.next(listed_)) {
             try {
                 applyEdits(job->request);
+                applyPacks(job->request);
                 job->task(job->request);
             } catch (const std::exception& error) {
                 queue_.send(job->request, LoadFailed{error.what()});

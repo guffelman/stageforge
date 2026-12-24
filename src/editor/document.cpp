@@ -148,6 +148,7 @@ void Document::saveStage() {
 stagekit::Mod Document::projectMod() const {
     stagekit::Mod mod = readMod(project_);
     mod.shaders = files_.workingShaders();
+    mod.texturePacks = files_.packsOn();
     mod.overrides = models_.files();
     mod.sounds = sounds_.files();
     return mod;
@@ -214,10 +215,25 @@ void Document::watchFiles() {
     script_.watch();
 }
 
+void Document::applyPacks() {
+    if (packsSeen_ == files_.revision()) {
+        return;
+    }
+    packsSeen_ = files_.revision();
+    if (std::vector<std::filesystem::path> packs = files_.packsOn(); packs != shownPacks_) {
+        shownPacks_ = packs;
+        loader_.setPacks(std::move(packs));
+    }
+}
+
 void Document::takeSky(const std::string& stage) {
     loader_.ask("skies of the game", [stage, folder = folder()](const GameWork& work) {
         work.send(SkyTaken{stageforge::takeSky(work.game, stage, folder)});
     });
+}
+
+void Document::copyPack(const std::filesystem::path& from) {
+    loader_.copyPack(files_.root(), from);
 }
 
 void Document::changed() {
