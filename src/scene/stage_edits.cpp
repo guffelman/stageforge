@@ -1,13 +1,12 @@
 #include "scene/stage_edits.hpp"
 
 #include <algorithm>
-#include <format>
 #include <nlohmann/json.hpp>
-#include <tuple>
+#include <utility>
 
-#include "scene/exit_json.hpp"
 #include "scene/exits.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/saved_object.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "utility/json_numbers.hpp"
@@ -19,24 +18,38 @@ namespace {
 using nlohmann::json;
 
 constexpr int kVersion = 2;
+constexpr const char* kCreatures = "creatures";
+
+json linksToJson(const std::vector<ScriptLink>& links, const Scene& scene) {
+    json out = json::array();
+    for (const auto& [name, method, id] : links) {
+        if (const Object* target = scene.find(id)) {
+            const auto& [x, y, z] = target->position;
+            out.push_back({{"name", name},
+                           {"method", method},
+                           {"actor", target->name},
+                           {"position", {x, y, z}}});
+        }
+    }
+    return out;
+}
+
+void saveLinks(const Object& object, const Scene& scene, json& out) {
+    if (!object.scriptLinks.empty()) {
+        out["scriptLinks"] = linksToJson(object.scriptLinks, scene);
+    }
+}
+
+json creatureToJson(const Object& object, const Scene& scene) {
+    json out = modelToJson(object);
+    saveLinks(object, scene, out);
+    return out;
+}
 
 json toJson(const Object& object, const Scene& scene) {
-    json out{{"file", scene.files()[object.file].archive},
-             {"list", object.tag},
-             {"name", object.name},
-             {"params", std::format("{:08X}", object.params)},
-             {"position", {object.position.x, object.position.y, object.position.z}},
-             {"angle", object.angle},
-             {"setId", object.setId}};
-    if (hasScale(object.tag)) {
-        out["scale"] = {object.scale.x, object.scale.y, object.scale.z};
-    }
-    if (!object.script.empty()) {
-        out["script"] = object.script;
-    }
-    if (object.exit) {
-        out["exit"] = exitToJson(*object.exit);
-    }
+    json out = actorToJson(object);
+    out["file"] = scene.files()[object.file].archive;
+    saveLinks(object, scene, out);
     if (object.slot) {
         out["slot"] = *object.slot;
     }
@@ -44,30 +57,17 @@ json toJson(const Object& object, const Scene& scene) {
 }
 
 Object readObject(const json& in, const Scene& scene) {
-    Object out;
+    Object out = readActor(in);
     const auto archive = in.at("file").get<std::string>();
     const auto file = std::ranges::find(scene.files(), archive, &LayoutFile::archive);
-    out.tag = in.at("list").get<std::string>();
-    if (file == scene.files().end() || recordSize(out.tag) == 0) {
-        stagekit::fail("the project names {} in {}, which this stage does not have", out.tag,
-                       archive);
+    if (file == scene.files().end()) {
+        stagekit::fail("the project changes {}, which this stage does not have", archive);
     }
     out.file = static_cast<std::size_t>(file - scene.files().begin());
-    out.name = in.at("name").get<std::string>();
-    out.params = readParams(in.at("params"));
-    out.position = readVec3(in.at("position"));
-    out.angle = readAngle(in.at("angle"));
-    out.setId = checkedNumber<std::uint16_t>(in.at("setId"));
-    if (in.contains("scale")) {
-        out.scale = readVec3(in.at("scale"));
-    }
-    out.script = in.value("script", "");
     if (in.contains("slot")) {
         out.slot = checkedNumber<std::uint32_t>(in.at("slot"));
     }
-    if (in.contains("exit")) {
-        out.exit = readExit(in.at("exit"));
-    } else {
+    if (!out.exit) {
         readDestination(out, scene);
     }
     return out;
@@ -82,6 +82,54 @@ const Object& findOriginal(const Scene& scene, const Object& object) {
     }
     stagekit::fail("the project changes {} in {}, which this stage does not have", object.name,
                    object.tag);
+}
+
+const Object* findCreature(const Scene& scene, const json& in) {
+    const auto name = in.at("name").get<std::string>();
+    const stagekit::Vec3 position = readVec3(in.at("position"));
+    for (const auto& [id, object] : scene.objects()) {
+        if (object.isCreature() && object.name == name && object.position == position) {
+            return &object;
+        }
+    }
+    return nullptr;
+}
+
+ObjectId findTarget(const json& link, const Change& change, const Scene& scene) {
+    const auto name = link.at("actor").get<std::string>();
+    const stagekit::Vec3 position = readVec3(link.at("position"));
+    const auto isTarget = [&](const Object& object) {
+        return object.takesScript() && object.name == name && object.position == position;
+    };
+    if (const auto found = std::ranges::find_if(change.after, isTarget);
+        found != change.after.end()) {
+        return found->id;
+    }
+    for (const auto& [id, object] : scene.objects()) {
+        if (isTarget(object) &&
+            std::ranges::find(change.before, id, &Object::id) == change.before.end()) {
+            return id;
+        }
+    }
+    stagekit::fail("the project links to {}, which this stage does not have", name);
+}
+
+std::vector<ScriptLink> readLinks(const json& in, const Change& change, const Scene& scene) {
+    std::vector<ScriptLink> out;
+    for (const json& link : in.value("scriptLinks", json::array())) {
+        out.push_back({link.at("name").get<std::string>(), link.at("method").get<std::string>(),
+                       findTarget(link, change, scene)});
+    }
+    return out;
+}
+
+std::vector<stagekit::PlaceLink> readPlaceLinks(const json& in) {
+    std::vector<stagekit::PlaceLink> out;
+    for (const json& link : in.value("scriptLinks", json::array())) {
+        out.push_back({link.at("name").get<std::string>(), link.at("method").get<std::string>(),
+                       readVec3(link.at("position"))});
+    }
+    return out;
 }
 
 json toJson(const Swaps& swaps) {
@@ -126,7 +174,11 @@ void writeStageEdits(const Scene& original, const Scene& scene, const Swaps& swa
     json changed = json::array();
     json added = json::array();
     json removed = json::array();
+    json creatures = json::array();
     for (const auto& [id, object] : scene.objects()) {
+        if (object.isCreature() && !object.script.empty()) {
+            creatures.push_back(creatureToJson(object, scene));
+        }
         if (object.isOwn()) {
             continue;
         }
@@ -142,8 +194,11 @@ void writeStageEdits(const Scene& original, const Scene& scene, const Swaps& swa
             removed.push_back(toJson(object, original));
         }
     }
-    const json out{{"version", kVersion}, {"stage", scene.stage()}, {"changed", changed},
-                   {"added", added},      {"removed", removed},     {"animations", toJson(swaps)}};
+    json out{{"version", kVersion}, {"stage", scene.stage()}, {"changed", changed},
+             {"added", added},      {"removed", removed},     {"animations", toJson(swaps)}};
+    if (!creatures.empty()) {
+        out[kCreatures] = std::move(creatures);
+    }
     stagekit::replaceText(file, out.dump(2) + "\n");
 }
 
@@ -175,17 +230,33 @@ StageEdits readStageEdits(Scene& scene, const std::filesystem::path& file) {
         object.slot.reset();
         out.after.push_back(std::move(object));
     }
+    json creatures = json::array();
+    for (const json& item : in.value(kCreatures, json::array())) {
+        if (const Object* creature = findCreature(scene, item)) {
+            creatures.push_back(item);
+            out.before.push_back(*creature);
+            out.after.push_back(*creature);
+        }
+    }
+    auto linked = out.after.begin();
+    for (const json* list : {&in.at("changed"), &in.at("added"), &std::as_const(creatures)}) {
+        for (const json& item : *list) {
+            linked->scriptLinks = readLinks(item, out, scene);
+            ++linked;
+        }
+    }
     return edits;
 }
 
 std::vector<stagekit::ScriptPlace> readScriptPlaces(const std::filesystem::path& file) {
     const json in = readChanges(file);
     std::vector<stagekit::ScriptPlace> out;
-    for (const char* list : {"changed", "added"}) {
-        for (const json& item : in.at(list)) {
+    const json creatures = in.value(kCreatures, json::array());
+    for (const json* list : {&in.at("changed"), &in.at("added"), &creatures}) {
+        for (const json& item : *list) {
             if (item.contains("script")) {
-                out.push_back(
-                    {item.at("script").get<std::string>(), readVec3(item.at("position"))});
+                out.push_back({item.at("script").get<std::string>(), readVec3(item.at("position")),
+                               readScriptValues(item), readPlaceLinks(item)});
             }
         }
     }

@@ -13,6 +13,7 @@ namespace {
 using stagekit::Vec3;
 
 constexpr float kFar = 0.99999F;
+constexpr std::size_t kFirstRoomLamp = 2;
 constexpr float kSunRadius = 10000;
 constexpr float kSunDistance = 80000;
 
@@ -23,7 +24,6 @@ struct Span {
     std::size_t last;
 };
 
-// Which two of a room's six times of day to blend. A day is 360, 15 to the hour.
 constexpr std::array<Span, 10> kDaySchedule{{{0, 75, 5, 5},
                                              {75, 90, 5, 0},
                                              {90, 105, 0, 1},
@@ -120,7 +120,6 @@ float grassShine(float daytime) {
 
 Float4 toPoint(const Vec3& v) { return {v.x, v.y, v.z, 1}; }
 
-// Same as GXInitLightSpot and GXInitLightDistAttn.
 Float4 spotAttenuation(float degrees, std::uint8_t shape) {
     if (degrees <= 0 || degrees > 90) {
         return {1, 0, 0, 0};
@@ -150,7 +149,6 @@ Float4 distanceAttenuation(float radius, std::uint8_t shape) {
     }
 }
 
-// The sun crosses the sky in 150 degrees and goes below it in 210, as in the game's setSunpos.
 float orbitAngle(float daytime) {
     if (daytime >= 90 && daytime <= 270) {
         return (daytime - 90) / 180 * 150 + 105;
@@ -192,7 +190,7 @@ Palette defaultPalette() {
 }  // namespace
 
 void RoomLight::clearFog() {
-    for (LightState* light : {&ground, &actors, &grass}) {
+    for (LightState* light : {&ground, &actors, &grass, &scenery, &baked}) {
         light->fogStart = std::numeric_limits<float>::max();
         light->fogEnd = std::numeric_limits<float>::max();
     }
@@ -229,21 +227,24 @@ std::size_t timeOfDay(float hour) {
 std::array<Lamp, 8> Lighting::lampsAt(unsigned room, float daytime, const Palette& palette,
                                       const Vec3& eye) const {
     const auto found = environment_.lamps.find(room);
-    const std::size_t count = found != environment_.lamps.end() ? found->second.size() : 0;
+    const std::vector<RoomLamp> placed =
+        ownLamps_.empty() && found != environment_.lamps.end()
+            ? found->second
+            : roomLamps(stagekit::nearestLamps(ownLamps_, eye,
+                                               stagekit::kMostLamps - stagekit::kSkyLamps));
     const bool outdoor = environment_.outdoor.contains(room) || environment_.layers.empty();
     std::array<Lamp, 8> out{};
     for (std::size_t slot = 0; slot < palette.lamps.size(); ++slot) {
-        Lamp& lamp = out[slot + 2];
+        Lamp& lamp = out[slot + kFirstRoomLamp];
         if (slot < 2 && outdoor) {
             const float time = slot == 0 ? daytime : std::fmod(daytime + 180, 360.0F);
             lamp.position = toPoint(eye + orbitPoint(time));
             lamp.falloff = distanceAttenuation(kSunRadius, 3);
-        } else if (slot < count) {
-            lamp = makeLamp(found->second[slot]);
-        } else {
-            continue;
+            lamp.color = palette.lamps[slot];
+        } else if (slot < placed.size()) {
+            lamp = makeLamp(placed[slot]);
+            lamp.color = placed[slot].color.value_or(palette.lamps[slot]);
         }
-        lamp.color = palette.lamps[slot];
     }
     return out;
 }
@@ -265,14 +266,28 @@ RoomLight Lighting::at(unsigned room, float hour, const Vec3& eye) const {
     RoomLight out{.ground = state,
                   .actors = state,
                   .grass = state,
+                  .baked = state,
                   .sky = palette.sky,
                   .sun = sunAt(daytime, stagekit::normalized(orbitPoint(daytime))),
                   .wind = settings.wind,
                   .seaLevel = settings.seaLevel};
+    const stagekit::LiveLight& live = shares_.live;
+    const float bakedGround = live.followsDay ? palette.groundLight : live.ground;
     for (std::size_t slot = 0; slot < state.lamps.size(); ++slot) {
-        out.ground.lamps[slot].color = scaled(state.lamps[slot].color, palette.groundLight);
+        const bool isOwn = !ownLamps_.empty() && slot >= kFirstRoomLamp + stagekit::kSkyLamps;
+        const float actors = isOwn ? shares_.actors : 1;
+        const float ground = isOwn ? shares_.ground : 1;
+        out.actors.lamps[slot].color = scaled(state.lamps[slot].color, actors);
+        out.ground.lamps[slot].color =
+            scaled(state.lamps[slot].color, palette.groundLight * ground);
+        out.baked.lamps[slot].color = scaled(state.lamps[slot].color, bakedGround * actors);
         out.grass.lamps[slot].color = scaled(state.lamps[slot].color, settings.grassLight);
     }
+    if (!live.followsDay) {
+        out.baked.ground.fill({live.ambient, live.ambient, live.ambient, 1});
+    }
+    out.scenery = out.ground;
+    out.scenery.actor = state.ground.front();
     out.grass.shine = scaled(palette.lamps[0], 0.5F + 0.5F * palette.groundLight);
     out.grass.shine[3] = grassShine(daytime);
     return out;

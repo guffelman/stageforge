@@ -21,6 +21,7 @@ struct Arrival {
 [[nodiscard]] bool isExitArea(const Object& object);
 [[nodiscard]] bool canLead(const Object& object);
 [[nodiscard]] std::optional<std::size_t> exitRow(const Object& object);
+[[nodiscard]] bool leadsNowhere(const Object& object, const Scene& scene);
 
 [[nodiscard]] Object newExit(const stagekit::ExitRecord& destination);
 [[nodiscard]] Object newArrival();
@@ -32,7 +33,6 @@ void numberArrival(Object& spawn, const Scene& scene, const std::vector<Object>&
 void readDestinations(std::vector<Object>& objects);
 void readDestination(Object& object, const Scene& scene);
 
-// The rows a room's exits need. The game finds a destination by its row, so rows only get added.
 class ExitRows {
 public:
     explicit ExitRows(std::vector<Object> rows) : rows_(std::move(rows)) {}

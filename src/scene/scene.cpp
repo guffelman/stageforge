@@ -47,6 +47,12 @@ void Scene::leaveGame() {
     }
 }
 
+void Object::setScript(const std::string& name) {
+    script = name;
+    scriptValues.clear();
+    scriptLinks.clear();
+}
+
 Object Object::asSaved() const {
     Object out = *this;
     if (saved) {

@@ -12,9 +12,9 @@ void settle(std::vector<Object>& objects) {
 
 }  // namespace
 
-void History::apply(Scene& scene, Change change) {
+bool History::apply(Scene& scene, Change change) {
     if (change.before == change.after) {
-        return;
+        return false;
     }
     if (saved_ && *saved_ > done_) {
         saved_.reset();
@@ -23,6 +23,7 @@ void History::apply(Scene& scene, Change change) {
     scene.replace(change.before, change.after);
     changes_.push_back(std::move(change));
     ++done_;
+    return true;
 }
 
 void History::leaveGame() {

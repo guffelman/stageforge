@@ -25,6 +25,8 @@ struct Object;
 
 using PaintShares = std::array<float, kPaintNames.size()>;
 
+void addPaint(PaintShares& shares, Paint paint, float amount);
+
 struct LandPoint {
     float height = 0;
     PaintShares shares{1};
@@ -47,6 +49,8 @@ public:
     [[nodiscard]] const LandPoint& nearest(float x, float z) const;
     [[nodiscard]] stagekit::Vec3 position(int column, int row) const;
     [[nodiscard]] std::optional<float> height(float x, float z) const;
+    [[nodiscard]] float flatness(int column, int row) const;
+    [[nodiscard]] float flatnessNear(float x, float z) const;
     [[nodiscard]] std::optional<float> hit(const Ray& ray) const;
 
 private:

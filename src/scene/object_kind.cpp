@@ -8,11 +8,12 @@
 namespace stageforge {
 namespace {
 
-constexpr std::array<std::pair<std::string_view, ObjectKind>, 11> kLists{{
+constexpr std::array<std::pair<std::string_view, ObjectKind>, 12> kLists{{
     {kSpawnList, ObjectKind::Spawn},
     {kModelList, ObjectKind::Model},
     {kExitList, ObjectKind::NumberedExit},
     {kLightList, ObjectKind::Light},
+    {kLampList, ObjectKind::Lamp},
     {kRoomPointList, ObjectKind::PathPoint},
     {kStagePointList, ObjectKind::PathPoint},
     {"TRE", ObjectKind::Chest},
@@ -27,6 +28,9 @@ constexpr std::array<std::pair<std::string_view, ObjectKind>, 11> kLists{{
 ObjectKind kindOf(const Object& object) {
     if (isExitBox(object) || isExitHole(object)) {
         return ObjectKind::Exit;
+    }
+    if (object.isCreature()) {
+        return ObjectKind::Creature;
     }
     const auto found = std::ranges::find_if(
         kLists, [&](const auto& list) { return object.tag.starts_with(list.first); });

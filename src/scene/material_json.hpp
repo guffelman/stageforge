@@ -8,7 +8,6 @@ namespace stageforge {
 
 [[nodiscard]] nlohmann::json materialToJson(const MaterialEdit& material);
 [[nodiscard]] nlohmann::json lookToJson(const stagekit::MaterialLook& look);
-// Changes only what the JSON names.
 void readMaterial(const nlohmann::json& in, MaterialEdit& material);
 
 }  // namespace stageforge

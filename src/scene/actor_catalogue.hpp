@@ -16,7 +16,6 @@ struct ActorEntry {
 };
 
 [[nodiscard]] std::vector<ActorEntry> knownActors();
-// Nothing if it was stopped before the end.
 [[nodiscard]] std::optional<std::vector<ActorEntry>> actorCatalogue(
     stagekit::Disc& disc, const std::function<bool()>& stopped);
 

@@ -12,7 +12,6 @@ using Offset = std::array<float, 2>;
 
 constexpr std::array<std::string_view, 6> kNames{"Grass",  "flower",  "flwr7",
                                                  "flwr17", "pflower", "pflwrx7"};
-// Where the game plants each clump, by the actor's type.
 constexpr std::array<Offset, 3> kThreeClumps{{{25, 25}, {25, -25}, {-25, 0}}};
 constexpr std::array<Offset, 7> kSevenClumps{
     {{0, 0}, {3, -50}, {-2, 50}, {50, 27}, {52, -25}, {-50, 22}, {-50, -29}}};
@@ -42,7 +41,6 @@ constexpr std::array<Offset, 17> kManyFlowers{{{-55, -22},
 constexpr std::array<Offset, 7> kTightFlowers{
     {{0, 3}, {-26, -29}, {7, -25}, {31, -5}, {-7, 40}, {-35, 15}, {23, 32}}};
 constexpr float kWideSpread = 2.3F;
-// The highest value of a color channel means the room's own color.
 constexpr std::uint32_t kRoomColor = 31;
 constexpr float kGrassRandomPoses = 15;
 constexpr float kFlowerRandomPoses = 7;
@@ -64,7 +62,6 @@ std::span<const Offset> clumpOffsets(std::uint32_t type) {
     }
 }
 
-// The game's own cheap random number, so every clump matches.
 float pseudoRandom(float seed) {
     return static_cast<float>((static_cast<std::int32_t>(seed) * 3535) & 0xFFF) / 4096;
 }
@@ -124,7 +121,6 @@ Clump grassAt(const Object& object, const stagekit::Vec3& at, std::size_t index)
             static_cast<unsigned>(pseudoRandom(at.x + at.z * 3) * kGrassRandomPoses)};
 }
 
-// The game moves its sway on once for each pose, so 16 times a frame.
 float grassLean(std::size_t phase, float frames, float force) {
     const float at = static_cast<float>(phase);
     const float steps = frames * kGrassPoses + at;

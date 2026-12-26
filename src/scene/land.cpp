@@ -18,6 +18,13 @@ int nearestIndex(float along) {
 
 }  // namespace
 
+void addPaint(PaintShares& shares, Paint paint, float amount) {
+    for (float& share : shares) {
+        share *= 1 - amount;
+    }
+    shares[static_cast<std::size_t>(paint)] += amount;
+}
+
 const LandPoint& Land::nearest(float x, float z) const {
     return at(nearestIndex(x), nearestIndex(z));
 }
@@ -45,6 +52,19 @@ std::optional<float> Land::height(float x, float z) const {
     }
     const float corner = at(column, row + 1).height;
     return start + (corner - start) * v + (end - corner) * u;
+}
+
+float Land::flatness(int column, int row) const {
+    const auto slope = [&](int across, int down) {
+        const Vec3 from = position(std::max(column - across, 0), std::max(row - down, 0));
+        const Vec3 to = position(std::min(column + across, kCells), std::min(row + down, kCells));
+        return (to.y - from.y) / (to.x - from.x + to.z - from.z);
+    };
+    return 1 / std::hypot(1.0F, slope(1, 0), slope(0, 1));
+}
+
+float Land::flatnessNear(float x, float z) const {
+    return flatness(nearestIndex(x), nearestIndex(z));
 }
 
 std::optional<float> Land::hit(const Ray& ray) const {

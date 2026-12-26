@@ -11,6 +11,9 @@
 
 #include "scene/model_use.hpp"
 #include "stagekit/formats/layout.hpp"
+#include "stagekit/framework/script_info.hpp"
+#include "stagekit/stage/lamp.hpp"
+#include "stagekit/stage/room_shape.hpp"
 #include "stagekit/utility/bytes.hpp"
 #include "stagekit/utility/math.hpp"
 
@@ -23,6 +26,7 @@ using ObjectId = std::uint32_t;
 
 inline constexpr std::string_view kModelList = "MODL";
 inline constexpr std::string_view kLightList = "LIGHT";
+inline constexpr std::string_view kLampList = "LAMP";
 inline constexpr std::string_view kExitList = "SCLS";
 inline constexpr std::string_view kSpawnList = "PLYR";
 inline constexpr std::string_view kActorList = "ACTR";
@@ -45,6 +49,32 @@ struct PathSpot {
     bool operator==(const PathSpot&) const = default;
 };
 
+struct RoomPlan {
+    unsigned number = 0;
+    std::vector<stagekit::shapes::Doorway> doorways;
+    bool operator==(const RoomPlan&) const = default;
+};
+
+struct LampLook {
+    stagekit::Rgb color{0xFF, 0xC8, 0x82};
+    float reach = 600;
+    float cone = 0;
+    bool operator==(const LampLook&) const = default;
+};
+
+struct FlameLook {
+    float size = 1;
+    float height = 1;
+    bool operator==(const FlameLook&) const = default;
+};
+
+struct ScriptLink {
+    std::string name;
+    std::string method;
+    ObjectId target = 0;
+    bool operator==(const ScriptLink&) const = default;
+};
+
 struct Object {
     ObjectId id = 0;
     std::size_t file = 0;
@@ -59,21 +89,31 @@ struct Object {
     std::string model;
     ModelUse use = ModelUse::Solid;
     std::shared_ptr<const Land> land;
+    std::optional<RoomPlan> plan;
     std::shared_ptr<const StageLight> light;
+    std::optional<LampLook> lamp;
+    FlameLook flame;
     std::string script;
+    stagekit::ScriptValues scriptValues;
+    std::vector<ScriptLink> scriptLinks;
     std::optional<stagekit::ExitRecord> exit;
     std::optional<PathSpot> path;
     std::optional<SavedPlace> saved;
     bool onlyInGame = false;
 
+    void setScript(const std::string& name);
     [[nodiscard]] bool isSpawn() const { return tag == kSpawnList; }
     [[nodiscard]] bool isModel() const { return tag == kModelList; }
     [[nodiscard]] bool isLight() const { return tag == kLightList; }
+    [[nodiscard]] bool isLamp() const { return tag == kLampList; }
     [[nodiscard]] bool isExitRow() const { return tag == kExitList; }
     [[nodiscard]] bool isPathPoint() const {
         return tag == kRoomPointList || tag == kStagePointList;
     }
-    [[nodiscard]] bool isOwn() const { return isModel() || isLight(); }
+    [[nodiscard]] bool isOwn() const { return isModel() || isLight() || isLamp(); }
+    [[nodiscard]] bool isActor() const { return !isOwn() && !isExitRow() && !isPathPoint(); }
+    [[nodiscard]] bool isCreature() const { return isModel() && use == ModelUse::Creature; }
+    [[nodiscard]] bool takesScript() const { return isActor() || isCreature(); }
     [[nodiscard]] bool isFixed() const { return isExitRow() || isLight(); }
     [[nodiscard]] stagekit::Placement placement() const;
     [[nodiscard]] Object asSaved() const;

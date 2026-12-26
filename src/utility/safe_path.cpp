@@ -14,7 +14,6 @@ bool isSlash(char letter) { return letter == '/' || letter == '\\'; }
 }  // namespace
 
 std::string localPath(std::string path) {
-    // Windows reads both \\host and \??\UNC\host as a network share.
     if (path.size() > 1 && isSlash(path[0]) && (isSlash(path[1]) || path[1] == '?')) {
         stagekit::fail("{} is on a network share, copy it to this computer first", path);
     }

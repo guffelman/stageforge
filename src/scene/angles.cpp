@@ -5,7 +5,6 @@
 
 namespace stageforge {
 
-// Exactly half a turn is 32768, which has to wrap to -32768.
 std::int16_t toAngle(float degrees) {
     return static_cast<std::int16_t>(std::lround(degrees / stagekit::kDegreesPerUnit));
 }

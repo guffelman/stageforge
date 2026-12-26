@@ -1,6 +1,7 @@
 #include "scene/sound_edit.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <nlohmann/json.hpp>
 
@@ -31,7 +32,28 @@ double gainAt(double seconds, double length, const SoundEdit& edit) {
     return gain;
 }
 
+std::string soundName(const std::string& name) {
+    if (name.starts_with(kGameSounds) && !gameSoundOf(name)) {
+        stagekit::fail("{} is not a sound of the game", name);
+    }
+    return projectPath(name);
+}
+
 }  // namespace
+
+bool isMusic(std::string_view name) {
+    return !name.starts_with(kGameSounds) && !name.starts_with(kOwnSounds);
+}
+
+std::optional<std::uint32_t> gameSoundOf(std::string_view name) {
+    if (!name.starts_with(kGameSounds)) {
+        return std::nullopt;
+    }
+    std::uint32_t number = 0;
+    const char* end = name.data() + name.size();
+    const auto [last, problem] = std::from_chars(name.data() + kGameSounds.size(), end, number);
+    return problem == std::errc() && last == end ? std::optional(number) : std::nullopt;
+}
 
 SoundEdit editOf(const stagekit::Sound& sound) {
     SoundEdit out;
@@ -82,7 +104,7 @@ SoundEdits readSoundEdits(const std::filesystem::path& file) {
             stagekit::fail("{} was saved by a newer stageforge, update to open it", file.string());
         }
         for (const auto& [name, sound] : in.at("sounds").items()) {
-            SoundEdit& edit = out[projectPath(name)];
+            SoundEdit& edit = out[soundName(name)];
             if (const auto source = sound.at("source").get<std::string>(); !source.empty()) {
                 edit.source = projectPath(source);
             }

@@ -7,8 +7,9 @@
 
 namespace stageforge {
 
-enum class ModelUse { Solid, Shown, Water, Barrier };
-inline constexpr std::array<std::string_view, 4> kModelUses{"solid", "shown", "water", "barrier"};
+enum class ModelUse { Solid, Shown, Water, Barrier, Creature };
+inline constexpr std::array<std::string_view, 5> kModelUses{"solid", "shown", "water", "barrier",
+                                                            "creature"};
 
 [[nodiscard]] inline ModelUse readUse(std::string_view name) {
     return fromName<ModelUse>(kModelUses, "model use", name);

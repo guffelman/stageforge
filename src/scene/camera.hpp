@@ -31,7 +31,6 @@ struct ScreenPoint {
     float y = 0;
 };
 
-// Both across and up run from -1 to 1.
 struct ScreenBox {
     ScreenPoint low;
     ScreenPoint high;
@@ -50,6 +49,8 @@ struct CameraView {
     [[nodiscard]] std::optional<ScreenPoint> project(const stagekit::Vec3& point) const;
 };
 
+inline constexpr float kUsualLens = 67.38F;
+
 class Camera {
 public:
     void look(float dx, float dy);
@@ -59,23 +60,29 @@ public:
     void frame(const stagekit::Bounds& bounds);
     void shift(const stagekit::Vec3& by) { eye_ = eye_ + by; }
     void place(const stagekit::Vec3& eye, float yaw, float pitch);
+    void aim(const stagekit::Vec3& eye, const stagekit::Vec3& target);
     void move(const stagekit::Matrix& by);
+    void setLens(float degrees) { lens_ = degrees; }
 
     [[nodiscard]] bool gliding() const;
     [[nodiscard]] const stagekit::Vec3& eye() const { return eye_; }
     [[nodiscard]] float yaw() const { return yaw_; }
     [[nodiscard]] float pitch() const { return pitch_; }
+    [[nodiscard]] float lens() const { return lens_; }
     [[nodiscard]] stagekit::Vec3 forward() const;
     [[nodiscard]] stagekit::Vec3 right() const;
     [[nodiscard]] CameraView view(float aspect) const;
     [[nodiscard]] Ray ray(float x, float y, float aspect) const;
 
 private:
+    [[nodiscard]] float focal() const;
+
     stagekit::Vec3 eye_{0, 500, 1500};
     stagekit::Vec3 velocity_;
     float yaw_ = 0;
     float pitch_ = -0.25F;
     float speed_ = 2500;
+    float lens_ = kUsualLens;
 };
 
 }  // namespace stageforge

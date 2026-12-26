@@ -11,6 +11,8 @@ namespace stageforge {
 
 inline constexpr float kSeam = 1e-4F;
 
+enum class Faces { Both, Front };
+
 template <typename Value>
 struct Nearest {
     float distance = std::numeric_limits<float>::infinity();
@@ -32,6 +34,7 @@ struct Nearest {
 [[nodiscard]] std::optional<float> hitBox(const Ray& ray, const stagekit::Vec3& center,
                                           const stagekit::Vec3& half, float yawDegrees = 0);
 [[nodiscard]] std::optional<float> hitTriangle(const Ray& ray,
-                                               const std::array<stagekit::Vec3, 3>& corners);
+                                               const std::array<stagekit::Vec3, 3>& corners,
+                                               Faces faces = Faces::Both);
 
 }  // namespace stageforge

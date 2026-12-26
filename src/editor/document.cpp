@@ -376,7 +376,7 @@ std::filesystem::path Document::stageScript(std::string_view text) {
 }
 
 std::filesystem::path Document::actorScript(const std::string& actor, std::string_view text) {
-    createActorScript(project_.root(), actor, text);
+    createNamedScript(project_.root(), actor, text);
     files_.scan();
     return scriptFile(project_.root(), actor);
 }

@@ -4,6 +4,7 @@
 #include <map>
 
 #include "scene/game_stage.hpp"
+#include "stagekit/game/actor_settings.hpp"
 #include "stagekit/stage/actors.hpp"
 
 namespace stageforge {
@@ -18,6 +19,15 @@ struct Usage {
     std::size_t uses = 0;
     std::map<std::pair<std::uint32_t, std::array<std::int16_t, 3>>, Setup> setups;
 };
+
+Object withoutTalk(Object object) {
+    for (const stagekit::ActorSetting& setting : stagekit::ActorSettings::known().of(object.name)) {
+        if (setting.kind == "talk") {
+            setting.write(object.params, object.angle, setting.unset());
+        }
+    }
+    return object;
+}
 
 }  // namespace
 
@@ -44,7 +54,7 @@ std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
     for (const auto& [name, usage] : usages) {
         const auto common = std::ranges::max_element(
             usage.setups, {}, [](const auto& entry) { return entry.second.uses; });
-        out.push_back({common->second.sample, usage.uses});
+        out.push_back({withoutTalk(common->second.sample), usage.uses});
     }
     return out;
 }

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -47,6 +48,7 @@ struct RoomLamp {
     float cone = 0;
     std::uint8_t coneShape = 0;
     std::uint8_t falloff = 0;
+    std::optional<Float4> color;
 };
 
 struct LayerPalettes {
@@ -63,6 +65,7 @@ struct Environment {
     std::set<unsigned> outdoor;
 };
 
+[[nodiscard]] std::vector<RoomLamp> roomLamps(const std::vector<stagekit::Lamp>& lamps);
 [[nodiscard]] Environment readEnvironment(const Scene& scene, unsigned layer);
 [[nodiscard]] Environment readEnvironment(const stagekit::Daylight& light);
 

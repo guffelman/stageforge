@@ -1,6 +1,7 @@
 #include "scene/environment.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 #include "stagekit/formats/layout.hpp"
 #include "stagekit/stage/light_records.hpp"
@@ -113,14 +114,10 @@ RoomSettings readSettings(const Layout& room) {
     return out;
 }
 
-std::vector<RoomLamp> readLamps(const Layout& room, char layer) {
-    const auto* chunk = room.find(std::string("LGT") + layer);
-    if (chunk == nullptr) {
-        return {};
-    }
-    const Reader in(chunk->data);
+std::vector<RoomLamp> readLamps(const stagekit::Bytes& records) {
+    const Reader in(records);
     std::vector<RoomLamp> out;
-    for (std::size_t index = 0; index < chunk->count; ++index) {
+    for (std::size_t index = 0; index < records.size() / kLampSize; ++index) {
         const std::size_t at = index * kLampSize;
         out.push_back({.position = in.vec3(at),
                        .radius = in.at<float>(at + 0x0C),
@@ -132,7 +129,6 @@ std::vector<RoomLamp> readLamps(const Layout& room, char layer) {
     return out;
 }
 
-// The game has no sun in the City in the Sky, Hyrule Castle and the Hidden Skill area.
 std::set<unsigned> outdoorRooms(const stagekit::Bytes& data, const Layout& layout,
                                 std::string_view stage) {
     const auto* table = layout.find("RTBL");
@@ -172,6 +168,18 @@ void readStage(const stagekit::Bytes& data, const std::string& stage, unsigned l
 
 }  // namespace
 
+std::vector<RoomLamp> roomLamps(const std::vector<stagekit::Lamp>& lamps) {
+    std::vector<RoomLamp> out(stagekit::kSkyLamps);
+    std::ranges::copy(readLamps(stagekit::packLamps(lamps)), std::back_inserter(out));
+    for (std::size_t index = 0; index < lamps.size(); ++index) {
+        const auto& [red, green, blue] = lamps[index].color;
+        out[stagekit::kSkyLamps + index].color =
+            Float4{static_cast<float>(red) / 255, static_cast<float>(green) / 255,
+                   static_cast<float>(blue) / 255, 1};
+    }
+    return out;
+}
+
 Environment readEnvironment(const Scene& scene, unsigned layer) {
     Environment out;
     for (const LayoutFile& file : scene.files()) {
@@ -181,7 +189,9 @@ Environment readEnvironment(const Scene& scene, unsigned layer) {
         }
         const Layout room = Layout::read(file.original);
         out.settings[*file.room] = readSettings(room);
-        out.lamps[*file.room] = readLamps(room, kLayers[layer]);
+        if (const auto* lamps = room.find(std::string("LGT") + kLayers[layer])) {
+            out.lamps[*file.room] = readLamps(lamps->data);
+        }
     }
     return out;
 }

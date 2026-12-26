@@ -14,13 +14,21 @@
 namespace stageforge {
 namespace {
 
+constexpr float kSmallestFlame = 0.25F;
+constexpr float kBiggestFlame = 3;
+
 using nlohmann::json;
 using stagekit::DayPart;
 using stagekit::Rgb;
+using stagekit::ScreenLook;
 
 struct ColorField {
     const char* name;
     Rgb DayPart::* value;
+};
+struct ScreenField {
+    const char* name;
+    float ScreenLook::* value;
 };
 struct ShareField {
     const char* name;
@@ -40,6 +48,15 @@ constexpr std::array<ColorField, 9> kColors{{{"sunlight", &DayPart::sunlight},
                                              {"horizon", &DayPart::horizon},
                                              {"clouds", &DayPart::clouds},
                                              {"cloudShade", &DayPart::cloudShade}}};
+constexpr std::array<ScreenField, 9> kScreen{{{"glow", &ScreenLook::glow},
+                                              {"contrast", &ScreenLook::contrast},
+                                              {"color", &ScreenLook::color},
+                                              {"warmth", &ScreenLook::warmth},
+                                              {"edges", &ScreenLook::edges},
+                                              {"grain", &ScreenLook::grain},
+                                              {"corners", &ScreenLook::corners},
+                                              {"haze", &ScreenLook::haze},
+                                              {"focus", &ScreenLook::focus}}};
 constexpr std::array<ShareField, 3> kShares{{{"cloudCover", &DayPart::cloudCover},
                                              {"cloudShadow", &DayPart::cloudShadow},
                                              {"groundLight", &DayPart::groundLight}}};
@@ -75,6 +92,24 @@ json toJson(const DayPart& part) {
     return out;
 }
 
+json toJson(const ScreenLook& look) {
+    json out;
+    for (const auto& [name, value] : kScreen) {
+        out[name] = look.*value;
+    }
+    return out;
+}
+
+ScreenLook readScreen(const json& in) {
+    ScreenLook out;
+    for (const auto& [name, value] : kScreen) {
+        if (in.contains(name)) {
+            out.*value = std::clamp(checkedNumber<float>(in.at(name)), 0.0F, 1.0F);
+        }
+    }
+    return out;
+}
+
 DayPart readPart(const json& in) {
     DayPart out;
     for (const auto& [name, value] : kColors) {
@@ -96,7 +131,32 @@ json lightToJson(const StageLight& light) {
     for (const DayPart& part : light.day.parts) {
         parts.push_back(toJson(part));
     }
-    return {{"sky", light.sky}, {"parts", std::move(parts)}};
+    return {{"sky", light.sky},
+            {"parts", std::move(parts)},
+            {"baked", light.baked},
+            {"bakeQuality", light.bakeQuality},
+            {"screen", toJson(light.screen)},
+            {"music", light.music}};
+}
+
+json lampToJson(const LampLook& lamp) {
+    return {{"color", toText(lamp.color)}, {"reach", lamp.reach}, {"cone", lamp.cone}};
+}
+
+LampLook readLamp(const json& in) {
+    return {readColor(in.at("color").get<std::string>()), checkedNumber<float>(in.at("reach")),
+            std::clamp(checkedNumber<float>(in.at("cone")), 0.0F, stagekit::kWidestCone)};
+}
+
+json flameToJson(const FlameLook& flame) {
+    return {{"size", flame.size}, {"height", flame.height}};
+}
+
+FlameLook readFlame(const json& in) {
+    const auto read = [&](const char* name) {
+        return std::clamp(checkedNumber<float>(in.at(name)), kSmallestFlame, kBiggestFlame);
+    };
+    return {read("size"), read("height")};
 }
 
 StageLight readFirstLight(const std::filesystem::path& file) {
@@ -111,6 +171,10 @@ StageLight readLight(const json& in) {
     }
     std::ranges::transform(parts, out.day.parts.begin(), readPart);
     out.sky = in.value("sky", "");
+    out.baked = in.value("baked", false);
+    out.bakeQuality = stagekit::bakeQuality(in.value("bakeQuality", out.bakeQuality)).name;
+    out.music = in.value("music", "");
+    out.screen = readScreen(in.value("screen", json::object()));
     return out;
 }
 

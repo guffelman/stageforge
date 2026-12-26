@@ -26,13 +26,6 @@ float neighborHeight(const Land& land, int column, int row) {
     return (at(-1, 0) + at(1, 0) + at(0, -1) + at(0, 1)) / 4;
 }
 
-void addPaint(PaintShares& shares, Paint paint, float amount) {
-    for (float& share : shares) {
-        share *= 1 - amount;
-    }
-    shares[static_cast<std::size_t>(paint)] += amount;
-}
-
 }  // namespace
 
 void Brush::setRadius(float to) { radius = std::clamp(to, kMinRadius, kMaxRadius); }

@@ -39,6 +39,15 @@ std::optional<std::size_t> exitRow(const Object& object) {
     return std::nullopt;
 }
 
+bool leadsNowhere(const Object& object, const Scene& scene) {
+    const auto row = exitRow(object);
+    return row && object.exit && std::ranges::none_of(scene.objects(), [&](const auto& item) {
+               const Object& other = item.second;
+               return other.isExitRow() && other.file == object.file && other.slot == row &&
+                      other.exit == object.exit;
+           });
+}
+
 Object newExit(const stagekit::ExitRecord& destination) {
     Object out;
     out.tag = kScaledList;

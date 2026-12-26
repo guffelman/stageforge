@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace stageforge {
 namespace {
@@ -11,7 +12,6 @@ using stagekit::Vec3;
 constexpr float kLookSpeed = 0.0035F;
 constexpr float kMaxPitch = 1.55F;
 constexpr float kNear = 5;
-constexpr float kFocal = 1.5F;
 constexpr float kResponse = 14;
 constexpr float kFastFactor = 4;
 constexpr float kStopSpeed = 1;
@@ -68,6 +68,13 @@ void Camera::place(const Vec3& eye, float yaw, float pitch) {
     velocity_ = {};
 }
 
+void Camera::aim(const Vec3& eye, const Vec3& target) {
+    const Vec3 ahead = stagekit::normalized(target - eye);
+    place(eye, std::atan2(-ahead.x, -ahead.z), std::asin(std::clamp(ahead.y, -1.0F, 1.0F)));
+}
+
+float Camera::focal() const { return 1 / std::tan(lens_ * std::numbers::pi_v<float> / 360); }
+
 void Camera::move(const stagekit::Matrix& by) {
     const Vec3 side = by.direction(right());
     eye_ = by.point(eye_);
@@ -75,7 +82,6 @@ void Camera::move(const stagekit::Matrix& by) {
     yaw_ = std::atan2(-side.z, side.x);
 }
 
-// Reversed depth with no far plane: 1 is near, 0 is infinitely far.
 CameraView Camera::view(float aspect) const {
     const Vec3 x = right();
     const Vec3 z = forward();
@@ -84,8 +90,8 @@ CameraView Camera::view(float aspect) const {
         return std::array{axis.x * scale, axis.y * scale, axis.z * scale,
                           -stagekit::dot(axis, eye_) * scale};
     };
-    const auto across = row(x, kFocal / aspect);
-    const auto above = row(y, kFocal);
+    const auto across = row(x, focal() / aspect);
+    const auto above = row(y, focal());
     const auto depth = row(z, 1);
     CameraView out;
     for (std::size_t column = 0; column < 4; ++column) {
@@ -131,8 +137,8 @@ std::optional<ScreenPoint> CameraView::project(const Vec3& point) const {
 
 Ray Camera::ray(float x, float y, float aspect) const {
     const Vec3 up = stagekit::cross(right(), forward());
-    return {eye_,
-            stagekit::normalized(forward() + right() * (x * aspect / kFocal) + up * (y / kFocal))};
+    return {eye_, stagekit::normalized(forward() + right() * (x * aspect / focal()) +
+                                       up * (y / focal()))};
 }
 
 }  // namespace stageforge

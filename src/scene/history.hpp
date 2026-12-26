@@ -8,7 +8,7 @@ namespace stageforge {
 
 class History {
 public:
-    void apply(Scene& scene, Change change);
+    bool apply(Scene& scene, Change change);
     bool undo(Scene& scene);
     bool redo(Scene& scene);
     void leaveGame();

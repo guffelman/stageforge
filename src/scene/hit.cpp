@@ -41,12 +41,12 @@ std::optional<float> hitBox(const Ray& ray, const Vec3& center, const Vec3& half
     return near;
 }
 
-std::optional<float> hitTriangle(const Ray& ray, const std::array<Vec3, 3>& corners) {
+std::optional<float> hitTriangle(const Ray& ray, const std::array<Vec3, 3>& corners, Faces faces) {
     const Vec3 a = corners[1] - corners[0];
     const Vec3 b = corners[2] - corners[0];
     const Vec3 p = stagekit::cross(ray.direction, b);
     const float scale = stagekit::dot(a, p);
-    if (std::abs(scale) < kParallel) {
+    if (std::abs(scale) < kParallel || (faces == Faces::Front && scale < 0)) {
         return std::nullopt;
     }
     const Vec3 offset = ray.origin - corners[0];

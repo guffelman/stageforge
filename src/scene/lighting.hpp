@@ -1,8 +1,11 @@
 #pragma once
 
 #include <array>
+#include <utility>
+#include <vector>
 
 #include "scene/environment.hpp"
+#include "stagekit/stage/baked_light.hpp"
 
 namespace stageforge {
 
@@ -40,6 +43,8 @@ struct RoomLight {
     LightState ground;
     LightState actors;
     LightState grass;
+    LightState scenery;
+    LightState baked;
     SkyColors sky;
     Sun sun;
     Wind wind;
@@ -52,6 +57,12 @@ inline constexpr float kNoon = 12;
 
 [[nodiscard]] std::size_t timeOfDay(float hour);
 
+struct LampShares {
+    float actors = 1;
+    float ground = 1;
+    stagekit::LiveLight live;
+};
+
 class Lighting {
 public:
     Lighting() = default;
@@ -59,6 +70,10 @@ public:
         : environment_(readEnvironment(scene, layer)) {}
     explicit Lighting(const stagekit::Daylight& light) : environment_(readEnvironment(light)) {}
 
+    void setLamps(std::vector<stagekit::Lamp> lamps, LampShares shares) {
+        ownLamps_ = std::move(lamps);
+        shares_ = shares;
+    }
     [[nodiscard]] RoomLight at(unsigned room, float hour, const stagekit::Vec3& eye) const;
 
 private:
@@ -68,6 +83,8 @@ private:
                                               const stagekit::Vec3& eye) const;
 
     Environment environment_;
+    std::vector<stagekit::Lamp> ownLamps_;
+    LampShares shares_;
 };
 
 }  // namespace stageforge

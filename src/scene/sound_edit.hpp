@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,6 +26,12 @@ struct SoundEdit {
 };
 
 using SoundEdits = std::map<std::string, SoundEdit>;
+
+inline constexpr std::string_view kGameSounds = "game/";
+inline constexpr std::string_view kOwnSounds = "own/";
+
+[[nodiscard]] bool isMusic(std::string_view name);
+[[nodiscard]] std::optional<std::uint32_t> gameSoundOf(std::string_view name);
 
 inline constexpr double kLoudest = 2;
 inline constexpr std::array<std::pair<const char*, double SoundEdit::*>, 6> kSoundNumbers{{
