@@ -1,0 +1,83 @@
+<p align="center">
+  <img src="assets/banner.png" alt="stageforge">
+</p>
+
+stageforge is a mod editor for [Courage Rebirthed](https://github.com/Linifadomra/Courage-Rebirthed). Open one of the
+game's stages or start your own, change it, and press Play. The game stays connected to the editor, so most changes
+show up while you're playing.
+
+![The editor connected to a running game](assets/editor.jpg)
+
+## What you can do
+
+- Edit the game's stages, or build new ones from rooms, doors, land and ready-made pieces
+- Bring in `.blend`, `.glb` and `.gltf` models, and see each save in Blender show up in the editor
+- Make your own NPCs, enemies and bosses
+- Write dialog, cutscenes and side missions
+- Add items, and a menu for your mod
+- Change the light, sky, effects, shaders, textures, music and sounds
+- Script anything else in Luau, with a console, a profiler and tests that run in the game
+- Add plugins from a folder or a Git repo
+
+## Status
+
+Still early, and I work on it on macOS. It has Windows and Linux code too, but that's had a lot less testing. Play is
+turned off on Windows for now, because the game would use your real saves and mods. You can still build and export mods
+there.
+
+## Building
+
+You need CMake 3.25, a C++20 compiler and [Bun](https://bun.sh). Everything else is downloaded, including
+[stagekit](https://git.gert.me/guffelman/stagekit), which does the reading, writing and building of mods.
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+build/stageforge "Twilight Princess.iso"
+```
+
+You bring your own copy of the game. `.iso`, `.rvz`, `.gcz`, `.ciso`, `.wbfs` and `.wia` all work. To use Play, pick your
+copy of Courage Rebirthed from the menu once. Blender is optional, but you need it for `.blend` files.
+
+If you're working on stagekit at the same time, point the build at your copy:
+
+```sh
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_STAGEKIT=/path/to/stagekit
+```
+
+## Getting started
+
+1. Pick **New Stage** from the File menu, or open one of the game's stages from Assets.
+2. Hold the right mouse button and use WASD to fly around.
+3. Drag things in from Assets.
+4. Press **Play**.
+5. When you're done, **Export Mod** in the Project menu makes one file you can share.
+
+The Guide tab (F1) covers everything else.
+
+| Key | |
+| --- | --- |
+| `1` `2` `3` | move, turn, scale |
+| `F` | go to the selected object |
+| `G` | drop it to the ground |
+| `L` | shape land |
+| `K` | paint a barrier |
+| `B` | show what's solid |
+| `F5` | play from here |
+
+## Plugins
+
+A plugin is a folder with a `plugin.json` and some scripts. A script named `system` runs in every stage, and the others
+can be given to any actor.
+
+```json
+{
+  "name": "whip",
+  "title": "Whip",
+  "about": "A whip that hits enemies and swings Link over gaps",
+  "version": "1.0.0",
+  "author": "guffelman"
+}
+```
+
+Plugins can bring their own models, items, sounds and tests too.
