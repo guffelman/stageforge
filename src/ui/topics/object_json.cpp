@@ -82,6 +82,8 @@ json listItem(const Object& object, const Editor& editor) {
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
     out["position"] = {object.position.x, object.position.y, object.position.z};
+    const stagekit::Vec3 spot = editor.view().shift(object).point(object.position);
+    out["spot"] = {spot.x, spot.y, spot.z};
     out["scale"] = nullptr;
     if (level::hasScale(object.tag)) {
         out["scale"] = {object.scale.x, object.scale.y, object.scale.z};

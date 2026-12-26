@@ -47,6 +47,8 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
 void addOtherMods(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live);
 void addSaves(const UiPorts& ui, SaveLibrary& saves);
 void addOptions(const UiPorts& ui, Playtest& playtest);
+void addFlowRun(const UiPorts& ui, Editor& editor, Playtest& playtest);
+void addVersions(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session);
 void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest);
 void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live);
 

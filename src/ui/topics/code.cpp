@@ -15,6 +15,11 @@ namespace {
 using nlohmann::json;
 namespace fs = std::filesystem;
 
+constexpr std::string_view kEmptyActor = "local Script = {}\n\nreturn Script\n";
+constexpr std::string_view kEmptyStage = "local Stage = {}\n\nreturn Stage\n";
+
+bool isEmpty(const json& in) { return in.value("empty", false); }
+
 void openScript(const UiPorts& ui, Document& document, const std::string& stage,
                 const fs::path& file) {
     document.script().open({.stage = stage, .name = file.stem().string(), .file = file});
@@ -51,9 +56,10 @@ json flowMessage(const std::string& text) {
 
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     Document& document = editor.document();
-    ui.commands.add("newScript", [&](const json&) {
+    ui.commands.add("newScript", [&](const json& in) {
         openScript(ui, document, document.scene().stage(),
-                   editor.tools().newScript(playtest.framework().templates().actor));
+                   editor.tools().newScript(isEmpty(in) ? kEmptyActor
+                                                        : playtest.framework().templates().actor));
     });
     ui.commands.add("setScript", [&](const json& in) {
         editor.tools().setScript(in.at("name").get<std::string>());
@@ -79,14 +85,16 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
             ui, document, stage,
             level::scriptFile(document.files().stage(stage), in.at("name").get<std::string>()));
     });
-    ui.commands.add("stageScript", [&](const json&) {
+    ui.commands.add("stageScript", [&](const json& in) {
         openScript(ui, document, document.scene().stage(),
-                   document.stageScript(playtest.framework().templates().stage));
+                   document.stageScript(isEmpty(in) ? kEmptyStage
+                                                    : playtest.framework().templates().stage));
     });
     ui.commands.add("actorScript", [&](const json& in) {
         openScript(ui, document, "",
-                   document.actorScript(in.at("name").get<std::string>(),
-                                        playtest.framework().templates().actor));
+                   document.actorScript(
+                       in.at("name").get<std::string>(),
+                       isEmpty(in) ? kEmptyActor : playtest.framework().templates().actor));
     });
     ui.commands.add("newUse", [&](const json& in) {
         openScript(

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "play/flow_watch.hpp"
 #include "play/game_process.hpp"
 #include "play/mod_files.hpp"
 #include "play/other_mods.hpp"
@@ -34,6 +35,7 @@ public:
     [[nodiscard]] const SaveLibrary& saves() const { return saves_; }
     [[nodiscard]] const OtherMods& otherMods() const { return otherMods_; }
     [[nodiscard]] stagekit::GameLink& link() { return link_; }
+    [[nodiscard]] FlowWatch& flow() { return flow_; }
     [[nodiscard]] unsigned revision() const { return revision_ + game_.revision(); }
 
     void setProject(const std::filesystem::path& folder);
@@ -55,9 +57,9 @@ public:
     void stop() { game_.stop(); }
     void update();
     void connect() { framework_->installLink(link_); }
-    void refresh(const stagekit::Mod& mod);
+    void refresh(stagekit::Mod mod);
     [[nodiscard]] bool holdsOverrides(const stagekit::Mod& mod) const;
-    [[nodiscard]] bool holds(const stagekit::Mod& mod) const;
+    [[nodiscard]] bool holds(const stagekit::Mod& mod);
     [[nodiscard]] const stagekit::GameOptions& options() const;
     [[nodiscard]] unsigned optionsRevision() const;
     void setOption(const std::string& id, const stagekit::OptionValue& value);
@@ -79,6 +81,7 @@ private:
     stagekit::Frameworks frameworks_;
     PlayPaths paths_;
     std::filesystem::path project_;
+    FlowWatch flow_;
     ModFiles held_;
     std::vector<std::filesystem::path> packs_;
     const stagekit::IFramework* framework_;

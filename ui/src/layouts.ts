@@ -74,6 +74,7 @@ export function revealPanel(panel: string) {
   if (area !== undefined) openIn(state.workspace, area, panel);
 }
 
+export const workspaceNow = () => state.workspace;
 export const openWorkspace = (workspace: WorkspaceKey) => change({workspace});
 export const leaveVisit = () => visit(state.workspace);
 export const turnDrawer = (panel: string) => change({drawer: state.drawer === panel ? null : panel});

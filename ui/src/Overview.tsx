@@ -2,7 +2,7 @@ import type {ReactNode} from "react";
 
 import Icon, {COLORS, type IconName} from "./Icon";
 import IconTile from "./IconTile";
-import {openWorkspace, turnDrawer} from "./layouts";
+import {openPanel, openWorkspace, turnDrawer} from "./layouts";
 import {problemCount} from "./log";
 import {stageTitle} from "./names";
 import type {PanelProps} from "./panel";
@@ -11,6 +11,7 @@ import {PROJECT_PAGE} from "./settingsPages";
 import {useStageGroups} from "./StagePicker";
 import {useGoTo, useLatest} from "./store";
 import {useProblems} from "./useProblems";
+import {VERSIONS_TAB} from "./VersionsPanel";
 
 interface CardProps {
   icon: IconName;
@@ -80,6 +81,7 @@ export default function Overview({height, send}: PanelProps) {
           <span className="quiet">{[version && `Version ${version}`, author && `by ${author}`].filter(Boolean).join(" ")}</span>
         </div>
         <div className="grow" />
+        <button className="action" onClick={() => openPanel(VERSIONS_TAB)}>Versions</button>
         <button className="action" onClick={() => goTo(PROJECT_PAGE)}>Details</button>
         <button className="action" onClick={() => send({type: "exportMod"})}>Export Mod...</button>
       </div>

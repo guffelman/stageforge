@@ -32,7 +32,8 @@ void LiveMod::update() {
              document.itemShapes().revision(),
              document.files().revision(),
              document.plugins().part().revision(),
-             document.scriptPlaces()};
+             document.scriptPlaces(),
+             playtest_.flow().script()};
     if (now != seen_) {
         seen_ = std::move(now);
         changed_ = Clock::now();

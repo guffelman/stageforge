@@ -21,6 +21,7 @@ import {ITEMS_TAB} from "./modItems";
 import Overview from "./Overview";
 import type {PanelProps} from "./panel";
 import {PLUGINS_TAB} from "./plugins";
+import PeoplePanel, {PEOPLE_TAB} from "./PeoplePanel";
 import PluginsPanel from "./PluginsPanel";
 import ProblemsPanel, {PROBLEMS} from "./ProblemsPanel";
 import Profiler from "./Profiler";
@@ -35,6 +36,7 @@ import StoryFlags from "./StoryFlags";
 import TalkPanel from "./TalkPanel";
 import {TALKS} from "./talks";
 import TestsPanel, {TESTS_TAB} from "./TestsPanel";
+import VersionsPanel, {VERSIONS_TAB} from "./VersionsPanel";
 
 export interface Panel extends Tab<string> {
   Panel: ComponentType<PanelProps>;
@@ -57,12 +59,14 @@ const LIST: Panel[] = [
   {key: PLUGINS_TAB, title: "Plugins", icon: "add", Panel: PluginsPanel},
   {key: SETTINGS, title: "Settings", icon: "settings", Panel: GameOptions},
   {key: GUIDE, title: "Guide", icon: "ask", Panel: GuidePanel},
+  {key: VERSIONS_TAB, title: "Versions", icon: "save", Panel: VersionsPanel},
   {key: "view", title: "3D View", icon: "stage", Panel: StageView},
   {key: "scene", title: "Scene", icon: "scene", Panel: SceneTree},
   {key: "changes", title: "Changes", icon: "check", Panel: ChangesPanel},
   {key: "inspector", title: "Inspector", icon: "inspector", Panel: InspectorPanel},
   {key: "link", title: "Link", icon: "person", Panel: PlayerPanel},
   {key: "assets", title: "Assets", icon: "assets", Panel: AssetBrowser},
+  {key: PEOPLE_TAB, title: "People", icon: "person", Panel: PeoplePanel},
   {key: TALKS, title: "Dialog", icon: "talk", Panel: TalkPanel},
   {key: CUTSCENES, title: "Cutscenes", icon: "scene", Panel: CutscenePanel},
   {key: MISSIONS, title: "Missions", icon: "check", Panel: MissionsPanel},

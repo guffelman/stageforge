@@ -1,5 +1,20 @@
 import type {RawAnswer} from "luauflow/editor";
 
+export interface FileChanges {
+  added: string[];
+  changed: string[];
+  removed: string[];
+}
+
+export interface KeptVersion {
+  id: number;
+  title: string;
+  when: number;
+  automatic: boolean;
+  files: number;
+  changes: FileChanges;
+}
+
 export type Triple = [number, number, number];
 export type Tool = "move" | "turn" | "scale";
 
@@ -95,6 +110,7 @@ export interface ListedObject {
 
 export interface SceneObject extends ListedObject {
   position: Triple;
+  spot: Triple;
   scale: Triple | null;
   scriptValues: Record<string, OptionValue>;
   scriptLinks: ScriptLink[];
@@ -381,7 +397,7 @@ export interface LogLine {
   mod: string;
   text: string;
 }
-export type Mode = "edit" | "pieces" | "land" | "barrier";
+export type Mode = "edit" | "pieces" | "land" | "barrier" | "point";
 export type Paint = "Grass" | "Dirt" | "Rock" | "Sand" | "Snow";
 
 export interface LandBrush {
@@ -622,6 +638,12 @@ export interface ScriptProblem {
   text: string;
 }
 
+export interface FlowRun {
+  steps: [number, number][];
+  values: [number, number, string][];
+  paused: number | null;
+}
+
 export interface ScriptHint {
   name: string;
   detail: string;
@@ -705,6 +727,9 @@ export type Event =
   | {type: "scriptProblems"; problems: ScriptProblem[]}
   | {type: "scriptHints"; hints: ScriptHint[]}
   | {type: "flow"; text: string; answer: RawAnswer}
+  | {type: "worldPointed"; point: Triple | null; object: number | null}
+  | {type: "versions"; versions: KeptVersion[]; now: FileChanges}
+  | {type: "flowRun"; text: string; run: FlowRun | null}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
@@ -745,7 +770,8 @@ export type Command =
   | {type: "show"; tab: string}
   | {type: "putBack"; ids: number[]}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
-  | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
+  | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "showMod"}
+  | {type: "newScript" | "stageScript"; empty?: boolean}
   | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addLamp" | "addWeather" | "clearPiece"}
   | {type: "takeSky"; stage: string}
   | {type: "mode"; mode: Mode}
@@ -824,13 +850,22 @@ export type Command =
   | {type: "recordTest"; on: boolean}
   | {type: "setLiveValue"; id: number; script: string; name: string; value: OptionValue}
   | {type: "play"; archive: string; file: string}
-  | {type: "setScript" | "actorScript" | "chooseMotion"; name: string}
+  | {type: "setScript" | "chooseMotion"; name: string}
+  | {type: "actorScript"; name: string; empty?: boolean}
   | {type: "setLinks"; id: number; links: ScriptLink[]}
   | {type: "setScriptValue"; name: string; value: OptionValue | null}
   | ({type: "openScript"} & ScriptFile)
   | {type: "newUse"; name: string; from: string}
   | {type: "editScript"; text: string}
   | {type: "askFlow"; text: string}
+  | {type: "watchFlow"; on: boolean}
+  | {type: "showVersions"}
+  | {type: "keepVersion"; title: string}
+  | {type: "goBackTo" | "forgetVersion"; id: number}
+  | {type: "bringBack"; id: number; file: string}
+  | {type: "pauseFlow"; at: number | null}
+  | {type: "forceFlow"; first: number; last: number}
+  | {type: "tryFlow"; script: string; method: string; given: OptionValue[]}
   | {type: "askHints"; line: number; column: number}
   | {type: "newShader"; title: string; text: string}
   | {type: "addPack"}

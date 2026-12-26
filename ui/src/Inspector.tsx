@@ -4,6 +4,7 @@ import Connections from "./Connections";
 import ExitSection from "./ExitSection";
 import FlameSection from "./FlameSection";
 import {groupOf, GROUPS} from "./groups";
+import HappenSection from "./HappenSection";
 import KeepPrefab from "./KeepPrefab";
 import {KIND_NAMES} from "./kinds";
 import LampSection from "./LampSection";
@@ -82,6 +83,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
   return (
     <div className="inspector">
       <Head object={object} edit={edit} send={send} />
+      <HappenSection object={object} send={send} />
       {isRow && <span className="note">{object.placed ? FLOOR_MEANING : NUMBER_MEANING}</span>}
       {!isRow && <Transform object={object} isModel={isModel} edit={edit} />}
       {isModel && !object.isRoom && <UseSection use={object.use} onChange={(use) => edit({use})} />}
