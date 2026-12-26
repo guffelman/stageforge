@@ -31,7 +31,7 @@ FetchContent_Declare(creact_stratus
 
 FetchContent_Declare(stagekit
     GIT_REPOSITORY https://git.gert.me/guffelman/stagekit.git
-    GIT_TAG 53e6939ed04b860b0c1cf74ff8bfd1f9deb661ef)
+    GIT_TAG ac705ee603918e9dd0ac3cea69b38f15f408b330)
 
 FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git

@@ -17,6 +17,7 @@ show up while you're playing.
 - Add items, and a menu for your mod
 - Change the light, sky, effects, shaders, textures, music and sounds
 - Script anything else in Luau, with a console, a profiler and tests that run in the game
+- Turn on movement, combat, weather and lighting that come built in
 - Add plugins from a folder or a Git repo
 
 ## Status
@@ -81,3 +82,6 @@ can be given to any actor.
 ```
 
 Plugins can bring their own models, items, sounds and tests too.
+
+The features that ship with stagekit are in the same list, under Built in. They have no `plugin.json` to install. Use
+"Copy to my project" to change the code of one.

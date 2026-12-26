@@ -76,7 +76,7 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
         <Icon name="add" size={18} color={COLORS.actor} />
         <div className="mod-about">
           <span className="strong line-name">{about.title}</span>
-          <span className="quiet line-name">{[about.version, about.author && `by ${about.author}`].filter(Boolean).join(" ")}</span>
+          <span className="quiet line-name">{about.builtIn ? "Built in" : [about.version, about.author && `by ${about.author}`].filter(Boolean).join(" ")}</span>
         </div>
         <div className="grow" />
         {about.builtIn ? (
@@ -109,20 +109,26 @@ export default function PluginsPanel({height, send}: PanelProps) {
   const goTo = useGoTo();
   const at = Math.max(0, plugins.findIndex(({name}) => pluginPlace(name) === place));
   const shown = plugins[at];
+  const pagesOf = (builtIn: boolean) =>
+    plugins.map(({name, on}, index) =>
+      about[index].builtIn === builtIn && (
+        <div key={name} className={index === at ? "page on" : "page"} onClick={() => goTo(pluginPlace(name))}>
+          <Icon name="add" size={13} color={on ? COLORS.actor : COLORS.quiet} />
+          <span className="line-name">{about[index].title}</span>
+        </div>
+      ),
+    );
   return (
     <div className="settings" style={{height}}>
       <div className="settings-pages">
-        {plugins.map(({name, on}, index) => (
-          <div key={name} className={index === at ? "page on" : "page"} onClick={() => goTo(pluginPlace(name))}>
-            <Icon name="add" size={13} color={on ? COLORS.actor : COLORS.quiet} />
-            <span className="line-name">{about[index].title}</span>
-          </div>
-        ))}
+        {pagesOf(false)}
         <button className="action" onClick={() => send({type: "addPlugin"})}>
           <Icon name="add" size={12} />
           <span>Add from a folder</span>
         </button>
         <NameButton icon="open" title="Add from Git" hint="Address of the repository" onName={(address) => send({type: "downloadPlugin", address})} />
+        <span className="form-title">Built in</span>
+        {pagesOf(true)}
       </div>
       {shown === undefined ? (
         <Empty icon="add" text="Plugins add systems and behaviors to your mod, such as grass that bends and lanterns that swing" height={height} />
