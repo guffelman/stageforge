@@ -8,6 +8,7 @@ void StageDisplay::show(const LoadEvent& event) {
     const Overloaded handler{
         [&](const Scene&) {
             viewport_.clear();
+            viewport_.addActor(flameData());
             models_.clear();
         },
         [&](const StageBuilt& built) { showStage(built); },
@@ -28,6 +29,7 @@ void StageDisplay::show(const LoadEvent& event) {
 void StageDisplay::showStage(const StageBuilt& built) {
     if (built.scene) {
         viewport_.clear();
+        viewport_.addActor(flameData());
         viewport_.addRoom(0, {});
         models_.clear();
         sky_.reset();

@@ -56,6 +56,7 @@ private:
     Commands commands_;
     FilePicker picker_;
     SoundPlayer player_;
+    ScriptCheck scriptCheck_;
     UiPorts ports_{commands_, feed_, picker_};
     Session session_;
     std::optional<Area> area_;

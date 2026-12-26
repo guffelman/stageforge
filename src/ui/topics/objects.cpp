@@ -1,5 +1,6 @@
 #include "ui/topics/topics.hpp"
 
+#include <format>
 #include <utility>
 
 #include "scene/exit_json.hpp"
@@ -41,6 +42,12 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
         object.angle = readAngle(in.at("angle"));
     }
     object.use = readUse(in.value("use", nameOf(object.use)));
+    if (in.contains("lamp") && object.lamp) {
+        object.lamp = readLamp(in.at("lamp"));
+    }
+    if (in.contains("flame")) {
+        object.flame = readFlame(in.at("flame"));
+    }
     if (in.contains("light") && object.light) {
         if (StageLight light = readLight(in.at("light")); light != *object.light) {
             object.light = std::make_shared<const StageLight>(std::move(light));
@@ -68,6 +75,26 @@ json sceneMessage(const Editor& editor) {
         }
     }
     return {{"type", "scene"}, {"stage", editor.scene().stage()}, {"objects", std::move(objects)}};
+}
+
+json watersMessage(const Editor& editor) {
+    json waters = json::array();
+    if (const auto stage = editor.document().customStage()) {
+        for (const auto& [position, depth] : stage->waters) {
+            const auto water =
+                std::ranges::find_if(editor.scene().objects(), [&](const auto& entry) {
+                    const Object& object = entry.second;
+                    return object.use == ModelUse::Water && object.position == position;
+                });
+            if (water != editor.scene().objects().end()) {
+                waters.push_back({{"object", water->first},
+                                  {"deepest", depth.deepest},
+                                  {"canSwim", depth.canSwim()},
+                                  {"hasWayOut", depth.hasWayOut}});
+            }
+        }
+    }
+    return {{"type", "waters"}, {"waters", std::move(waters)}};
 }
 
 }  // namespace
@@ -99,6 +126,27 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     ui.commands.add("addShape", [&](const json& in) {
         editor.tools().addShape(findShape(in.at("shape").get<std::string>()));
     });
+    ui.commands.add("addEffect", [&](const json& in) {
+        editor.tools().addEffect(in.at("number").get<unsigned>());
+    });
+    ui.commands.add("addReady", [&](const json& in) {
+        editor.tools().addReady(in.at("name").get<std::string>());
+    });
+    ui.commands.add("connect", [&](const json& in) {
+        editor.document().connect(in.at("id").get<ObjectId>(),
+                                  in.at("sources").get<std::vector<ObjectId>>());
+    });
+    ui.commands.add("editInBlender", [&](const json& in) {
+        if (const Object* object = editor.scene().find(in.at("id").get<ObjectId>())) {
+            editor.document().openInBlender(*object);
+            ui.feed.say("Opening Blender...");
+        }
+    });
+    ui.commands.add("newModel", [&](const json&) {
+        editor.tools().addShape(findShape("block"));
+        editor.document().openInBlender(*editor.selection().object());
+        ui.feed.say("Opening Blender...");
+    });
     ui.commands.add("tool", [&](const json& in) {
         editor.setMode(Mode::Edit);
         editor.handles().setTool(readTool(in.at("tool").get<std::string>()));
@@ -117,18 +165,26 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     ui.commands.add("copy", [&](const json&) { editor.tools().copy(); });
     ui.commands.add("paste", [&](const json&) { editor.tools().paste(); });
     ui.commands.add("frame", [&](const json&) { editor.navigator().frameSelected(); });
-    ui.commands.add("undo", [&](const json&) { editor.document().undo(); });
-    ui.commands.add("redo", [&](const json&) { editor.document().redo(); });
+    const auto say = [&](std::string_view done, const std::string& title) {
+        if (!title.empty()) {
+            ui.feed.say(std::format("{} a change to {}", done, title));
+        }
+    };
+    ui.commands.add("undo", [&, say](const json&) { say("Undid", editor.document().undo()); });
+    ui.commands.add("redo", [&, say](const json&) { say("Redid", editor.document().redo()); });
     ui.feed.watch([&] { return editor.catalogue().revision(); },
                   [&] { return actorsMessage(editor); });
     ui.feed.watch(
-        [&editor, shown = std::pair(0U, 0U)]() mutable {
+        [&editor, shown = std::tuple(0U, 0U, 0U)]() mutable {
             if (!editor.document().previewing()) {
-                shown = {editor.document().revision(), editor.view().revision()};
+                shown = {editor.document().revision(), editor.view().revision(),
+                         editor.document().effects().revision()};
             }
             return shown;
         },
         [&] { return sceneMessage(editor); });
+    ui.feed.watch([&] { return editor.document().customStage(); },
+                  [&] { return watersMessage(editor); });
 }
 
 }  // namespace stageforge

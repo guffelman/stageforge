@@ -1,7 +1,9 @@
 #include "ui/topics/topics.hpp"
 
+#include "editor/prefab.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
+#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -23,7 +25,13 @@ json filesMessage(const ProjectFiles& files) {
     }
     json scripts = json::array();
     for (const ScriptFile& script : files.scripts()) {
-        scripts.push_back({{"stage", script.stage}, {"name", script.name}});
+        scripts.push_back({{"stage", script.stage},
+                           {"name", script.name},
+                           {"properties", propertiesToJson(script.info.properties)},
+                           {"links", script.info.links},
+                           {"events", script.info.events},
+                           {"methods", script.info.methods},
+                           {"tests", script.info.tests}});
     }
     json packs = json::array();
     for (const PackEntry& pack : files.packs()) {
@@ -38,7 +46,8 @@ json filesMessage(const ProjectFiles& files) {
             {"assets", std::move(assets)},
             {"scripts", std::move(scripts)},
             {"shaders", std::move(shaders)},
-            {"packs", std::move(packs)}};
+            {"packs", std::move(packs)},
+            {"prefabs", files.prefabs()}};
 }
 
 void useFile(Editor& editor, AssetKind kind, const fs::path& file) {
@@ -100,6 +109,23 @@ void addPacks(const UiPorts& ui, Editor& editor) {
     ui.commands.add("showPack", [&](const json& in) {
         openFolder(packFolder(files.root(), in.at("name").get<std::string>()));
     });
+}
+
+void addPrefabs(const UiPorts& ui, Editor& editor) {
+    ProjectFiles& files = editor.document().files();
+    ui.commands.add("keepPrefab", [&](const json& in) {
+        const auto title = in.at("title").get<std::string>();
+        editor.tools().keepPrefab(title);
+        ui.feed.say("Saved " + title + ". It is under Custom, Prefabs, ready for every stage");
+    });
+    ui.commands.add("addPrefab", [&](const json& in) {
+        editor.tools().addPrefab(in.at("name").get<std::string>());
+    });
+    ui.commands.add("showPrefab", [&](const json& in) {
+        openFolder(prefabFolder(files.root(), in.at("name").get<std::string>()));
+    });
+    ui.commands.add("removePrefab",
+                    [&](const json& in) { files.removePrefab(in.at("name").get<std::string>()); });
 }
 
 void dropFile(const UiPorts& ui, Editor& editor, const fs::path& file) {

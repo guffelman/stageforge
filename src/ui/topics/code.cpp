@@ -3,6 +3,7 @@
 #include "scene/scripts.hpp"
 #include "scene/shaders.hpp"
 #include "ui/open_file.hpp"
+#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -47,6 +48,21 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     ui.commands.add("setScript", [&](const json& in) {
         editor.tools().setScript(in.at("name").get<std::string>());
     });
+    ui.commands.add("setScriptValue", [&](const json& in) {
+        const json& value = in.at("value");
+        editor.tools().setScriptValue(
+            in.at("name").get<std::string>(),
+            value.is_null() ? std::nullopt : std::optional(readOptionValue(value)));
+    });
+    ui.commands.add("setLinks", [&](const json& in) {
+        std::vector<ScriptLink> links;
+        for (const json& link : in.at("links")) {
+            links.push_back({link.at("name").get<std::string>(),
+                             link.at("method").get<std::string>(),
+                             link.at("target").get<ObjectId>()});
+        }
+        editor.tools().setLinks(in.at("id").get<ObjectId>(), std::move(links));
+    });
     ui.commands.add("openScript", [&](const json& in) {
         const auto stage = in.at("stage").get<std::string>();
         openScript(ui, document, stage,
@@ -60,6 +76,11 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
         openScript(ui, document, "",
                    document.actorScript(in.at("name").get<std::string>(),
                                         playtest.framework().templates().actor));
+    });
+    ui.commands.add("newUse", [&](const json& in) {
+        openScript(
+            ui, document, std::string(kItemUses),
+            document.itemUse(in.at("name").get<std::string>(), in.at("from").get<std::string>()));
     });
     ui.commands.add("editScript", [&](const json& in) {
         document.script().edit(in.at("text").get<std::string>());
@@ -77,6 +98,26 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.feed.watch([&] { return document.script().revision(); },
                   [&] { return scriptMessage(document.script()); });
+}
+
+void addScriptCheck(const UiPorts& ui, ScriptCheck& check) {
+    ui.commands.add("askHints", [&](const json& in) {
+        const auto line = in.at("line").get<unsigned>();
+        const auto column = in.at("column").get<unsigned>();
+        json hints = json::array();
+        for (const auto& [name, detail] : check.hints({line, column})) {
+            hints.push_back({{"name", name}, {"detail", detail}});
+        }
+        ui.feed.send({{"type", "scriptHints"}, {"hints", std::move(hints)}});
+    });
+    ui.feed.always([&] { check.update(); });
+    ui.feed.watch([&] {
+        json problems = json::array();
+        for (const auto& [line, text] : check.problems()) {
+            problems.push_back({{"line", line}, {"text", text}});
+        }
+        return json{{"type", "scriptProblems"}, {"problems", std::move(problems)}};
+    });
 }
 
 void addShaders(const UiPorts& ui, Editor& editor) {

@@ -1,0 +1,58 @@
+#include "ui/topics/topics.hpp"
+#include "utility/option_value.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+
+const FileChoice kPlugin{"plugin", FileChoice::Dialog::OpenFolder};
+
+json toolsToJson(const PluginTools& tools) {
+    json out = json::array();
+    for (const auto& [plugin, name, properties] : tools.list()) {
+        out.push_back(
+            {{"plugin", plugin}, {"name", name}, {"properties", propertiesToJson(properties)}});
+    }
+    return out;
+}
+
+json pluginsMessage(const Plugins& plugins, const PluginTools& tools) {
+    json about = json::array();
+    for (const auto& [plugin, problem] : plugins.list()) {
+        about.push_back({{"name", plugin.name},
+                         {"title", plugin.title},
+                         {"about", plugin.about},
+                         {"version", plugin.version},
+                         {"author", plugin.author},
+                         {"problem", problem}});
+    }
+    return {{"type", "plugins"},
+            {"plugins", plugins.part().held()},
+            {"about", std::move(about)},
+            {"tools", toolsToJson(tools)}};
+}
+
+}  // namespace
+
+void addPlugins(const UiPorts& ui, Editor& editor) {
+    Plugins& plugins = editor.document().plugins();
+    ui.commands.add("addPlugin", [&](const json&) {
+        ui.picker.pick(kPlugin,
+                       [&](const std::filesystem::path& folder) { plugins.install(folder); });
+    });
+    ui.commands.add("downloadPlugin",
+                    [&](const json& in) { plugins.download(in.at("address").get<std::string>()); });
+    ui.commands.add("removePlugin",
+                    [&](const json& in) { plugins.remove(in.at("name").get<std::string>()); });
+    ui.commands.add("runPluginTool", [&](const json& in) {
+        editor.pluginTools().run(in.at("plugin").get<std::string>(),
+                                 in.at("name").get<std::string>(), in.at("values"));
+    });
+    ui.commands.add("editPlugins", [&](const json& in) { plugins.part().edit(in.at("plugins")); });
+    ui.feed.watch(
+        [&] { return std::pair(plugins.part().revision(), editor.document().files().revision()); },
+        [&] { return pluginsMessage(plugins, editor.pluginTools()); });
+}
+
+}  // namespace stageforge

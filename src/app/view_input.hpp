@@ -19,7 +19,7 @@ public:
 
 private:
     void move(const SDL_MouseMotionEvent& motion, const Area& view);
-    void scroll(const SDL_MouseWheelEvent& wheel);
+    void scroll(const SDL_MouseWheelEvent& wheel, const Area& view);
     void press(const SDL_MouseButtonEvent& button, const Area& view);
     void look(bool on);
     [[nodiscard]] Pointer pointerAt(float x, float y, const Area& view) const;

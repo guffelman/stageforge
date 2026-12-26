@@ -61,7 +61,7 @@ int HeadlessRun::play() {
     applyOptions();
     window_.finishLoading();
     Playtest& playtest = window_.playtest();
-    startGame(window_.editor(), playtest, window_.live());
+    startGame(window_.editor(), playtest, window_.live(), window_.live().startPoint());
     const GameProcess& game = playtest.game();
     bool playing = false;
     std::size_t printed = 0;

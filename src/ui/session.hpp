@@ -23,6 +23,7 @@ public:
     void editProject(const nlohmann::json& in);
     void leaveOut();
     void save();
+    void exportMod(const std::filesystem::path& file);
     void quit(const nlohmann::json& in);
 
     [[nodiscard]] bool mayLeave(const nlohmann::json& in);

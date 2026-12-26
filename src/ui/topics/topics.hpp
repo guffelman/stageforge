@@ -5,6 +5,7 @@
 
 #include "editor/editor.hpp"
 #include "editor/live_stage.hpp"
+#include "editor/script_check.hpp"
 #include "platform/sound_player.hpp"
 #include "play/playtest.hpp"
 #include "render/frame.hpp"
@@ -31,14 +32,22 @@ void addPieces(const UiPorts& ui, Editor& editor);
 void addAnimations(const UiPorts& ui, Editor& editor);
 void addModels(const UiPorts& ui, Editor& editor);
 void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player);
+void addTalks(const UiPorts& ui, Editor& editor);
+void addCutscenes(const UiPorts& ui, Editor& editor, LiveStage& live);
+void addProjectParts(const UiPorts& ui, Editor& editor);
+void addPlugins(const UiPorts& ui, Editor& editor);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);
+void addScriptCheck(const UiPorts& ui, ScriptCheck& check);
 void addShaders(const UiPorts& ui, Editor& editor);
 void addFiles(const UiPorts& ui, Editor& editor);
 void addPacks(const UiPorts& ui, Editor& editor);
+void addPrefabs(const UiPorts& ui, Editor& editor);
 void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live,
              Session& session);
+void addOtherMods(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& live);
 void addSaves(const UiPorts& ui, SaveLibrary& saves);
 void addOptions(const UiPorts& ui, Playtest& playtest);
+void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest);
 void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live);
 
 void sendArrivals(UiFeed& feed, const ArrivalList& list);

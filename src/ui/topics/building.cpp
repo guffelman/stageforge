@@ -17,6 +17,24 @@ void changeBrush(const json& in, Brush& brush) {
     brush.setStrength(in.value("strength", brush.strength));
 }
 
+PlantChoice readPlant(const json& in) {
+    if (in.contains("piece")) {
+        return PiecePlant{in.at("piece").get<std::string>()};
+    }
+    return ReadyPlant{in.at("ready").get<std::string>()};
+}
+
+Planting readPlanting(const json& in) {
+    Planting out;
+    for (const auto& ground : in.at("grounds")) {
+        out.grounds.push_back(readPaint(ground.get<std::string>()));
+    }
+    out.spacing = in.at("spacing").get<float>();
+    out.most = in.at("most").get<std::size_t>();
+    out.seed = in.at("seed").get<std::uint32_t>();
+    return out;
+}
+
 }  // namespace
 
 void addBuilding(const UiPorts& ui, Editor& editor) {
@@ -37,10 +55,28 @@ void addBuilding(const UiPorts& ui, Editor& editor) {
         Brush& brush = editor.landTool().brush();
         brush.setRadius(brush.radius * in.at("by").get<float>());
     });
+    ui.commands.add("barrierHeight", [&](const json& in) {
+        editor.barrierTool().setHeight(in.at("height").get<float>());
+    });
+    ui.commands.add("shapeLand", [&](const json& in) {
+        editor.landscaper().shape(
+            {readLandform(in.at("form").get<std::string>()), in.at("seed").get<std::uint32_t>(),
+             in.at("height").get<float>(), in.at("cliffs").get<bool>()},
+            in.at("preview").get<bool>());
+    });
+    ui.commands.add("plant", [&](const json& in) {
+        editor.landscaper().plant(readPlant(in), readPlanting(in));
+    });
+    ui.commands.add("clearPlants",
+                    [&](const json& in) { editor.landscaper().clear(readPlant(in)); });
     ui.commands.add("addWeather", [&](const json&) { editor.tools().addWeather(); });
     ui.commands.add("addLight", [&](const json&) {
         editor.setMode(Mode::Edit);
         editor.tools().addLight();
+    });
+    ui.commands.add("addLamp", [&](const json&) {
+        editor.setMode(Mode::Edit);
+        editor.tools().addLamp();
     });
     ui.commands.add("takeSky", [&](const json& in) {
         editor.document().takeSky(in.at("stage").get<std::string>());

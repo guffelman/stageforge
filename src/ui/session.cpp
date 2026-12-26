@@ -57,6 +57,17 @@ void Session::save() {
     feed_.say("Saved, the mod is in " + editor_.document().modFolder().string());
 }
 
+void Session::exportMod(const fs::path& file) {
+    const stagekit::IFramework& framework = playtest_.framework();
+    const std::string type = "." + framework.modFileType();
+    fs::path target = file;
+    if (target.extension() != type) {
+        target += type;
+    }
+    framework.packMod(editor_.document().modFolder(), target);
+    feed_.say("Exported " + target.string());
+}
+
 void Session::quit(const json& in) {
     quitting_ = mayStopGame(in);
     if (quitting_) {

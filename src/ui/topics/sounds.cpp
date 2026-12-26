@@ -60,6 +60,12 @@ void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player) {
     ui.commands.add("loadSound", [&](const json&) {
         ui.picker.pick(kSound, [&](const fs::path& file) { sounds.load(file); });
     });
+    ui.commands.add("addSound", [&](const json&) {
+        ui.picker.pick(kSound, [&](const fs::path& file) {
+            sounds.add(file);
+            ui.feed.show("sound");
+        });
+    });
     ui.commands.add("exportSound", [&](const json&) {
         if (const auto file = sounds.exportSource()) {
             openFolder(file->parent_path());

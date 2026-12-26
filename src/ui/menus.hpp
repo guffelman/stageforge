@@ -13,5 +13,6 @@ namespace stageforge {
 [[nodiscard]] std::vector<Menu> makeMenus(Editor& editor, const Playtest& playtest,
                                           const FramePace& pace);
 [[nodiscard]] nlohmann::json menusMessage(const std::vector<Menu>& menus);
+[[nodiscard]] nlohmann::json shortcutsMessage(const std::vector<Menu>& menus);
 
 }  // namespace stageforge

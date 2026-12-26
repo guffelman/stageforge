@@ -7,7 +7,9 @@
 #include "scene/layout_patch.hpp"
 #include "scene/light_json.hpp"
 #include "scene/object_kind.hpp"
+#include "scene/switches.hpp"
 #include "utility/json_numbers.hpp"
+#include "utility/option_value.hpp"
 
 namespace stageforge {
 
@@ -26,6 +28,13 @@ json pathToJson(const PathSpot& spot) {
             {"point", spot.point},
             {"count", spot.pointCount},
             {"closed", spot.closed}};
+}
+
+std::string ownEffectOf(const Object& object, const Document& document) {
+    if (object.name != stagekit::kEffectActor) {
+        return {};
+    }
+    return document.effects().nameOf(object.params & stagekit::kEffectNumber);
 }
 
 }  // namespace
@@ -49,6 +58,7 @@ json listItem(const Object& object, const Editor& editor) {
             {"params", std::format("{:08X}", object.params)},
             {"angle", object.angle},
             {"script", object.script},
+            {"ownEffect", ownEffectOf(object, editor.document())},
             {"live", object.onlyInGame},
             {"placed", editor.view().hasPlace(object)},
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
@@ -63,10 +73,26 @@ json details(const Object& object, const Editor& editor) {
     if (hasScale(object.tag)) {
         out["scale"] = {object.scale.x, object.scale.y, object.scale.z};
     }
+    out["scriptValues"] = json::object();
+    for (const auto& [name, value] : object.scriptValues) {
+        out["scriptValues"][name] = optionToJson(value);
+    }
+    out["scriptLinks"] = json::array();
+    for (const auto& [name, method, target] : object.scriptLinks) {
+        out["scriptLinks"].push_back({{"name", name}, {"method", method}, {"target", target}});
+    }
     out["model"] = object.model;
+    out["triggers"] = canTrigger(object);
+    out["sources"] = nullptr;
+    if (canWait(object)) {
+        out["sources"] = SwitchBoard(editor.scene()).sources(object);
+    }
+    out["isRoom"] = object.plan.has_value();
     out["modelFiles"] = listFiles(editor.view().modelFiles(object));
     out["use"] = nameOf(object.use);
     out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
+    out["lamp"] = object.lamp ? lampToJson(*object.lamp) : json(nullptr);
+    out["flame"] = editor.view().burns(object) ? flameToJson(object.flame) : json(nullptr);
     return out;
 }
 

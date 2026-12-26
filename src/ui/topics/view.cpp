@@ -45,10 +45,15 @@ json stateMessage(Editor& editor) {
             {"room", orNull(editor.view().rooms().current())},
             {"solids", editor.view().solids()},
             {"paths", editor.view().paths()},
+            {"probes", editor.view().showsProbes()},
             {"mode", nameOf(editor.mode())},
             {"canPick", editor.canPick()},
             {"canShape", editor.document().isOpen()},
             {"land", toJson(editor.landTool())},
+            {"barrier",
+             {{"height", editor.barrierTool().height()},
+              {"lowest", BarrierTool::kLowest},
+              {"highest", BarrierTool::kHighest}}},
             {"pickedParts", editor.pieceTool().chosen().parts.size()},
             {"scriptUnsaved", editor.document().script().unsaved()},
             {"unsaved", editor.document().unsaved()}};
@@ -79,6 +84,9 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
                     [&](const json& in) { pace.setRate(in.at("rate").get<unsigned>()); });
     ui.commands.add("paths", [&](const json& in) {
         editor.navigator().showPaths(in.value("on", !editor.view().paths()));
+    });
+    ui.commands.add("probes", [&](const json& in) {
+        editor.navigator().showProbes(in.value("on", !editor.view().showsProbes()));
     });
     ui.commands.add("solids", [&](const json& in) {
         editor.navigator().showSolids(in.value("on", !editor.view().solids()));

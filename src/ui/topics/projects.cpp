@@ -82,6 +82,11 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     addPick(ui, "chooseProject", kProject, "openProject");
     addPick(ui, "chooseProjectFolder", kProjectFolder, "openProject");
     addPick(ui, "saveProjectAs", kProjectCopy, "copyProject");
+    addLeaving(ui, session, "exportMod", [&](const json&) {
+        const FileChoice choice{"exportMod", Dialog::Save, "Mods",
+                                playtest.framework().modFileType()};
+        ui.picker.pick(choice, [&](const fs::path& file) { session.exportMod(file); });
+    });
     ui.commands.add("recentProjects", [&](const json&) { session.showRecent(); });
     ui.commands.add("editProject", [&](const json& in) { session.editProject(in); });
     ui.commands.add("showProject",

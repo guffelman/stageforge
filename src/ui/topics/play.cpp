@@ -85,17 +85,30 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
              Session& session) {
     ui.commands.add("playGame", [&](const json& in) {
         if (in.value("move", false)) {
-            moveGame(editor, playtest, live);
+            moveGame(editor, playtest, live, live.startPoint());
         } else if (!session.mayStopGame(in)) {
             return;
         } else if (playtest.program().empty()) {
             chooseGame(ui, playtest, [&](const fs::path& program) {
                 playtest.setProgram(program);
-                startGame(editor, playtest, live);
+                startGame(editor, playtest, live, live.startPoint());
             });
         } else {
-            startGame(editor, playtest, live);
+            startGame(editor, playtest, live, live.startPoint());
         }
+    });
+    ui.commands.add("testObject", [&](const json& in) {
+        const Object* object = editor.scene().find(in.at("id").get<ObjectId>());
+        if (object == nullptr) {
+            stagekit::fail("this object is gone");
+        }
+        std::vector<stagekit::StageBit> bits;
+        for (const json& bit : in.at("bits")) {
+            bits.push_back({.kind = bit.at("kind").get<std::string>(),
+                            .number = bit.at("number").get<unsigned>(),
+                            .on = bit.at("on").get<bool>()});
+        }
+        testObject(editor, playtest, live, *object, std::move(bits));
     });
     ui.commands.add("stopGame", [&](const json& in) {
         if (session.mayStopGame(in)) {

@@ -1,5 +1,7 @@
 #include "ui/topics/topics.hpp"
 
+#include "utility/option_value.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -37,6 +39,61 @@ json fieldsMessage(const stagekit::LiveGame& game) {
             {"fields", {{"type", game.fields->type}, {"values", std::move(values)}}}};
 }
 
+json scriptsMessage(const stagekit::LiveGame& game) {
+    json scripts = json::array();
+    if (game.scripts) {
+        for (const auto& [name, values] : game.scripts->list) {
+            json shown = json::array();
+            for (const auto& [key, value, fixed] : values) {
+                shown.push_back({{"name", key}, {"value", optionToJson(value)}, {"fixed", fixed}});
+            }
+            scripts.push_back({{"name", name}, {"values", std::move(shown)}});
+        }
+    }
+    return {{"type", "liveScripts"},
+            {"id", game.scripts ? game.scripts->id : 0},
+            {"scripts", std::move(scripts)}};
+}
+
+json testsMessage(const stagekit::LiveGame& game) {
+    if (!game.tests) {
+        return {{"type", "tests"}, {"run", nullptr}};
+    }
+    json results = json::array();
+    for (const auto& [name, problem] : game.tests->list) {
+        results.push_back({{"name", name}, {"problem", problem}});
+    }
+    return {{"type", "tests"},
+            {"run",
+             {{"script", game.tests->script},
+              {"done", game.tests->done},
+              {"results", std::move(results)}}}};
+}
+
+json costsMessage(const std::vector<stagekit::LiveCost>& costs) {
+    json out = json::array();
+    for (const auto& [name, seconds, slowest, calls] : costs) {
+        out.push_back(
+            {{"name", name}, {"seconds", seconds}, {"slowest", slowest}, {"calls", calls}});
+    }
+    return out;
+}
+
+json profileMessage(const stagekit::LiveGame& game) {
+    if (!game.profile) {
+        return {{"type", "profile"}, {"profile", nullptr}};
+    }
+    const stagekit::LiveProfile& profile = *game.profile;
+    return {{"type", "profile"},
+            {"profile",
+             {{"frames", profile.frames},
+              {"seconds", profile.seconds},
+              {"slowest", profile.slowest},
+              {"parts", costsMessage(profile.parts)},
+              {"actors", costsMessage(profile.actors)},
+              {"scripts", costsMessage(profile.scripts)}}}};
+}
+
 json liveMessage(const LiveStage& live, const stagekit::GameLink& link) {
     return {{"type", "live"},
             {"connected", link.connected()},
@@ -44,6 +101,9 @@ json liveMessage(const LiveStage& live, const stagekit::GameLink& link) {
             {"stage", link.game().stage},
             {"camera", nameOf(live.camera().mode())},
             {"frozen", live.frozen()},
+            {"profiling", link.game().profiling},
+            {"recording", link.game().recording},
+            {"reason", link.game().pauseReason},
             {"canKeep", live.canKeepPlace()}};
 }
 
@@ -58,6 +118,22 @@ void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live) {
         live.camera().setMode(readCameraMode(in.at("camera").get<std::string>()));
     });
     ui.commands.add("freeze", [&](const json& in) { live.freeze(in.at("on").get<bool>()); });
+    ui.commands.add("advance", [&](const json&) { playtest.link().advance(); });
+    ui.commands.add("playInGame", [&](const json& in) {
+        playtest.link().playSound(in.at("number").get<std::uint32_t>());
+    });
+    ui.commands.add("setLiveValue", [&](const json& in) {
+        playtest.link().setScriptValue(
+            in.at("id").get<std::uint32_t>(), in.at("script").get<std::string>(),
+            in.at("name").get<std::string>(), readOptionValue(in.at("value")));
+    });
+    ui.commands.add("profile",
+                    [&](const json& in) { playtest.link().profile(in.at("on").get<bool>()); });
+    ui.commands.add("runTests", [&](const json& in) {
+        playtest.requireConnected("tests run in the game");
+        playtest.link().runTests(in.at("script").get<std::string>(),
+                                 in.at("names").get<std::vector<std::string>>());
+    });
     ui.commands.add("setNumber", [&](const json& in) {
         playtest.link().setNumber(in.at("name").get<std::string>(), in.at("value").get<unsigned>());
     });
@@ -83,6 +159,9 @@ void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live) {
     ui.feed.watch(heard, [&] { return playerMessage(game); });
     ui.feed.watch(heard, [&] { return flagsMessage(game); });
     ui.feed.watch(heard, [&] { return fieldsMessage(game); });
+    ui.feed.watch(heard, [&] { return scriptsMessage(game); });
+    ui.feed.watch(heard, [&] { return testsMessage(game); });
+    ui.feed.watch([&] { return game.profilesHeard; }, [&] { return profileMessage(game); });
     ui.feed.watch([&] { return liveMessage(live, playtest.link()); });
 }
 

@@ -12,7 +12,7 @@ bool isHeld(SDL_Keymod keys) { return (SDL_GetModState() & keys) != 0; }
 void ViewInput::handle(const SDL_Event& event, const Area& view) {
     switch (event.type) {
         case SDL_EVENT_MOUSE_MOTION: return move(event.motion, view);
-        case SDL_EVENT_MOUSE_WHEEL: return scroll(event.wheel);
+        case SDL_EVENT_MOUSE_WHEEL: return scroll(event.wheel, view);
         case SDL_EVENT_MOUSE_BUTTON_DOWN: return press(event.button, view);
         default: return;
     }
@@ -32,16 +32,19 @@ void ViewInput::move(const SDL_MouseMotionEvent& motion, const Area& view) {
     }
 }
 
-void ViewInput::scroll(const SDL_MouseWheelEvent& wheel) {
+void ViewInput::scroll(const SDL_MouseWheelEvent& wheel, const Area& view) {
     Camera& camera = editor_.navigator().camera();
     if (looking_) {
         camera.changeSpeed(wheel.y);
-    } else {
+    } else if (view.holds(wheel.mouse_x, wheel.mouse_y)) {
         camera.dolly(wheel.y);
     }
 }
 
 void ViewInput::press(const SDL_MouseButtonEvent& button, const Area& view) {
+    if (!view.holds(button.x, button.y)) {
+        return;
+    }
     if (button.button == SDL_BUTTON_LEFT) {
         editor_.pointerTool().press(pointerAt(button.x, button.y, view));
     } else {

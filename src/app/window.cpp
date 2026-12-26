@@ -195,6 +195,10 @@ void Window::receive(LoadEvent event) {
         [&](StageList&) { openFirstStage(); },
         [&](ClipImported& clip) { openClip(clip); },
         [&](SourceMade& made) { openSource(made); },
+        [&](OwnBlendReady& blend) {
+            ui_->feed().say("Edit in Blender and the change shows up here");
+            attempt([&] { openBlender(blend.file); });
+        },
         [&](SoundCopied& copied) { openSound(copied); },
         [&](SoundMade& made) {
             if (!made.problem.empty()) {
@@ -264,6 +268,9 @@ void Window::draw(const Frame& frame) {
     const std::vector<Instance> markers = painter.markers();
     std::vector<Instance> handles = painter.outline(editor_->selection().ids());
     const std::vector<Instance> gizmo = editor_->pointerTool().instances();
+    const std::vector<Instance> wires =
+        painter.wires(editor_->connections(), editor_->selection().ids());
+    handles.insert(handles.end(), wires.begin(), wires.end());
     handles.insert(handles.end(), gizmo.begin(), gizmo.end());
     const float density = SDL_GetWindowPixelDensity(window_);
     const Area view = area();
@@ -279,6 +286,7 @@ void Window::draw(const Frame& frame) {
                             .groups = groups,
                             .markers = markers,
                             .handles = handles,
+                            .effects = editor_->effects().instances(),
                             .rooms = scene.shownRooms(),
                             .shift = [&](unsigned room) { return scene.rooms().shift(room); },
                             .mainRoom = scene.rooms().current(),
@@ -328,12 +336,14 @@ bool Window::update() {
     Camera& camera = editor_->navigator().camera();
     const FlyInput fly = ui_->typing() ? FlyInput{} : input_->fly();
     camera.fly(fly, seconds);
+    const bool previews = editor_->preview().update(seconds);
+    const bool effects = editor_->effects().update(seconds);
     attempt([&] { ui_->tick(seconds); });
     bool working = false;
     attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();
-    stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working ||
-             playtest_->link().connected();
+    stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working || previews ||
+             effects || playtest_->link().connected();
     return changed || stale_;
 }
 

@@ -6,6 +6,7 @@
 #include <creact/modules/svg_raster.hpp>
 
 #include <array>
+#include <cstdint>
 #include <utility>
 
 #include "render/gpu.hpp"
@@ -14,6 +15,11 @@
 #include "ui/menus.hpp"
 
 namespace stageforge {
+namespace {
+
+constexpr std::uint64_t kScriptMemory = 512ULL * 1024 * 1024;
+
+}  // namespace
 
 Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
        LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
@@ -25,6 +31,7 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
       feed_([this](const std::string& event) { host_->pushEvent(event); }),
       commands_([this](const std::string& problem) { feed_.say(problem, true); }),
       picker_(window),
+      scriptCheck_(editor.document().script(), editor.document().project()),
       session_(editor, playtest, liveMod, feed_, recent),
       menus_(makeMenus(editor, playtest, pace)),
       menuBar_(makeMenuBar(window, menus_, [this](const MenuItem& item) { run(item); })) {
@@ -47,14 +54,23 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addAnimations(ports_, editor_);
     addModels(ports_, editor_);
     addSounds(ports_, editor_, player_);
+    addTalks(ports_, editor_);
+    addCutscenes(ports_, editor_, live);
+    addProjectParts(ports_, editor_);
+    addPlugins(ports_, editor_);
     addScripts(ports_, editor_, playtest);
+    addScriptCheck(ports_, scriptCheck_);
     addShaders(ports_, editor_);
     addFiles(ports_, editor_);
     addPacks(ports_, editor_);
+    addPrefabs(ports_, editor_);
     addPlay(ports_, editor_, playtest, live, session_);
+    addOtherMods(ports_, editor_, playtest, live);
     addSaves(ports_, playtest.saves());
     addOptions(ports_, playtest);
     addLive(ports_, playtest, live);
+    addTests(ports_, editor_, playtest);
+    feed_.watch([this] { return shortcutsMessage(menus_); });
     if (menuBar_ == nullptr) {
         feed_.watch([this] { return menusMessage(menus_); });
     }
@@ -78,6 +94,7 @@ void Ui::openHost(stratus::Device& device, const std::filesystem::path& interfac
     info.assetSource = &assets_;
     info.router = this;
     info.availableModules = {creact::browserLayout(), creact::svgRaster()};
+    info.jsMemoryLimitBytes = kScriptMemory;
     info.conventions.colorScheme = CREACT_COLOR_SCHEME_DARK;
     readLanguages(info.conventions);
     host_ = std::make_unique<creact::Host>(std::move(info));
