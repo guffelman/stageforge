@@ -31,7 +31,7 @@ FetchContent_Declare(creact_stratus
 
 FetchContent_Declare(stagekit
     GIT_REPOSITORY https://git.gert.me/guffelman/stagekit.git
-    GIT_TAG c0d9c77d3d56e8ce600de68ff68f9f8b16e9a0b7)
+    GIT_TAG c8b443968d86a9c2bcc40a1892a9024e662957d6)
 
 FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit)
 
