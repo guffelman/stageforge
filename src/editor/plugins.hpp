@@ -65,6 +65,7 @@ private:
     mutable level::CreatureCache rigs_;
     PartEditor part_{pluginsPart()};
     std::deque<stagekit::PluginNeed> wanted_;
+    std::string expected_;
     std::future<std::filesystem::path> download_;
 };
 

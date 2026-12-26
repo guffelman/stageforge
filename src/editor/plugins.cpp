@@ -25,6 +25,7 @@ using nlohmann::json;
 namespace fs = std::filesystem;
 
 constexpr std::string_view kDownload = ".download";
+constexpr std::string_view kRemoved = ".removed";
 
 void checkPlugins(const json& held) {
     for (const json& plugin : held) {
@@ -91,8 +92,7 @@ bool Plugins::has(const std::string& name) const {
 }
 
 bool Plugins::isBuiltIn(const std::string& name) const {
-    return stagekit::findFeature(name) &&
-           (!has(name) || !fs::is_directory(level::pluginFolder(root_, name)));
+    return stagekit::findFeature(name) && !fs::is_directory(level::pluginFolder(root_, name));
 }
 
 json Plugins::entries() const {
@@ -110,6 +110,8 @@ json Plugins::entries() const {
         if (isBuiltIn(feature.name)) {
             const auto found = changed.find(feature.name);
             out.push_back(found == changed.end() ? featureEntry(feature.name) : found->second);
+        } else if (!has(feature.name)) {
+            out.push_back({{"name", feature.name}, {"on", false}, {"values", json::object()}});
         }
     }
     return out;
@@ -172,6 +174,7 @@ void Plugins::download(const std::string& address) {
     if (download_.valid()) {
         stagekit::fail("another plugin is still on its way");
     }
+    expected_.clear();
     download_ =
         std::async(std::launch::async, clone, address, level::pluginFolder(root_, kDownload));
 }
@@ -182,6 +185,7 @@ void Plugins::downloadNext() {
         wanted_.pop_front();
         if (!has(next.name) && !next.address.empty() && !stagekit::findFeature(next.name)) {
             download(next.address);
+            expected_ = next.name;
         }
     }
 }
@@ -194,7 +198,11 @@ void Plugins::watch() {
     }
     const fs::path folder = download_.get();
     try {
-        install(folder, !isNeeded(stagekit::readPlugin(folder).name));
+        const std::string name = stagekit::readPlugin(folder).name;
+        if (!expected_.empty() && name != expected_) {
+            stagekit::fail("the plugin {} was asked for, but {} was downloaded", expected_, name);
+        }
+        install(folder, !isNeeded(name));
     } catch (const std::exception&) {
         fs::remove_all(folder);
         throw;
@@ -207,6 +215,13 @@ void Plugins::remove(const std::string& name) {
     std::erase_if(held.get_ref<json::array_t&>(),
                   [&](const json& one) { return one.at("name") == name; });
     part_.edit(std::move(held));
+    const fs::path folder = level::pluginFolder(root_, name);
+    if (stagekit::findFeature(name) && fs::is_directory(folder)) {
+        const fs::path removed = level::pluginFolder(root_, kRemoved) / name;
+        fs::remove_all(removed);
+        fs::create_directories(removed.parent_path());
+        fs::rename(folder, removed);
+    }
 }
 
 void Plugins::addLibraries(const std::string& name, std::set<std::string>& added,
