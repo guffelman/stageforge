@@ -106,6 +106,9 @@ struct PackCopied {
     std::filesystem::path project;
     PackEntry pack;
 };
+struct FileConverted {
+    std::filesystem::path file;
+};
 struct PieceDrawn {};
 struct ProbesRead {
     stagekit::ProbeGrid grid;
@@ -120,7 +123,7 @@ using LoadEvent =
                  ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
                  PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade,
                  OwnBlendReady, SkyTaken, TalksMade, ArchivesRead, EffectsRead, LooksMade,
-                 PackCopied, SoundList, SoundMade, SoundCopied, ProbesRead, StageFinished,
-                 LoadFailed>;
+                 PackCopied, FileConverted, SoundList, SoundMade, SoundCopied, ProbesRead,
+                 StageFinished, LoadFailed>;
 
 }  // namespace stageforge

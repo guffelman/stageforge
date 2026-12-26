@@ -2,14 +2,13 @@ import ActionRows from "./ActionRows";
 import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
 import ListPicker from "./ListPicker";
-import {isOwnUse, ITEMS_TAB, itemPlace, lookOptions, newItem, newUseName, useNote, useOptions} from "./modItems";
+import {DRAWN, isOwnUse, ITEMS_TAB, itemPlace, lookChange, lookOptions, newItem, newUseName, useNote, useOptions} from "./modItems";
 import NameButton from "./NameButton";
 import {USES} from "./names";
 import PageList from "./PageList";
 import type {PanelProps} from "./panel";
 import type {ModItem, Send} from "./protocol";
 import Row from "./Row";
-import {ITEM_OPTIONS} from "./settings";
 import {useGoTo, useLatest} from "./store";
 import TalkText from "./TalkText";
 import TextField from "./TextField";
@@ -59,10 +58,10 @@ function Editor({item, height, onChange, onRemove, send}: EditorProps) {
   const {assets} = useLatest("files");
   const look = (part: "model" | "picture") => (
     <ListPicker
-      options={lookOptions(assets, part)}
+      options={part === "picture" && typeof item.model === "string" ? [DRAWN, ...lookOptions(assets, part)] : lookOptions(assets, part)}
       value={String(item[part])}
       empty="Missing file"
-      onPick={(key) => onChange({[part]: ITEM_OPTIONS.some((game) => game.key === key) ? Number(key) : key})}
+      onPick={(key) => onChange(lookChange(item, part, key))}
     />
   );
   return (

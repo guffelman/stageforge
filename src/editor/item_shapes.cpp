@@ -16,7 +16,7 @@ void ItemShapes::watch(const json& items, const std::filesystem::path& assets) {
         json look{{"number", item.at("number")}};
         for (const char* part : {"model", "picture"}) {
             look[part] = item.at(part);
-            if (look[part].is_string()) {
+            if (look[part].is_string() && look[part] != "") {
                 const auto file = assets / look[part].get<std::string>();
                 files[file] = stagekit::fileTime(file);
             }

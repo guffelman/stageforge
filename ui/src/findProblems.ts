@@ -138,7 +138,7 @@ const cutsceneProblems = ({cutscenes, members, known, stage: open}: Work): Probl
 const itemProblems = ({items, files}: Work): Problem[] =>
   items.flatMap(({name, number, model, picture}) =>
     [model, picture]
-      .filter((path) => typeof path === "string" && files.assets.every((asset) => asset.path !== path))
+      .filter((path) => typeof path === "string" && path !== "" && files.assets.every((asset) => asset.path !== path))
       .map((path) => ({title: name, text: `Needs ${path}, which is not in the project`, place: itemPlace(number)})),
   );
 

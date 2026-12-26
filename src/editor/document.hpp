@@ -42,6 +42,7 @@ public:
     void watchFiles();
     void applyPacks();
     void copyPack(const std::filesystem::path& from);
+    void convertAsset(const std::string& path, const std::filesystem::path& to);
 
     void openInBlender(const Object& object);
     void takeSky(const std::string& stage);

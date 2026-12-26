@@ -184,7 +184,7 @@ void ModelEditor::load(const fs::path& from) {
         return;
     }
     if (kindOfFile(from) != AssetKind::Model && stagekit::lowerExtension(from) != ".bmd") {
-        stagekit::fail("{} is not a .blend, .glb, .gltf or .bmd file", from.filename().string());
+        stagekit::fail("{} is not a model stageforge can read", from.filename().string());
     }
     useSource(
         {opened(),

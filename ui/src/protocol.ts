@@ -837,7 +837,7 @@ export type Command =
   | {type: "saveScript" | "closeScript" | "openScriptOutside"}
   | {type: "addAssets"; folder: string}
   | {type: "addFolder"; parent: string; name: string}
-  | {type: "useAsset" | "showAsset"; path: string}
+  | {type: "useAsset" | "showAsset" | "convertAsset"; path: string}
   | {type: "snap" | "solids" | "paths" | "probes"; on?: boolean}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
