@@ -65,6 +65,7 @@ const ProjectPart& pluginsPart() {
 }
 
 void Plugins::install(const fs::path& from) {
+    stagekit::requireNoLinks(from);
     const stagekit::Plugin plugin = stagekit::readPlugin(from);
     const fs::path folder = level::pluginFolder(root_, plugin.name);
     if (!fs::exists(folder) || !fs::equivalent(from, folder)) {
@@ -97,7 +98,12 @@ void Plugins::watch() {
         return;
     }
     const fs::path folder = download_.get();
-    install(folder);
+    try {
+        install(folder);
+    } catch (const std::exception&) {
+        fs::remove_all(folder);
+        throw;
+    }
     fs::remove_all(folder);
 }
 

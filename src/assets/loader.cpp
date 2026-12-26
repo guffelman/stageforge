@@ -186,6 +186,7 @@ void Loader::makeSound(const std::string& name, const std::optional<SoundEdit>& 
 
 void Loader::copyPack(const fs::path& root, const fs::path& from) {
     queue_.addQuery([this, root, from](unsigned) {
+        stagekit::requireNoLinks(from);
         const std::size_t pictures = stagekit::TexturePack::read(from).size();
         if (pictures == 0) {
             stagekit::fail("{} holds no pictures named like tex1_64x64_0123456789abcdef_14.png",
