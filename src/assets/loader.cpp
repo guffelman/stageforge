@@ -6,10 +6,11 @@
 
 #include "assets/model_list.hpp"
 #include "assets/plant_models.hpp"
-#include "assets/stage_file.hpp"
-#include "scene/game_stage.hpp"
-#include "scene/stage_edits.hpp"
+#include "scene/level.hpp"
 #include "stagekit/import/blender.hpp"
+#include "stagekit/level/game_stage.hpp"
+#include "stagekit/level/stage_edits.hpp"
+#include "stagekit/level/stage_file.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
@@ -54,22 +55,24 @@ void Loader::rebuild(const fs::path& folder, std::vector<Object> models) {
     });
 }
 
-void Loader::buildAdded(const fs::path& folder, std::vector<Object> models, RoomNumbers rooms) {
-    queue_.setStage(
-        [this, folder, models = std::move(models), rooms = std::move(rooms)](unsigned request) {
-            auto added = std::make_shared<const AddedModels>(
-                stageforge::buildAdded(folder, models, rooms, cache_.models));
-            for (const std::string& problem : added->problems) {
-                queue_.send(request, LoadFailed{problem});
-            }
-            queue_.send(request, AddedBuilt{std::move(added)});
-        });
+void Loader::buildAdded(const fs::path& folder, std::vector<Object> models,
+                        level::RoomNumbers rooms) {
+    queue_.setStage([this, folder, models = std::move(models),
+                     rooms = std::move(rooms)](unsigned request) {
+        const level::AddedModels added = level::buildAdded(folder, models, rooms, cache_.models);
+        for (const std::string& problem : added.problems) {
+            queue_.send(request, LoadFailed{problem});
+        }
+        queue_.send(request,
+                    AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added))});
+    });
 }
 
 void Loader::draftModels(const fs::path& folder, std::vector<Object> objects) {
     queue_.setDraft([this, folder, objects = std::move(objects)](unsigned request) {
         for (const Object& object : objects) {
-            queue_.send(request, ModelBuilt{cache_.models.load(folder, object)});
+            queue_.send(request,
+                        ModelBuilt{stagePreviews_.model(cache_.models.load(folder, object))});
         }
     });
 }
@@ -309,13 +312,13 @@ void Loader::listArrivals(const std::string& stage, const fs::path& folder) {
 }
 
 Scene Loader::readScene(const std::string& stage, const fs::path& folder) {
-    if (!isCustomStage(folder)) {
+    if (!level::isCustomStage(folder)) {
         if (!game_) {
             stagekit::fail("reading {} needs the game disc", stage);
         }
-        return withChanges(openStage(game_->disc(), stage), folder);
+        return withChanges(level::openStage(game_->disc(), stage), folder);
     }
-    const std::vector<Object> models = readOwnObjects(folder);
+    const std::vector<Object> models = level::readOwnObjects(folder);
     return withChanges(makeScene(buildStage(folder, models, cache_), models), folder);
 }
 
@@ -358,7 +361,7 @@ void Loader::loadStage(const std::string& stage, unsigned request) {
     stage_ = stage;
     shown_.clear();
     rooms_.clear();
-    const Scene scene = openStage(game_->disc(), stage);
+    const Scene scene = level::openStage(game_->disc(), stage);
     auto offsets = roomOffsets(scene);
     queue_.send(request, scene);
     attempt(request, "Sky", [&] { sendSky(request); });
@@ -381,8 +384,10 @@ void Loader::loadStage(const std::string& stage, unsigned request) {
 
 void Loader::loadCustomStage(const fs::path& folder,
                              const std::optional<std::vector<Object>>& models, unsigned request) {
-    const std::vector<Object> objects = models ? *models : readOwnObjects(folder);
-    const auto stage = std::make_shared<const CustomStage>(buildStage(folder, objects, cache_));
+    const std::vector<Object> objects = models ? *models : level::readOwnObjects(folder);
+    const auto stage =
+        std::make_shared<const level::CustomStage>(level::buildStage(folder, objects, cache_));
+    const auto preview = std::make_shared<const StagePreview>(stagePreviews_.stage(*stage));
     std::optional<Scene> scene;
     if (!models) {
         scene = makeScene(*stage, objects);
@@ -392,7 +397,7 @@ void Loader::loadCustomStage(const fs::path& folder,
     if (scene) {
         shown_.clear();
     }
-    queue_.send(request, StageBuilt{stage, scene});
+    queue_.send(request, StageBuilt{stage, preview, scene});
     for (const std::string& problem : stage->problems) {
         queue_.send(request, LoadFailed{problem});
     }
@@ -443,7 +448,7 @@ void Loader::openDisc(const fs::path& disc) {
         try {
             game_ = std::make_unique<GameData>(disc);
             pieces_ = std::make_unique<PieceSource>(*game_);
-            queue_.announce(StageList{stageNames(game_->disc())});
+            queue_.announce(StageList{level::stageNames(game_->disc())});
             queue_.announce(SoundList{musicOf(game_->disc())});
             readEffects();
             return;

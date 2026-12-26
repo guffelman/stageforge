@@ -5,7 +5,8 @@
 #include <string>
 
 #include "editor/asset_copy.hpp"
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
@@ -44,9 +45,10 @@ void moveInto(ObjectGroup& group, const fs::path& folder) {
     }
     dropOuterLinks(group.objects);
     for (Object& object : group.objects) {
-        if (!object.script.empty() && !isFromPlugin(object.script)) {
-            const std::string text = stagekit::readText(scriptFile(group.folder, object.script));
-            object.script = shareScript(folder, object.script, text);
+        if (!object.script.empty() && !level::isFromPlugin(object.script)) {
+            const std::string text =
+                stagekit::readText(level::scriptFile(group.folder, object.script));
+            object.script = level::shareScript(folder, object.script, text);
         }
         if (object.isModel() && !object.land && fs::path(object.model).is_relative()) {
             object.model = shareModel(stagekit::safePath(group.folder, object.model), folder);

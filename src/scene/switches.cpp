@@ -6,6 +6,7 @@
 #include <set>
 #include <utility>
 
+#include "scene/level.hpp"
 #include "stagekit/game/actor_settings.hpp"
 #include "stagekit/utility/error.hpp"
 
@@ -263,7 +264,7 @@ unsigned SwitchBoard::openWithAll(const Object& target, const std::vector<const 
         }
     }
     if (group.name.empty()) {
-        group.tag = kActorList;
+        group.tag = level::kActorList;
         group.name = kGroup;
         group.params = kGroupParams;
         group.angle = kGroupAngle;

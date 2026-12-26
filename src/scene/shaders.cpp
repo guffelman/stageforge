@@ -7,7 +7,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -55,7 +55,7 @@ Shader findShader(const fs::path& root, const std::string& name) {
 
 Shader createShader(const fs::path& root, const std::string& title, std::string_view text) {
     const std::vector<Shader> shaders = shadersIn(root);
-    const std::string base = plainName(title, "shader");
+    const std::string base = stagekit::plainName(title, "shader");
     std::string name = base;
     for (int number = 2; std::ranges::count(shaders, name, &Shader::name) > 0; ++number) {
         name = std::format("{}_{}", base, number);

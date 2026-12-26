@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 #include "scene/wind.hpp"
 
 namespace stageforge {

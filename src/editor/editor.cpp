@@ -4,7 +4,8 @@
 #include <format>
 #include <utility>
 
-#include "scene/stage_light.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/stage_light.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/overloaded.hpp"
 
@@ -16,8 +17,8 @@ constexpr float kModelPitch = -0.12F;
 
 }  // namespace
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
-               std::filesystem::path previews, Animations::Play play)
+Editor::Editor(Loader& loader, const ActorModels& actorModels, level::Project projects,
+               PiecePaths pieces, std::filesystem::path previews, Animations::Play play)
     : loader_(loader),
       actorModels_(actorModels),
       document_(loader, std::move(projects), std::move(previews), std::move(play)),
@@ -55,7 +56,7 @@ void Editor::setMode(Mode mode) {
     mode_ = mode;
 }
 
-void Editor::openProject(Project projects) {
+void Editor::openProject(level::Project projects) {
     keepView();
     arriving_.reset();
     setMode(Mode::Edit);
@@ -100,7 +101,7 @@ void Editor::open(const std::string& stage) {
 }
 
 void Editor::follow(const stagekit::ExitRecord& exit) {
-    const Arrival arrival{exit.room, exit.spawn};
+    const level::Arrival arrival{exit.room, exit.spawn};
     if (exit.stage == scene().stage()) {
         navigator_.goToArrival(arrival);
         return;
@@ -247,7 +248,7 @@ void Editor::setCustomStage(const StageBuilt& built) {
         setScene(*built.scene);
     }
     document_.setCustomStage(built);
-    view_.setCustomStage(*built.stage);
+    view_.setCustomStage(*built.stage, *built.preview);
 }
 
 void Editor::addActor(const ActorData& actor) {

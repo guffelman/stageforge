@@ -35,20 +35,20 @@ void ScriptEditor::save() {
     if (!unsaved()) {
         return;
     }
-    if (fileTime(script_->file) != script_->changed) {
+    if (stagekit::fileTime(script_->file) != script_->changed) {
         stagekit::fail("{} was changed by another program too. Close it here to keep that version",
                        script_->file.filename().string());
     }
     stagekit::replaceText(script_->file, script_->text);
     script_->saved = script_->text;
-    script_->changed = fileTime(script_->file);
+    script_->changed = stagekit::fileTime(script_->file);
 }
 
 void ScriptEditor::watch() {
     if (!script_ || unsaved()) {
         return;
     }
-    const FileTime now = fileTime(script_->file);
+    const stagekit::FileTime now = stagekit::fileTime(script_->file);
     if (!now) {
         close();
     } else if (now != script_->changed) {
@@ -59,7 +59,7 @@ void ScriptEditor::watch() {
 void ScriptEditor::read() {
     script_->saved = stagekit::readText(script_->file);
     script_->text = script_->saved;
-    script_->changed = fileTime(script_->file);
+    script_->changed = stagekit::fileTime(script_->file);
     ++revision_;
     ++edits_;
 }

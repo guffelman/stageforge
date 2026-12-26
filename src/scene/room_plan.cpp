@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 
-#include "scene/angles.hpp"
 #include "scene/hit.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
 
 namespace stageforge {
 namespace {
@@ -13,15 +13,11 @@ namespace {
 using stagekit::Matrix;
 using stagekit::Vec3;
 using stagekit::shapes::DoorSize;
-using stagekit::shapes::Doorway;
 using stagekit::shapes::kSides;
 using stagekit::shapes::kWallDepth;
 using stagekit::shapes::WallFrame;
 
-constexpr std::string_view kDoorwayModel = "doorway";
-constexpr DoorSize kDoorwaySize{300, 340};
 constexpr float kReach = 250;
-constexpr float kTouch = 45;
 constexpr float kLevel = 120;
 constexpr float kFlat = 5;
 constexpr float kParallel = 0.99F;
@@ -33,12 +29,6 @@ struct Wall {
     Vec3 right;
     float width = 0;
 };
-
-Matrix frameOf(const Object& object) {
-    stagekit::Placement place = object.placement();
-    place.scale = {1, 1, 1};
-    return place.matrix();
-}
 
 std::vector<Wall> wallsOf(const Object& room) {
     const Matrix frame = frameOf(room);
@@ -86,8 +76,8 @@ Object doorInWall(Object door, const DoorSize& size, const std::vector<const Obj
             if (height < kLevel) {
                 placed.position.y = room->position.y;
             }
-            const bool facesOut = dot(facingOf(door.angle[1]), wall.outward) > 0;
-            placed.angle[1] = headingOf(wall.outward * (facesOut ? 1.0F : -1.0F));
+            const bool facesOut = dot(level::facingOf(door.angle[1]), wall.outward) > 0;
+            placed.angle[1] = level::headingOf(wall.outward * (facesOut ? 1.0F : -1.0F));
             nearest.offer(std::abs(shift), placed);
         }
     }
@@ -108,7 +98,7 @@ std::vector<Opening> openingsOf(const std::vector<const Object*>& others) {
                 out.push_back({wall, false});
             }
         } else if (const auto size = doorSize(*other)) {
-            const Vec3 facing = facingOf(other->angle[1]);
+            const Vec3 facing = level::facingOf(other->angle[1]);
             const Vec3 right = cross(facing, {0, 1, 0});
             out.push_back({{other->position, facing, right, size->width}, true});
             out.push_back({{other->position, facing * -1.0F, right, size->width}, true});
@@ -158,49 +148,10 @@ bool isTaken(const Vec3& place, const Object& near, const Scene& scene) {
 }
 
 NextRoom behind(const Vec3& door, const Vec3& way, const Vec3& size) {
-    return {door + way * (kWallDepth + size.z / 2), door, headingOf(way * -1.0F)};
+    return {door + way * (kWallDepth + size.z / 2), door, level::headingOf(way * -1.0F)};
 }
 
 }  // namespace
-
-Vec3 roomSize(const Object& room) {
-    return {kPlainRoom.x * room.scale.x, kPlainRoom.y * room.scale.y, kPlainRoom.z * room.scale.z};
-}
-
-std::optional<DoorSize> doorSize(const Object& object) {
-    if (!object.isModel()) {
-        return stagekit::shapes::doorSize(object.name);
-    }
-    if (!std::filesystem::path(object.model).stem().string().ends_with(kDoorwayModel)) {
-        return std::nullopt;
-    }
-    return DoorSize{kDoorwaySize.width * object.scale.x, kDoorwaySize.height * object.scale.y};
-}
-
-std::vector<Doorway> doorwaysOf(const Object& room, const Scene& scene) {
-    const Matrix inside = frameOf(room).inverse();
-    const Vec3 size = roomSize(room);
-    std::vector<Doorway> out;
-    for (const Object* door : othersOf(room, scene, {})) {
-        const auto opening = doorSize(*door);
-        if (!opening) {
-            continue;
-        }
-        const Vec3 at = inside.point(door->position);
-        const Vec3 facing = inside.direction(facingOf(door->angle[1]));
-        for (const auto side : kSides) {
-            const WallFrame wall = stagekit::shapes::wallFrame(side, size);
-            const float depth = dot(at, wall.outward) - wall.distance;
-            const float along = dot(at, wall.right);
-            if (std::abs(depth - kWallDepth) < kTouch && std::abs(along) < wall.width / 2 &&
-                std::abs(dot(facing, wall.outward)) > kParallel && at.y > -kFlat && at.y < size.y) {
-                out.push_back(
-                    {side, along, at.y < kFlat ? 0 : at.y, opening->width, opening->height});
-            }
-        }
-    }
-    return out;
-}
 
 unsigned freeRoomNumber(const Scene& scene, const std::vector<Object>& added) {
     unsigned last = 0;
@@ -232,7 +183,7 @@ std::vector<ObjectId> insideRoom(const Object& room, const Scene& scene) {
 }
 
 NextRoom behindDoor(const Object& door, const Vec3& size, const Scene& scene) {
-    const Vec3 back = facingOf(door.angle[1]) * -1.0F;
+    const Vec3 back = level::facingOf(door.angle[1]) * -1.0F;
     const NextRoom out = behind(door.position, back, size);
     return isTaken(out.room, door, scene) ? behind(door.position, back * -1.0F, size) : out;
 }

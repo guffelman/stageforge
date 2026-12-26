@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-#include "utility/file_time.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -17,7 +17,7 @@ struct OpenScript {
     std::filesystem::path file;
     std::string saved;
     std::string text;
-    FileTime changed;
+    stagekit::FileTime changed;
 };
 
 class ScriptEditor {

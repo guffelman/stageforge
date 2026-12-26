@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <string_view>
 
-#include "editor/project_info.hpp"
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/project_info.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -43,7 +43,7 @@ float readHour(const std::string& text) {
 
 unsigned readLayer(const std::string& text) {
     const unsigned long layer = std::stoul(text);
-    if (layer >= kLayers.size()) {
+    if (layer >= level::kLayers.size()) {
         throw std::out_of_range("layer");
     }
     return static_cast<unsigned>(layer);
@@ -79,7 +79,8 @@ Options Options::parse(std::span<char*> arguments) {
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view name = arguments[index];
         if (!name.starts_with("--")) {
-            const bool isProject = std::filesystem::path(name).extension() == kProjectExtension;
+            const bool isProject =
+                std::filesystem::path(name).extension() == level::kProjectExtension;
             (isProject ? out.projects : out.disc) = name;
             continue;
         }

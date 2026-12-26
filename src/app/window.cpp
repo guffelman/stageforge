@@ -6,7 +6,8 @@
 #include <utility>
 
 #include "platform/shader_check.hpp"
-#include "scene/light_json.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/light_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
 #include "utility/overloaded.hpp"
@@ -102,21 +103,21 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     }
 }
 
-Project Window::firstProject(const std::filesystem::path& program,
-                             const std::filesystem::path& unnamed) {
+level::Project Window::firstProject(const std::filesystem::path& program,
+                                    const std::filesystem::path& unnamed) {
     const std::filesystem::path shapes = program / "data/shapes";
-    const StageLight light = readFirstLight(program / "data/skies.json");
+    const StageLight light = level::readFirstLight(program / "data/skies.json");
     if (!options_.projects.empty()) {
-        return Project(options_.projects, shapes, light);
+        return level::Project(options_.projects, shapes, light);
     }
     try {
-        Project project(unnamed, shapes, light);
+        level::Project project(unnamed, shapes, light);
         (void)readProjectEdits(project.root());
         return project;
     } catch (const std::exception& error) {
         projectProblem_ = error.what();
     }
-    return Project(freeName(unnamed), shapes, light);
+    return level::Project(freeName(unnamed), shapes, light);
 }
 
 Window::~Window() {

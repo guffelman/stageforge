@@ -4,8 +4,9 @@
 #include <cmath>
 #include <utility>
 
-#include "scene/exits.hpp"
+#include "scene/level.hpp"
 #include "scene/plants.hpp"
+#include "stagekit/level/exits.hpp"
 
 namespace stageforge {
 namespace {
@@ -49,7 +50,7 @@ std::int16_t turnBetween(std::int16_t from, std::int16_t to) {
 
 Object toObject(const LiveActor& actor) {
     Object out;
-    out.tag = kActorList;
+    out.tag = level::kActorList;
     out.name = actor.name;
     out.params = actor.params;
     out.position = actor.position;
@@ -132,7 +133,7 @@ std::uint32_t LiveActors::liveId(ObjectId id) const {
 }
 
 bool LiveActors::isLoaded(const Object& object) const {
-    const auto layer = layerOf(object.tag);
+    const auto layer = level::layerOf(object.tag);
     return isActor(object) && (!layer || static_cast<int>(*layer) == link_.game().layer);
 }
 
@@ -354,9 +355,9 @@ void LiveActors::applyLive() {
 void LiveActors::settle(Entry& entry, const LiveActor& actor) {
     Object& object = entry.sent;
     if (!object.saved) {
-        object.saved = SavedPlace{object.position, object.angle, {}};
+        object.saved = level::SavedPlace{object.position, object.angle, {}};
     }
-    SavedPlace& saved = *object.saved;
+    level::SavedPlace& saved = *object.saved;
     if (!entry.settled) {
         entry.turnOffset = turnBetween(saved.angle[1], actor.angle[1]);
         entry.walked = entry.walked ||

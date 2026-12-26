@@ -3,9 +3,10 @@
 #include <cmath>
 #include <utility>
 
-#include "scene/angles.hpp"
 #include "scene/hit.hpp"
-#include "scene/layout_patch.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/layout_patch.hpp"
 
 namespace stageforge {
 namespace {
@@ -59,12 +60,13 @@ std::vector<Object> Drag::turned(const Ray& ray, bool snapping) const {
     const Vec3 degrees = first().placement().degrees;
     if (handle_ != Handle::Y) {
         const Vec3 after = rotate(degrees, handle_, snapping ? snap(turn, kTurnStep) : turn);
-        out.front().angle = {toAngle(after.x), toAngle(after.y), toAngle(after.z)};
+        out.front().angle = {level::toAngle(after.x), level::toAngle(after.y),
+                             level::toAngle(after.z)};
         return out;
     }
     const float by = snapping ? snap(degrees.y + turn, kTurnStep) - degrees.y : turn;
     for (Object& object : out) {
-        object.angle[1] = toAngle(object.placement().degrees.y + by);
+        object.angle[1] = level::toAngle(object.placement().degrees.y + by);
         if (isGroup()) {
             object.position = gizmo_.center + rotateY(object.position - gizmo_.center, by);
         }
@@ -92,7 +94,7 @@ Object Drag::resized(Object object, float ratio, bool snapping) const {
         if (handle_ != Handle::Center && handle_ != axis) {
             return size;
         }
-        return snapping ? snap(size * ratio, kScaleStep) : size * ratio;
+        return snapping ? snap(size * ratio, level::kScaleStep) : size * ratio;
     };
     const Vec3& size = object.scale;
     object.scale = fitScale(

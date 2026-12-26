@@ -6,7 +6,7 @@
 
 #include "editor/navigator.hpp"
 #include "stagekit/link/game_link.hpp"
-#include "utility/names.hpp"
+#include "stagekit/utility/names.hpp"
 
 namespace stageforge {
 
@@ -14,7 +14,7 @@ enum class CameraMode { Free, Follow, Game, Steer };
 inline constexpr std::array<std::string_view, 4> kCameraModeNames{"free", "follow", "game",
                                                                   "steer"};
 [[nodiscard]] inline CameraMode readCameraMode(std::string_view name) {
-    return fromName<CameraMode>(kCameraModeNames, "camera", name);
+    return stagekit::fromName<CameraMode>(kCameraModeNames, "camera", name);
 }
 [[nodiscard]] constexpr std::string_view nameOf(CameraMode value) {
     return kCameraModeNames[static_cast<std::size_t>(value)];

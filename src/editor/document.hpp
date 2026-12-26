@@ -8,25 +8,26 @@
 
 #include "assets/loader.hpp"
 #include "editor/animations.hpp"
-#include "editor/project.hpp"
 #include "editor/project_contents.hpp"
 #include "editor/project_files.hpp"
 #include "editor/script_editor.hpp"
 #include "editor/stage_builder.hpp"
 #include "editor/undo_log.hpp"
 #include "scene/history.hpp"
-#include "scene/stage_edits.hpp"
+#include "scene/level.hpp"
 #include "stagekit/framework/framework.hpp"
+#include "stagekit/level/project.hpp"
+#include "stagekit/level/stage_edits.hpp"
 
 namespace stageforge {
 
 class Document {
 public:
-    Document(Loader& loader, Project projects, std::filesystem::path previews,
+    Document(Loader& loader, level::Project projects, std::filesystem::path previews,
              Animations::Play play);
 
     void open(const std::string& stage);
-    void setProject(Project projects);
+    void setProject(level::Project projects);
     void setMod(const stagekit::ModInfo& mod, const stagekit::IFramework& framework);
     void leaveOut(const stagekit::IFramework& framework);
     void setScene(Scene scene);
@@ -90,10 +91,10 @@ public:
     [[nodiscard]] const Scene& original() const { return original_; }
     [[nodiscard]] const History& history() const { return history_; }
     [[nodiscard]] std::filesystem::path folder() const { return project_.folder(scene_.stage()); }
-    [[nodiscard]] const Project& project() const { return project_; }
+    [[nodiscard]] const level::Project& project() const { return project_; }
     [[nodiscard]] std::filesystem::path modFolder() const { return project_.modFolder(); }
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
-    [[nodiscard]] std::shared_ptr<const CustomStage> customStage() const {
+    [[nodiscard]] std::shared_ptr<const level::CustomStage> customStage() const {
         return builder_.stage();
     }
     [[nodiscard]] bool isCustom() const { return builder_.isCustom(); }
@@ -108,7 +109,9 @@ public:
     [[nodiscard]] std::size_t roomFile(std::optional<unsigned> room) const;
 
 private:
-    [[nodiscard]] std::filesystem::path editsFile() const { return folder() / kStageEditsFile; }
+    [[nodiscard]] std::filesystem::path editsFile() const {
+        return folder() / level::kStageEditsFile;
+    }
     [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
     stagekit::Mod writeMod(const stagekit::IFramework& framework) const;
     [[nodiscard]] stagekit::Mod projectMod() const;
@@ -125,7 +128,7 @@ private:
     void changed();
 
     Loader& loader_;
-    Project project_;
+    level::Project project_;
     Scene original_;
     Scene scene_;
     History history_;

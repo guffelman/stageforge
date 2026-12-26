@@ -4,8 +4,9 @@
 #include <optional>
 #include <vector>
 
-#include "scene/swaps.hpp"
+#include "scene/level.hpp"
 #include "stagekit/game/disc.hpp"
+#include "stagekit/level/swaps.hpp"
 
 namespace stageforge {
 

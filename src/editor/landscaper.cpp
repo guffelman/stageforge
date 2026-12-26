@@ -4,8 +4,9 @@
 #include <cmath>
 #include <memory>
 
-#include "scene/angles.hpp"
-#include "scene/layout_patch.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/layout_patch.hpp"
 #include "stagekit/stage/ready_pieces.hpp"
 #include "stagekit/utility/error.hpp"
 
@@ -63,10 +64,10 @@ std::vector<Object> plantsAt(const ReadyPlant& plant, const std::vector<stagekit
     for (const stagekit::Placement& spot : spots) {
         Object& object = out.emplace_back();
         object.name = actor.name;
-        object.tag = everyLayerList(actor.list);
+        object.tag = level::everyLayerList(actor.list);
         object.params = actor.params;
         object.angle = actor.angle;
-        object.angle[1] = toAngle(spot.degrees.y);
+        object.angle[1] = level::toAngle(spot.degrees.y);
         object.position = spot.position;
         object.file = file;
     }

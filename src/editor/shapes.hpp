@@ -3,7 +3,8 @@
 #include <array>
 #include <string_view>
 
-#include "scene/model_use.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/model_use.hpp"
 
 namespace stageforge {
 

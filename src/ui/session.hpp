@@ -7,6 +7,7 @@
 #include "editor/live_mod.hpp"
 #include "editor/recent_projects.hpp"
 #include "play/playtest.hpp"
+#include "scene/level.hpp"
 #include "ui/ui_feed.hpp"
 
 namespace stageforge {
@@ -37,7 +38,7 @@ public:
     void tellProblems();
 
 private:
-    void use(Project project);
+    void use(level::Project project);
 
     Editor& editor_;
     Playtest& playtest_;

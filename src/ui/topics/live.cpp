@@ -1,6 +1,6 @@
 #include "ui/topics/topics.hpp"
 
-#include "utility/option_value.hpp"
+#include "stagekit/utility/option_json.hpp"
 
 namespace stageforge {
 namespace {
@@ -45,7 +45,8 @@ json scriptsMessage(const stagekit::LiveGame& game) {
         for (const auto& [name, values] : game.scripts->list) {
             json shown = json::array();
             for (const auto& [key, value, fixed] : values) {
-                shown.push_back({{"name", key}, {"value", optionToJson(value)}, {"fixed", fixed}});
+                shown.push_back(
+                    {{"name", key}, {"value", stagekit::optionToJson(value)}, {"fixed", fixed}});
             }
             scripts.push_back({{"name", name}, {"values", std::move(shown)}});
         }
@@ -125,7 +126,7 @@ void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live) {
     ui.commands.add("setLiveValue", [&](const json& in) {
         playtest.link().setScriptValue(
             in.at("id").get<std::uint32_t>(), in.at("script").get<std::string>(),
-            in.at("name").get<std::string>(), readOptionValue(in.at("value")));
+            in.at("name").get<std::string>(), stagekit::readOptionValue(in.at("value")));
     });
     ui.commands.add("profile",
                     [&](const json& in) { playtest.link().profile(in.at("on").get<bool>()); });

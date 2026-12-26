@@ -3,13 +3,13 @@
 #include <cstdint>
 #include <vector>
 
-#include "scene/land.hpp"
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/land.hpp"
 
 namespace stageforge {
 
 struct Planting {
-    std::vector<Paint> grounds;
+    std::vector<level::Paint> grounds;
     float spacing = 500;
     std::size_t most = 0;
     std::uint32_t seed = 1;

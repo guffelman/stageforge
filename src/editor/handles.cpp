@@ -5,9 +5,10 @@
 #include <set>
 #include <utility>
 
-#include "scene/angles.hpp"
-#include "scene/layout_patch.hpp"
+#include "scene/level.hpp"
 #include "scene/room_plan.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/layout_patch.hpp"
 
 namespace stageforge {
 namespace {
@@ -20,7 +21,7 @@ constexpr float kMinSize = 20;
 std::optional<Gizmo> Handles::gizmo() const {
     const std::vector<const Object*> objects = selection_.objects();
     const bool fits = std::ranges::none_of(objects, [&](const Object* object) {
-        return object->isFixed() || (tool_ == Tool::Scale && !hasScale(object->tag));
+        return object->isFixed() || (tool_ == Tool::Scale && !level::hasScale(object->tag));
     });
     if (objects.empty() || !fits) {
         return std::nullopt;

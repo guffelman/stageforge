@@ -18,6 +18,7 @@
 #include "render/frame_pace.hpp"
 #include "render/graphics.hpp"
 #include "render/viewport.hpp"
+#include "scene/level.hpp"
 #include "ui/ui.hpp"
 
 namespace stageforge {
@@ -52,8 +53,8 @@ private:
     void checkFiles();
     void receive();
     void receive(LoadEvent event);
-    [[nodiscard]] Project firstProject(const std::filesystem::path& program,
-                                       const std::filesystem::path& unnamed);
+    [[nodiscard]] level::Project firstProject(const std::filesystem::path& program,
+                                              const std::filesystem::path& unnamed);
     void openFirstStage();
     void openClip(const ClipImported& clip);
     void openSource(const SourceMade& made);

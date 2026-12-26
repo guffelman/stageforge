@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
+#include "scene/level.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
@@ -32,7 +33,7 @@ RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) {
     }
 }
 
-void RecentProjects::note(const Project& project) {
+void RecentProjects::note(const level::Project& project) {
     const fs::path& path = project.isSaved() ? project.file() : project.root();
     if (!paths_.empty() && paths_.front() == path) {
         return;

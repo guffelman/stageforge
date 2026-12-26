@@ -38,7 +38,7 @@ void Animations::open(fs::path folder, Swaps swaps) {
 void Animations::load(const GameFile& clip) {
     const Swap& swap = swaps_.at(clip);
     if (!swap.source.starts_with(kGameSource)) {
-        watched_[clip] = fileTime(fileOf(swap));
+        watched_[clip] = stagekit::fileTime(fileOf(swap));
     }
     if (loader_.hasGame()) {
         loader_.ask(kClips, [clip, swap, folder = folder_](const GameWork& work) {
@@ -250,7 +250,7 @@ std::optional<fs::path> Animations::edit(const std::string& key) {
 
 void Animations::watch() {
     for (const auto& [clip, seen] : watched_) {
-        const auto now = fileTime(fileOf(swaps_.at(clip)));
+        const auto now = stagekit::fileTime(fileOf(swaps_.at(clip)));
         if (now && now != seen) {
             load(clip);
             return;

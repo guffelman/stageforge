@@ -2,7 +2,7 @@
 
 #include "stagekit/import/scene.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -17,7 +17,7 @@ void replaceFile(const fs::path& from, const fs::path& to) {
 }  // namespace
 
 std::string copyIn(const fs::path& root, const std::string& name, const fs::path& from) {
-    const std::string source = name + lowerExtension(from);
+    const std::string source = name + stagekit::lowerExtension(from);
     const fs::path target = root / source;
     if (fs::exists(target) && fs::equivalent(from, target)) {
         return source;

@@ -3,7 +3,8 @@
 #include <filesystem>
 #include <vector>
 
-#include "editor/project.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/project.hpp"
 
 namespace stageforge {
 
@@ -11,7 +12,7 @@ class RecentProjects {
 public:
     explicit RecentProjects(std::filesystem::path file);
 
-    void note(const Project& project);
+    void note(const level::Project& project);
 
     [[nodiscard]] const std::vector<std::filesystem::path>& paths() const { return paths_; }
 

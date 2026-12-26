@@ -11,7 +11,7 @@
 
 #include "scene/texture_packs.hpp"
 #include "stagekit/framework/script_info.hpp"
-#include "utility/file_time.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -32,7 +32,7 @@ struct AssetFile {
 struct ScriptFile {
     std::string stage;
     std::string name;
-    FileTime changed;
+    stagekit::FileTime changed;
     stagekit::ScriptInfo info;
     bool operator==(const ScriptFile&) const = default;
 };
@@ -40,7 +40,7 @@ struct ScriptFile {
 struct ShaderFile {
     std::string name;
     bool on = true;
-    FileTime changed;
+    stagekit::FileTime changed;
     std::string text;
     std::string problem;
     bool operator==(const ShaderFile&) const = default;
@@ -83,7 +83,7 @@ private:
         std::vector<ShaderFile> shaders;
         std::vector<PackEntry> packs;
         std::vector<std::string> prefabs;
-        std::map<std::filesystem::path, FileTime> pluginFiles;
+        std::map<std::filesystem::path, stagekit::FileTime> pluginFiles;
         bool operator==(const Found&) const = default;
     };
 

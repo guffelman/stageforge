@@ -4,15 +4,16 @@
 #include <optional>
 #include <vector>
 
-#include "editor/project.hpp"
 #include "editor/script_editor.hpp"
+#include "scene/level.hpp"
 #include "stagekit/framework/script_guide.hpp"
+#include "stagekit/level/project.hpp"
 
 namespace stageforge {
 
 class ScriptCheck {
 public:
-    ScriptCheck(const ScriptEditor& editor, const Project& project)
+    ScriptCheck(const ScriptEditor& editor, const level::Project& project)
         : editor_(editor), project_(project) {}
 
     void update();
@@ -26,7 +27,7 @@ private:
     [[nodiscard]] stagekit::ScriptGuide& guide();
 
     const ScriptEditor& editor_;
-    const Project& project_;
+    const level::Project& project_;
     std::optional<stagekit::ScriptGuide> guide_;
     std::vector<stagekit::ScriptProblem> problems_;
     Clock::time_point edited_;

@@ -10,7 +10,7 @@
 
 #include "scene/model_edit.hpp"
 #include "stagekit/game/game_data.hpp"
-#include "utility/file_time.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -33,7 +33,7 @@ private:
     };
     struct Applied {
         ModelEdit edit;
-        std::vector<FileTime> times;
+        std::vector<stagekit::FileTime> times;
         bool operator==(const Applied&) const = default;
     };
 
@@ -45,7 +45,7 @@ private:
     std::map<GameFile, Applied> applied_;
 };
 
-[[nodiscard]] std::vector<FileTime> fileTimes(const std::filesystem::path& root,
-                                              const ModelEdit& edit);
+[[nodiscard]] std::vector<stagekit::FileTime> fileTimes(const std::filesystem::path& root,
+                                                        const ModelEdit& edit);
 
 }  // namespace stageforge

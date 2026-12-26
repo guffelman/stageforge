@@ -8,20 +8,20 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
-#include "assets/added_models.hpp"
 #include "assets/clips.hpp"
-#include "assets/custom_stage.hpp"
 #include "assets/edited_files.hpp"
 #include "assets/model_build.hpp"
 #include "assets/piece_source.hpp"
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
 #include "assets/sound_build.hpp"
+#include "assets/stage_preview.hpp"
 #include "scene/actor_catalogue.hpp"
-#include "scene/exits.hpp"
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 #include "scene/texture_packs.hpp"
 #include "stagekit/framework/item_looks.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/stage_light.hpp"
 #include "stagekit/stage/effects.hpp"
 #include "stagekit/stage/talk.hpp"
 
@@ -37,11 +37,12 @@ struct ActorList {
     std::vector<ActorEntry> actors;
 };
 struct StageBuilt {
-    std::shared_ptr<const CustomStage> stage;
+    std::shared_ptr<const level::CustomStage> stage;
+    std::shared_ptr<const StagePreview> preview;
     std::optional<Scene> scene;
 };
 struct AddedBuilt {
-    std::shared_ptr<const AddedModels> added;
+    std::shared_ptr<const AddedPreview> added;
 };
 struct ClipList {
     std::string key;
@@ -61,7 +62,7 @@ struct ClipImported {
 };
 struct ArrivalList {
     std::string stage;
-    std::vector<Arrival> arrivals;
+    std::vector<level::Arrival> arrivals;
 };
 struct ModelList {
     std::vector<GameFile> files;
@@ -81,7 +82,7 @@ struct OwnBlendReady {
     std::filesystem::path file;
 };
 struct ModelBuilt {
-    std::shared_ptr<const CustomModel> model;
+    std::shared_ptr<const ModelPreview> model;
 };
 struct SkyTaken {
     StageLight light;

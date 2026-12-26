@@ -9,7 +9,7 @@
 
 #include "editor/part_editor.hpp"
 #include "stagekit/stage/own_effects.hpp"
-#include "utility/file_time.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -30,7 +30,7 @@ public:
 private:
     struct Seen {
         unsigned revision = 0;
-        std::set<std::pair<std::filesystem::path, FileTime>> pictures;
+        std::set<std::pair<std::filesystem::path, stagekit::FileTime>> pictures;
         bool operator==(const Seen&) const = default;
     };
 

@@ -1,3 +1,4 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
 #include "ui/open_file.hpp"
@@ -17,7 +18,7 @@ const FileChoice kProjectFolder{"projectFolder", Dialog::OpenFolder};
 const FileChoice kNewProject{"newProject", Dialog::Save, kProjects, kProjectType};
 const FileChoice kProjectCopy{"projectCopy", Dialog::Save, kProjects, kProjectType};
 
-json projectMessage(const Project& project) {
+json projectMessage(const level::Project& project) {
     const stagekit::ModInfo& mod = project.info().mod;
     return {{"type", "project"},
             {"name", mod.name},

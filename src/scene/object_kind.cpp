@@ -3,19 +3,20 @@
 #include <algorithm>
 #include <utility>
 
-#include "scene/exits.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/exits.hpp"
 
 namespace stageforge {
 namespace {
 
 constexpr std::array<std::pair<std::string_view, ObjectKind>, 12> kLists{{
-    {kSpawnList, ObjectKind::Spawn},
-    {kModelList, ObjectKind::Model},
-    {kExitList, ObjectKind::NumberedExit},
-    {kLightList, ObjectKind::Light},
-    {kLampList, ObjectKind::Lamp},
-    {kRoomPointList, ObjectKind::PathPoint},
-    {kStagePointList, ObjectKind::PathPoint},
+    {level::kSpawnList, ObjectKind::Spawn},
+    {level::kModelList, ObjectKind::Model},
+    {level::kExitList, ObjectKind::NumberedExit},
+    {level::kLightList, ObjectKind::Light},
+    {level::kLampList, ObjectKind::Lamp},
+    {level::kRoomPointList, ObjectKind::PathPoint},
+    {level::kStagePointList, ObjectKind::PathPoint},
     {"TRE", ObjectKind::Chest},
     {"Doo", ObjectKind::Door},
     {"TGDR", ObjectKind::Door},

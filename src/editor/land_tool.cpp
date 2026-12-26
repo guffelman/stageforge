@@ -6,9 +6,11 @@
 #include <numbers>
 #include <utility>
 
-#include "assets/land_file.hpp"
 #include "editor/gizmo.hpp"
 #include "scene/hit.hpp"
+#include "scene/land_hit.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/land_file.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -31,7 +33,7 @@ bool LandTool::hasLand() const {
 
 void LandTool::addLand() {
     document_.requireOpen();
-    Object land = newLand();
+    Object land = level::newLand();
     land.file = document_.roomFile(std::nullopt);
     for (const auto& [id, object] : document_.scene().objects()) {
         if (object.land) {
@@ -48,7 +50,7 @@ std::optional<LandTool::Cursor> LandTool::find(const Ray& ray) const {
             continue;
         }
         const Ray local = ray.inside(object.placement().matrix());
-        if (const auto distance = object.land->hit(local)) {
+        if (const auto distance = hitLand(*object.land, local)) {
             nearest.offer(distance, {id, local.at(*distance)});
         }
     }

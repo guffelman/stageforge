@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <iterator>
 
+#include "scene/level.hpp"
 #include "stagekit/formats/layout.hpp"
+#include "stagekit/level/sky_files.hpp"
 #include "stagekit/stage/light_records.hpp"
 
 namespace stageforge {
@@ -129,27 +131,8 @@ std::vector<RoomLamp> readLamps(const stagekit::Bytes& records) {
     return out;
 }
 
-std::set<unsigned> outdoorRooms(const stagekit::Bytes& data, const Layout& layout,
-                                std::string_view stage) {
-    const auto* table = layout.find("RTBL");
-    if (table == nullptr || stage.starts_with("D_MN07") || stage.starts_with("D_MN09") ||
-        stage == "F_SP200") {
-        return {};
-    }
-    std::set<unsigned> out;
-    for (unsigned room = 0; room < table->count; ++room) {
-        const std::size_t entry = Reader(table->data).at<std::uint32_t>(room * 4);
-        if ((Reader(data).at<std::uint8_t>(entry + 2) & stagekit::records::kSkyShown) != 0) {
-            out.insert(room);
-        }
-    }
-    return out;
-}
-
-void readStage(const stagekit::Bytes& data, const std::string& stage, unsigned layer,
-               Environment& out) {
+void readStage(const stagekit::Bytes& data, unsigned layer, Environment& out) {
     const Layout layout = Layout::read(data);
-    out.outdoor = outdoorRooms(data, layout, stage);
     out.layers['0'] = readLayer(layout, '0');
     const auto* chunk = layout.find("EVLY");
     if (chunk == nullptr) {
@@ -157,8 +140,8 @@ void readStage(const stagekit::Bytes& data, const std::string& stage, unsigned l
     }
     const Reader in(chunk->data);
     for (std::size_t room = 0; room < chunk->count; ++room) {
-        const std::size_t index = in.at<std::uint8_t>(room * kLayers.size() + layer);
-        const char name = index < kLayers.size() ? kLayers[index] : '0';
+        const std::size_t index = in.at<std::uint8_t>(room * level::kLayers.size() + layer);
+        const char name = index < level::kLayers.size() ? level::kLayers[index] : '0';
         out.roomLayers.push_back(name);
         if (!out.layers.contains(name)) {
             out.layers[name] = readLayer(layout, name);
@@ -182,14 +165,15 @@ std::vector<RoomLamp> roomLamps(const std::vector<stagekit::Lamp>& lamps) {
 
 Environment readEnvironment(const Scene& scene, unsigned layer) {
     Environment out;
+    out.outdoor = outdoorRooms(scene);
     for (const LayoutFile& file : scene.files()) {
         if (!file.room) {
-            readStage(file.original, scene.stage(), layer, out);
+            readStage(file.original, layer, out);
             continue;
         }
         const Layout room = Layout::read(file.original);
         out.settings[*file.room] = readSettings(room);
-        if (const auto* lamps = room.find(std::string("LGT") + kLayers[layer])) {
+        if (const auto* lamps = room.find(std::string("LGT") + level::kLayers[layer])) {
             out.lamps[*file.room] = readLamps(lamps->data);
         }
     }

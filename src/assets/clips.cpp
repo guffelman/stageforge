@@ -11,7 +11,7 @@
 #include "stagekit/import/motion.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -69,7 +69,7 @@ std::string copyIn(const fs::path& file, const std::string& stem, const fs::path
 }  // namespace
 
 std::vector<std::string> motionNames(const fs::path& file) {
-    const std::string type = lowerExtension(file);
+    const std::string type = stagekit::lowerExtension(file);
     if (type != ".glb" && type != ".gltf") {
         return {};
     }
@@ -77,7 +77,7 @@ std::vector<std::string> motionNames(const fs::path& file) {
 }
 
 std::string importFile(const fs::path& file, const fs::path& folder) {
-    const std::string type = lowerExtension(file);
+    const std::string type = stagekit::lowerExtension(file);
     if (needsConverting(type)) {
         const stagekit::TemporaryFolder temporary;
         const fs::path converted = temporary.path() / "motion.glb";
@@ -91,7 +91,7 @@ std::string importFile(const fs::path& file, const fs::path& folder) {
     if (type == ".glb" || type == ".bck") {
         return copyIn(file, file.stem().string(), folder);
     }
-    return localPath(fs::absolute(file).generic_string());
+    return stagekit::localPath(fs::absolute(file).generic_string());
 }
 
 GameFile bodyFile(const ActorModel& model, const std::string& stage) {
@@ -139,7 +139,7 @@ stagekit::JointAnimation readSwap(stagekit::GameData& game, const GameFile& clip
     }
     const stagekit::Skeleton skeleton =
         game.model(swap.model.archive, swap.model.file, stage).skeleton;
-    const std::string type = lowerExtension(file);
+    const std::string type = stagekit::lowerExtension(file);
     if (type == ".bck") {
         stagekit::JointAnimation out = stagekit::JointAnimation::read(stagekit::readFile(file));
         if (out.joints.size() != skeleton.joints.size()) {

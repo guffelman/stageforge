@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 

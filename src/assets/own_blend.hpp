@@ -5,8 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "assets/custom_model.hpp"
+#include "scene/level.hpp"
 #include "stagekit/export/character.hpp"
+#include "stagekit/level/custom_model.hpp"
 
 namespace stageforge {
 
@@ -17,9 +18,9 @@ struct Surroundings {
 };
 
 [[nodiscard]] std::string ownBlend(const std::filesystem::path& folder, const std::string& model,
-                                   ModelCache& cache);
+                                   level::ModelCache& cache);
 [[nodiscard]] std::vector<stagekit::PlacedModel> modelsAround(const std::filesystem::path& folder,
                                                               const Surroundings& around,
-                                                              ModelCache& cache);
+                                                              level::ModelCache& cache);
 
 }  // namespace stageforge

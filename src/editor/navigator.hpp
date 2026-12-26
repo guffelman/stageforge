@@ -8,7 +8,8 @@
 #include "editor/selection.hpp"
 #include "play/start_point.hpp"
 #include "scene/camera.hpp"
-#include "scene/exits.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/exits.hpp"
 #include "stagekit/stage/cutscene.hpp"
 
 namespace stageforge {
@@ -19,7 +20,7 @@ public:
         : scene_(scene), view_(view), picker_(picker), selection_(selection) {}
 
     void goToStart();
-    void goToArrival(const Arrival& arrival);
+    void goToArrival(const level::Arrival& arrival);
     void goToRoom(unsigned room);
     void goTo(const StageView& view);
     void look(const stagekit::CameraView& view);

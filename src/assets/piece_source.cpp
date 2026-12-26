@@ -1,6 +1,7 @@
 #include "assets/piece_source.hpp"
 
-#include "scene/game_stage.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/game_stage.hpp"
 #include "stagekit/preview/renderer.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -19,7 +20,7 @@ stagekit::Matrix toOrigin(const stagekit::Bounds& bounds) {
 
 const RoomParts& PieceSource::room(const std::string& stage, unsigned room) {
     if (stage != stage_) {
-        places_ = roomOffsets(openStage(game_.disc(), stage));
+        places_ = roomOffsets(level::openStage(game_.disc(), stage));
         rooms_.clear();
         stage_ = stage;
     }
@@ -63,14 +64,14 @@ PiecePicked PieceSource::pick(const std::string& stage, const Ray& ray,
     return out;
 }
 
-PieceData PieceSource::read(const Piece& piece) {
+level::PieceData PieceSource::read(const Piece& piece) {
     const RoomParts& source = room(piece.stage, piece.room);
     const stagekit::Matrix place = toOrigin(source.bounds(piece.parts));
     return {source.model(piece.parts, place), source.collision(piece.parts, place)};
 }
 
 PieceMade PieceSource::make(const Piece& piece, const std::filesystem::path& file) {
-    const PieceData data = read(piece);
+    const level::PieceData data = read(piece);
     std::filesystem::create_directories(file.parent_path());
     stagekit::replaceFile(file, writePiece(data));
     const stagekit::Vec3 size = room(piece.stage, piece.room).bounds(piece.parts).size();

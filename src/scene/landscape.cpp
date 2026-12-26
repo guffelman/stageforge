@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "scene/level.hpp"
 #include "stagekit/stage/noise.hpp"
 
 namespace stageforge {
@@ -16,18 +17,23 @@ struct Terrain {
     float height;
     float size;
     bool ridges;
-    Paint ground;
-    Paint patches;
-    Paint slopes;
-    Paint peaks;
+    level::Paint ground;
+    level::Paint patches;
+    level::Paint slopes;
+    level::Paint peaks;
 };
 
 constexpr std::array<Terrain, kLandformNames.size()> kTerrains{{
-    {250, 5200, false, Paint::Grass, Paint::Dirt, Paint::Dirt, Paint::Grass},
-    {900, 4200, false, Paint::Grass, Paint::Dirt, Paint::Rock, Paint::Grass},
-    {2800, 5200, true, Paint::Grass, Paint::Dirt, Paint::Rock, Paint::Snow},
-    {600, 3000, true, Paint::Sand, Paint::Sand, Paint::Sand, Paint::Sand},
-    {700, 4200, false, Paint::Snow, Paint::Snow, Paint::Rock, Paint::Snow},
+    {250, 5200, false, level::Paint::Grass, level::Paint::Dirt, level::Paint::Dirt,
+     level::Paint::Grass},
+    {900, 4200, false, level::Paint::Grass, level::Paint::Dirt, level::Paint::Rock,
+     level::Paint::Grass},
+    {2800, 5200, true, level::Paint::Grass, level::Paint::Dirt, level::Paint::Rock,
+     level::Paint::Snow},
+    {600, 3000, true, level::Paint::Sand, level::Paint::Sand, level::Paint::Sand,
+     level::Paint::Sand},
+    {700, 4200, false, level::Paint::Snow, level::Paint::Snow, level::Paint::Rock,
+     level::Paint::Snow},
 }};
 constexpr int kOctaves = 4;
 constexpr float kLevelRadius = 700;
@@ -70,8 +76,8 @@ float cliffAt(const stagekit::Vec3& at, float x, float z, const OpenSides& open,
     return rise * (kCliffHeight + wave * kCliffWave);
 }
 
-PaintShares paintsAt(const Terrain& terrain, float height, float flatness, float patch) {
-    PaintShares out{};
+level::PaintShares paintsAt(const Terrain& terrain, float height, float flatness, float patch) {
+    level::PaintShares out{};
     addPaint(out, terrain.ground, 1);
     addPaint(out, terrain.patches, smoothstep(0.25F, 0.5F, patch) * kPatchStrength);
     addPaint(out, terrain.peaks, smoothstep(0.55F, 0.7F, height / terrain.height));

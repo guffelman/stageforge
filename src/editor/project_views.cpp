@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "stagekit/utility/files.hpp"
-#include "utility/json_numbers.hpp"
+#include "stagekit/utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -19,17 +19,17 @@ json toJson(const StageView& view) {
             {"yaw", view.yaw},
             {"pitch", view.pitch},
             {"hour", view.hour},
-            {"room", orNull(view.room)},
-            {"version", orNull(view.layer)}};
+            {"room", stagekit::orNull(view.room)},
+            {"version", stagekit::orNull(view.layer)}};
 }
 
 StageView readView(const json& in) {
-    return {.eye = readVec3(in.at("eye")),
-            .yaw = checkedNumber<float>(in.at("yaw")),
-            .pitch = checkedNumber<float>(in.at("pitch")),
-            .hour = checkedNumber<float>(in.at("hour")),
-            .room = readOptional(in.at("room")),
-            .layer = readOptional(in.at("version"))};
+    return {.eye = stagekit::readVec3(in.at("eye")),
+            .yaw = stagekit::checkedNumber<float>(in.at("yaw")),
+            .pitch = stagekit::checkedNumber<float>(in.at("pitch")),
+            .hour = stagekit::checkedNumber<float>(in.at("hour")),
+            .room = stagekit::readOptional(in.at("room")),
+            .layer = stagekit::readOptional(in.at("version"))};
 }
 
 }  // namespace

@@ -15,6 +15,7 @@
 #include "assets/load_queue.hpp"
 #include "assets/own_blend.hpp"
 #include "assets/pack_pictures.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 
@@ -46,7 +47,7 @@ public:
     void close();
     void rebuild(const std::filesystem::path& folder, std::vector<Object> models);
     void buildAdded(const std::filesystem::path& folder, std::vector<Object> models,
-                    RoomNumbers rooms);
+                    level::RoomNumbers rooms);
     void draftModels(const std::filesystem::path& folder, std::vector<Object> objects);
     void openOwnBlend(const std::filesystem::path& folder, Surroundings around);
     void requestModels(const std::vector<Object>& objects);
@@ -67,7 +68,7 @@ public:
     [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
     [[nodiscard]] bool busy() { return !listed_ || queue_.busy(); }
 
-    [[nodiscard]] StageCache& cache() { return cache_; }
+    [[nodiscard]] level::StageCache& cache() { return cache_; }
 
 private:
     [[nodiscard]] LoadQueue::Task withGame(std::string_view what, GameTask task);
@@ -111,7 +112,8 @@ private:
     std::map<unsigned, stagekit::Placement> rooms_;
     GameFile asset_;
     std::filesystem::path previews_;
-    StageCache cache_;
+    level::StageCache cache_;
+    StagePreviews stagePreviews_;
     std::thread thread_;
 };
 

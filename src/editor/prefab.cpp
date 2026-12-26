@@ -5,11 +5,12 @@
 #include <string_view>
 #include <utility>
 
-#include "scene/saved_object.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/saved_object.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/json_numbers.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -32,7 +33,7 @@ json linksToJson(const Object& object, const std::vector<Object>& objects) {
 std::vector<ScriptLink> readLinks(const json& in, const std::vector<Object>& objects) {
     std::vector<ScriptLink> out;
     for (const json& link : in) {
-        const auto target = checkedNumber<std::uint32_t>(link.at("object"));
+        const auto target = stagekit::checkedNumber<std::uint32_t>(link.at("object"));
         out.push_back({link.at("name").get<std::string>(), link.at("method").get<std::string>(),
                        objects.at(target).id});
     }
@@ -69,7 +70,7 @@ void writePrefab(const fs::path& root, const std::string& title, ObjectGroup gro
     if (std::ranges::any_of(group.objects, [](const Object& one) { return one.land != nullptr; })) {
         stagekit::fail("land belongs to its stage, and cannot be part of a prefab");
     }
-    const std::string name = plainName(title, "prefab");
+    const std::string name = stagekit::plainName(title, "prefab");
     const fs::path folder = prefabFolder(root, name);
     if (fs::exists(folder / kPrefabFile)) {
         stagekit::fail("there is a prefab called {} already", name);
@@ -93,7 +94,7 @@ ObjectGroup readPrefab(const fs::path& root, const std::string& name) {
         stagekit::fail("the prefab {} is empty", name);
     }
     for (const json& item : in) {
-        Object& object = out.objects.emplace_back(readSavedObject(item));
+        Object& object = out.objects.emplace_back(level::readSavedObject(item));
         object.id = static_cast<ObjectId>(out.objects.size());
     }
     for (std::size_t index = 0; index < in.size(); ++index) {

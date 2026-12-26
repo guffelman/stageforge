@@ -4,8 +4,9 @@
 #include <format>
 #include <set>
 
-#include "assets/piece_file.hpp"
 #include "editor/gizmo.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/piece_file.hpp"
 #include "stagekit/stage/barrier.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -24,7 +25,7 @@ constexpr std::array<float, 4> kPostTint{1, 0.25F, 0.22F, 1};
 std::filesystem::path freeFile(const std::filesystem::path& folder) {
     for (int number = 1;; ++number) {
         const std::filesystem::path name =
-            std::format("models/barrier_{}{}", number, kPieceExtension);
+            std::format("models/barrier_{}{}", number, level::kPieceExtension);
         if (!std::filesystem::exists(folder / name)) {
             return name;
         }
@@ -88,9 +89,9 @@ void BarrierTool::build(std::vector<Vec3> line) {
     const stagekit::Model model = stagekit::shapes::barrier(line, height_ + kBelowGround);
     const std::filesystem::path file = freeFile(document_.folder());
     std::filesystem::create_directories((document_.folder() / file).parent_path());
-    stagekit::writeFile(document_.folder() / file, writePiece({model, {}}));
+    stagekit::writeFile(document_.folder() / file, level::writePiece({model, {}}));
     Object barrier;
-    barrier.tag = kModelList;
+    barrier.tag = level::kModelList;
     barrier.name = "Invisible barrier";
     barrier.model = file.generic_string();
     barrier.use = ModelUse::Barrier;

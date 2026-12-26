@@ -7,8 +7,9 @@
 #include <vector>
 
 #include "assets/loader.hpp"
-#include "scene/swaps.hpp"
-#include "utility/file_time.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/swaps.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -69,7 +70,7 @@ private:
     Swaps saved_;
     std::map<GameFile, stagekit::JointAnimation> loaded_;
     std::map<GameFile, std::vector<std::string>> motions_;
-    std::map<GameFile, FileTime> watched_;
+    std::map<GameFile, stagekit::FileTime> watched_;
     unsigned revision_ = 0;
 };
 

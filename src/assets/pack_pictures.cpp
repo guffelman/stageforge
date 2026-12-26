@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "stagekit/utility/error.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -24,7 +24,7 @@ Image fitted(Image image) {
     return image.scaled(scaled(image.width), scaled(image.height));
 }
 
-bool isCompressed(const fs::path& file) { return lowerExtension(file) == ".dds"; }
+bool isCompressed(const fs::path& file) { return stagekit::lowerExtension(file) == ".dds"; }
 
 }  // namespace
 

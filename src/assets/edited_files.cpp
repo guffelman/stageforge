@@ -7,13 +7,14 @@
 
 namespace stageforge {
 
-std::vector<FileTime> fileTimes(const std::filesystem::path& root, const ModelEdit& edit) {
-    std::vector<FileTime> out;
+std::vector<stagekit::FileTime> fileTimes(const std::filesystem::path& root,
+                                          const ModelEdit& edit) {
+    std::vector<stagekit::FileTime> out;
     if (!edit.source.empty()) {
-        out.push_back(fileTime(root / edit.source));
+        out.push_back(stagekit::fileTime(root / edit.source));
     }
     for (const auto& [name, file] : edit.pictures) {
-        out.push_back(fileTime(root / file));
+        out.push_back(stagekit::fileTime(root / file));
     }
     return out;
 }

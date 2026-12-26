@@ -12,7 +12,8 @@
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 #include "editor/shapes.hpp"
-#include "scene/stage_light.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/stage_light.hpp"
 
 namespace stageforge {
 

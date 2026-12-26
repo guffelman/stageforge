@@ -1,5 +1,7 @@
 #include "scene/land_brush.hpp"
 
+#include "scene/level.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -42,7 +44,7 @@ void apply(const Brush& brush, const Dab& dab, Land& land) {
         const stagekit::Vec3 position = before.position(column, row);
         const float share =
             fade(std::hypot(position.x - dab.center.x, position.z - dab.center.z), brush.radius);
-        LandPoint& point = land.points()[index];
+        level::LandPoint& point = land.points()[index];
         switch (brush.kind) {
             case BrushKind::Raise: point.height += climb * share; break;
             case BrushKind::Lower: point.height -= climb * share; break;

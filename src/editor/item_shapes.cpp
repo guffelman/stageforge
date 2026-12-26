@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "scene/level.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -17,7 +18,7 @@ void ItemShapes::watch(const json& items, const std::filesystem::path& assets) {
             look[part] = item.at(part);
             if (look[part].is_string()) {
                 const auto file = assets / look[part].get<std::string>();
-                files[file] = fileTime(file);
+                files[file] = stagekit::fileTime(file);
             }
         }
         if (look["model"].is_string() || look["picture"].is_string()) {

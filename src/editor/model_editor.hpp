@@ -56,7 +56,7 @@ private:
     ModelEdits edits_;
     ModelEdits saved_;
     std::map<GameFile, std::optional<stagekit::Bytes>> built_;
-    std::map<GameFile, std::vector<FileTime>> watched_;
+    std::map<GameFile, std::vector<stagekit::FileTime>> watched_;
     std::optional<ModelDetails> details_;
     bool open_ = false;
     unsigned revision_ = 0;

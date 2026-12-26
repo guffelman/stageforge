@@ -1,11 +1,12 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-#include "scene/light_json.hpp"
+#include "stagekit/level/light_json.hpp"
+#include "stagekit/utility/json_numbers.hpp"
 #include "ui/topics/object_json.hpp"
-#include "utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -41,8 +42,8 @@ json stateMessage(Editor& editor) {
             {"tool", nameOf(editor.handles().tool())},
             {"hour", std::round(editor.navigator().hour() * kMinutes) / kMinutes},
             {"dayPart", timeOfDay(editor.navigator().hour())},
-            {"layer", orNull(editor.view().layer())},
-            {"room", orNull(editor.view().rooms().current())},
+            {"layer", stagekit::orNull(editor.view().layer())},
+            {"room", stagekit::orNull(editor.view().rooms().current())},
             {"solids", editor.view().solids()},
             {"paths", editor.view().paths()},
             {"probes", editor.view().showsProbes()},
@@ -68,10 +69,10 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
                     std::max(in.at("height").get<float>(), 1.0F)};
     });
     ui.commands.add("layer", [&](const json& in) {
-        editor.navigator().showLayer(readOptional(in.at("layer")));
+        editor.navigator().showLayer(stagekit::readOptional(in.at("layer")));
     });
     ui.commands.add("room", [&](const json& in) {
-        const auto room = readOptional(in.at("room"));
+        const auto room = stagekit::readOptional(in.at("room"));
         if (room && in.value("go", false)) {
             editor.navigator().goToRoom(*room);
         } else {

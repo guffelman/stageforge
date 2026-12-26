@@ -4,17 +4,11 @@
 #include <set>
 #include <vector>
 
-#include "scene/scene.hpp"
-#include "stagekit/stage/room_shape.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/room_plan.hpp"
 
 namespace stageforge {
 
-inline constexpr stagekit::Vec3 kPlainRoom{1000, 500, 1000};
-
-[[nodiscard]] stagekit::Vec3 roomSize(const Object& room);
-[[nodiscard]] std::optional<stagekit::shapes::DoorSize> doorSize(const Object& object);
-[[nodiscard]] std::vector<stagekit::shapes::Doorway> doorwaysOf(const Object& room,
-                                                                const Scene& scene);
 [[nodiscard]] unsigned freeRoomNumber(const Scene& scene, const std::vector<Object>& added);
 [[nodiscard]] std::vector<ObjectId> insideRoom(const Object& room, const Scene& scene);
 struct NextRoom {

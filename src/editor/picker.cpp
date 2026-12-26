@@ -3,9 +3,10 @@
 #include <algorithm>
 #include <array>
 
-#include "scene/angles.hpp"
-#include "scene/exits.hpp"
 #include "scene/hit.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/exits.hpp"
 
 namespace stageforge {
 namespace {
@@ -70,7 +71,7 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
         const SceneView::Model& model = *view_.findModel(object)->model;
         const Ray local = ray.inside(object.placement().matrix());
         const Faces faces = object.plan ? Faces::Front : Faces::Both;
-        nearest.offer(hitMesh(local, model.bounds, model.custom->shape, layer, faces),
+        nearest.offer(hitMesh(local, model.bounds, model.custom->source->shape, layer, faces),
                       {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {

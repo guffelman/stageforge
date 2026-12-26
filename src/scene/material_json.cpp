@@ -6,7 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <string_view>
 
-#include "utility/names.hpp"
+#include "stagekit/utility/names.hpp"
 
 namespace stageforge {
 namespace {
@@ -66,8 +66,8 @@ json lookToJson(const stagekit::MaterialLook& look) {
 
 void readMaterial(const json& in, MaterialEdit& material) {
     if (const auto alpha = in.find("alpha"); alpha != in.end()) {
-        material.alpha =
-            fromName<AlphaMode>(kAlphaNames, "kind of surface", alpha->get<std::string>());
+        material.alpha = stagekit::fromName<AlphaMode>(kAlphaNames, "kind of surface",
+                                                       alpha->get<std::string>());
     }
     if (const auto sides = in.find("doubleSided"); sides != in.end()) {
         material.doubleSided = sides->get<bool>();

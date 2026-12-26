@@ -8,9 +8,9 @@
 #include <vector>
 
 #include "assets/room_mesh.hpp"
+#include "scene/level.hpp"
 #include "scene/plants.hpp"
-#include "scene/scene.hpp"
-#include "scene/swaps.hpp"
+#include "stagekit/level/swaps.hpp"
 
 namespace stageforge {
 

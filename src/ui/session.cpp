@@ -1,5 +1,7 @@
 #include "ui/session.hpp"
 
+#include "scene/level.hpp"
+
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -8,7 +10,7 @@ namespace stageforge {
 using nlohmann::json;
 namespace fs = std::filesystem;
 
-void Session::use(Project project) {
+void Session::use(level::Project project) {
     editor_.openProject(std::move(project));
     playtest_.setProject(editor_.document().project().playFolder());
     asking_ = false;

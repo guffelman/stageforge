@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 #include "stagekit/game/disc.hpp"
 
 namespace stageforge {

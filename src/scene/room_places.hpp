@@ -4,7 +4,7 @@
 #include <set>
 #include <vector>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 #include "stagekit/formats/collision.hpp"
 
 namespace stageforge {

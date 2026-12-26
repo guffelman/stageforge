@@ -6,7 +6,8 @@
 #include <string>
 
 #include "assets/loader.hpp"
-#include "utility/file_time.hpp"
+#include "scene/level.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -23,7 +24,7 @@ public:
     [[nodiscard]] unsigned revision() const { return revision_; }
 
 private:
-    using Files = std::map<std::filesystem::path, FileTime>;
+    using Files = std::map<std::filesystem::path, stagekit::FileTime>;
 
     Loader& loader_;
     nlohmann::json own_ = nlohmann::json::array();

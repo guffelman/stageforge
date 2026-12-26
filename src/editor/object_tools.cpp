@@ -5,18 +5,19 @@
 #include <utility>
 
 #include "editor/prefab.hpp"
-#include "scene/angles.hpp"
-#include "scene/exits.hpp"
 #include "scene/hit.hpp"
-#include "scene/layout_patch.hpp"
+#include "scene/level.hpp"
 #include "scene/room_plan.hpp"
-#include "scene/scripts.hpp"
 #include "scene/switches.hpp"
 #include "scene/weather.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/layout_patch.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "stagekit/stage/effects.hpp"
 #include "stagekit/stage/ready_pieces.hpp"
 #include "stagekit/utility/error.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -30,12 +31,12 @@ constexpr float kMinFlat = 0.1F;
 constexpr float kRoomToSee = 1.2F;
 
 std::string fullPath(const std::filesystem::path& file) {
-    return localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
+    return stagekit::localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
 }
 
 Object modelFrom(const std::filesystem::path& file, std::string name, ModelUse use) {
     Object out;
-    out.tag = kModelList;
+    out.tag = level::kModelList;
     out.name = std::move(name);
     out.model = file.string();
     out.use = use;
@@ -78,7 +79,7 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     const std::size_t file = document_.roomFile(room);
     const stagekit::Matrix inside = view_.rooms().shift(room).inverse();
     if (doorSize(first)) {
-        turnTo(headingOf(camera_.forward() * -1.0F), objects);
+        turnTo(level::headingOf(camera_.forward() * -1.0F), objects);
     }
     for (Object& object : objects) {
         object.position = object.position + shift;
@@ -87,7 +88,7 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
         if (object.isModel()) {
             object.model = modelPath(object.model);
         } else if (!object.isOwn()) {
-            object.tag = everyLayerList(object.tag);
+            object.tag = level::everyLayerList(object.tag);
         }
     }
     fitFirst(objects, document_.scene());
@@ -128,7 +129,7 @@ void ObjectTools::addPiece(const PieceMade& piece) {
         object.model = modelPath(made.model);
         object.file = document_.roomFile(std::nullopt);
         object.position = spot.position;
-        object.angle[1] = toAngle(spot.degrees.y);
+        object.angle[1] = level::toAngle(spot.degrees.y);
         object.scale = spot.scale;
     }
     document_.insert(std::move(planted));
@@ -182,16 +183,16 @@ void ObjectTools::addRoom(Object room, float height) {
 
 void ObjectTools::addExit() {
     const Scene& scene = document_.scene();
-    const std::vector<Arrival> arrivals = arrivalsIn(scene);
+    const std::vector<level::Arrival> arrivals = arrivalsIn(scene);
     if (arrivals.empty()) {
         stagekit::fail("add an arrival point first, an exit has to lead somewhere");
     }
-    add(facingView(newExit({.stage = scene.stage(),
-                            .spawn = static_cast<std::uint8_t>(arrivals.front().spawn),
-                            .room = static_cast<std::uint8_t>(arrivals.front().room)})));
+    add(facingView(level::newExit({.stage = scene.stage(),
+                                   .spawn = static_cast<std::uint8_t>(arrivals.front().spawn),
+                                   .room = static_cast<std::uint8_t>(arrivals.front().room)})));
 }
 
-void ObjectTools::addArrival() { add(facingView(newArrival())); }
+void ObjectTools::addArrival() { add(facingView(level::newArrival())); }
 
 void ObjectTools::addWeather() { add(newWeather()); }
 
@@ -206,7 +207,7 @@ void ObjectTools::addLight() {
 
 void ObjectTools::addLamp() {
     document_.requireCustom("a lamp");
-    place({newLamp()}, {.height = kLampHeight, .away = 0});
+    place({level::newLamp()}, {.height = kLampHeight, .away = 0});
 }
 
 void ObjectTools::setLight(StageLight light) {
@@ -218,7 +219,7 @@ void ObjectTools::setLight(StageLight light) {
 }
 
 Object ObjectTools::facingView(Object object) const {
-    object.angle[1] = headingOf(camera_.forward());
+    object.angle[1] = level::headingOf(camera_.forward());
     return object;
 }
 
@@ -381,7 +382,7 @@ bool ObjectTools::placeInWall(std::vector<Object>& objects) {
     if (room == nullptr || !room->plan || !doorSize(objects.front())) {
         return false;
     }
-    const auto next = besideRoom(*room, kPlainRoom, camera_.forward(), document_.scene());
+    const auto next = besideRoom(*room, level::kPlainRoom, camera_.forward(), document_.scene());
     if (!next) {
         return false;
     }
@@ -415,9 +416,9 @@ std::filesystem::path ObjectTools::newScript(std::string_view text) {
     if (object == nullptr || !object->takesScript()) {
         stagekit::fail("select an actor or a creature to give a script to");
     }
-    const std::string name = createScript(document_.folder(), object->name, text);
+    const std::string name = level::createScript(document_.folder(), object->name, text);
     setScript(name);
-    return scriptFile(document_.folder(), name);
+    return level::scriptFile(document_.folder(), name);
 }
 
 }  // namespace stageforge

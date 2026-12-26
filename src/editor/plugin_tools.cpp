@@ -7,12 +7,13 @@
 #include <utility>
 
 #include "editor/asset_copy.hpp"
-#include "scene/light_json.hpp"
+#include "scene/level.hpp"
 #include "scene/room_plan.hpp"
-#include "scene/saved_object.hpp"
-#include "scene/scripts.hpp"
-#include "scene/stage_light.hpp"
 #include "stagekit/framework/tool_script.hpp"
+#include "stagekit/level/light_json.hpp"
+#include "stagekit/level/saved_object.hpp"
+#include "stagekit/level/scripts.hpp"
+#include "stagekit/level/stage_light.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -64,7 +65,7 @@ std::vector<PluginTool> PluginTools::list() const {
     std::vector<PluginTool> out;
     for (const InstalledPlugin& plugin : document_.plugins().list()) {
         const fs::path root = document_.project().root();
-        const fs::path folder = pluginFolder(root, plugin.about.name) / kTools;
+        const fs::path folder = level::pluginFolder(root, plugin.about.name) / level::kTools;
         if (!fs::is_directory(folder)) {
             continue;
         }
@@ -81,12 +82,12 @@ std::vector<PluginTool> PluginTools::list() const {
 }
 
 Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
-    Object out = readSavedObject(in);
+    Object out = level::readSavedObject(in);
     out.file = document_.fileOf(0);
     const fs::path file = out.model;
     if (out.isModel() && !file.has_parent_path()) {
         const std::string plugin = in.value("from", tool);
-        const fs::path folder = pluginFolder(document_.project().root(), plugin);
+        const fs::path folder = level::pluginFolder(document_.project().root(), plugin);
         const std::string name = fs::path(kModels) / (plugin + "_" + file.stem().string());
         out.model =
             copyIn(document_.folder(), name, stagekit::safePath(folder / kModels, file.string()));
@@ -97,8 +98,8 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
 void PluginTools::run(const std::string& plugin, const std::string& tool, const json& values) {
     document_.requireCustom("a tool of a plugin");
     const Scene& scene = document_.scene();
-    const fs::path folder = pluginFolder(document_.project().root(), plugin);
-    const fs::path script = stagekit::safePath(folder / kTools, tool + ".luau");
+    const fs::path folder = level::pluginFolder(document_.project().root(), plugin);
+    const fs::path script = stagekit::safePath(folder / level::kTools, tool + ".luau");
     json shown = sceneToJson(scene);
     shown["plugins"] = pluginNames(document_.plugins().list());
     shown["items"] = document_.items().held();
@@ -112,7 +113,7 @@ void PluginTools::run(const std::string& plugin, const std::string& tool, const 
     std::vector<Object> removed = removedObjects(answer, scene);
     if (const Object* light = findLight(scene); light != nullptr && answer.contains("light")) {
         removed.push_back(*light);
-        objects.push_back(newLight(readLight(answer.at("light"))));
+        objects.push_back(newLight(level::readLight(answer.at("light"))));
     }
     selection_.clear();
     document_.exchange(removed, std::move(objects));

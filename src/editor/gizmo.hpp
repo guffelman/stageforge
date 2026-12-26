@@ -8,7 +8,7 @@
 #include "scene/camera.hpp"
 #include "scene/instance.hpp"
 #include "stagekit/formats/collision.hpp"
-#include "utility/names.hpp"
+#include "stagekit/utility/names.hpp"
 
 namespace stageforge {
 
@@ -17,7 +17,7 @@ inline constexpr std::array<stagekit::Vec3, 3> kAxes{{{1, 0, 0}, {0, 1, 0}, {0, 
 enum class Tool { Move, Turn, Scale };
 inline constexpr std::array<std::string_view, 3> kToolNames{"move", "turn", "scale"};
 [[nodiscard]] inline Tool readTool(std::string_view name) {
-    return fromName<Tool>(kToolNames, "tool", name);
+    return stagekit::fromName<Tool>(kToolNames, "tool", name);
 }
 [[nodiscard]] constexpr std::string_view nameOf(Tool value) {
     return kToolNames[static_cast<std::size_t>(value)];

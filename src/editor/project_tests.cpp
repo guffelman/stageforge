@@ -2,7 +2,8 @@
 
 #include <format>
 
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -25,7 +26,7 @@ return M
 )";
 
 bool isTestFolder(std::string_view stage) {
-    return stage == kTests || stage.ends_with(std::format("/{}", kTests));
+    return stage == level::kTests || stage.ends_with(std::format("/{}", level::kTests));
 }
 
 }  // namespace
@@ -43,9 +44,10 @@ std::vector<stagekit::TestScript> pickTests(const ProjectFiles& files, std::stri
             std::erase_if(tests, [&](const std::string& test) { return test != name; });
         }
         if (!tests.empty()) {
-            out.push_back({path,
-                           stagekit::readText(scriptFile(files.stage(script.stage), script.name)),
-                           std::move(tests)});
+            out.push_back(
+                {path,
+                 stagekit::readText(level::scriptFile(files.stage(script.stage), script.name)),
+                 std::move(tests)});
         }
     }
     if (out.empty()) {
@@ -56,7 +58,7 @@ std::vector<stagekit::TestScript> pickTests(const ProjectFiles& files, std::stri
 
 std::string createTest(const std::filesystem::path& root, const std::string& title,
                        std::string_view text) {
-    return createScript(root / kTests, title, text.empty() ? kNewTest : text);
+    return level::createScript(root / level::kTests, title, text.empty() ? kNewTest : text);
 }
 
 }  // namespace stageforge

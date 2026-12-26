@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 

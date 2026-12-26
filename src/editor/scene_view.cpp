@@ -4,9 +4,10 @@
 #include <cmath>
 #include <utility>
 
-#include "scene/angles.hpp"
-#include "scene/exits.hpp"
-#include "scene/stage_light.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/stage_light.hpp"
 
 namespace stageforge {
 namespace {
@@ -56,19 +57,19 @@ void SceneView::addActor(const ActorData& actor) {
     models_[actor.key] = {actor.bounds, actor.scale, nullptr};
 }
 
-void SceneView::addModel(const std::shared_ptr<const CustomModel>& model) {
+void SceneView::addModel(const std::shared_ptr<const ModelPreview>& model) {
     models_[model->data.key] = {model->data.bounds, 1, model};
 }
 
-void SceneView::setCustomStage(const CustomStage& stage) {
-    for (const auto& [key, model] : stage.models) {
+void SceneView::setCustomStage(const level::CustomStage& stage, const StagePreview& preview) {
+    for (const auto& [key, model] : preview.models) {
         addModel(model);
     }
     plants_.setGround(0, stage.collision().triangles);
     findExitFloors(0, stage.collision());
 }
 
-void SceneView::setAdded(const AddedModels& added) {
+void SceneView::setAdded(const AddedPreview& added) {
     for (const auto& [key, model] : added.models) {
         addModel(model);
     }
@@ -127,7 +128,7 @@ std::vector<stagekit::Lamp> SceneView::modelLamps(const Object& object) const {
     if (!placed || !placed->model->custom) {
         return {};
     }
-    return lampsOf(*placed->model->custom, object);
+    return lampsOf(*placed->model->custom->source, object);
 }
 
 bool SceneView::burns(const Object& object) const {
@@ -145,7 +146,7 @@ const stagekit::Bounds* SceneView::roomBounds(unsigned room) const {
 }
 
 bool SceneView::shows(const Object& object) const {
-    const auto layer = layerOf(object.tag);
+    const auto layer = level::layerOf(object.tag);
     return !asset_ && !hidden_.contains(object.id) && (!layer || !layer_ || layer == layer_) &&
            rooms_.shows(roomOf(object)) && hasPlace(object) && (paths_ || !object.isPathPoint());
 }

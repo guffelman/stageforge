@@ -5,8 +5,9 @@
 #include <ranges>
 #include <utility>
 
-#include "scene/angles.hpp"
-#include "scene/exits.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
+#include "stagekit/level/exits.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -31,7 +32,9 @@ bool canKeep(const Object* object) {
                                               object->saved->offset) > kSamePlace);
 }
 
-bool isLivePoint(const Object& object) { return object.path && object.tag == kRoomPointList; }
+bool isLivePoint(const Object& object) {
+    return object.path && object.tag == level::kRoomPointList;
+}
 
 std::map<ObjectId, Object> withoutActors(std::map<ObjectId, Object> objects, const Scene& scene) {
     std::erase_if(objects, [&](const auto& item) {
@@ -163,7 +166,7 @@ void LiveStage::hearPlayer(const stagekit::LivePlayer& player) {
     Object object;
     object.id = player_;
     object.file = editor_.document().fileOf(-1);
-    object.tag = kActorList;
+    object.tag = level::kActorList;
     object.name = kPlayerName;
     object.position = player.position;
     object.angle[1] = player.angle;
@@ -233,7 +236,7 @@ void LiveStage::placePlayer() {
         stagekit::fail("the game is somewhere else");
     }
     const StartPoint start = editor_.startPoint();
-    link_.placePlayer(start.position, headingOf(start.facing));
+    link_.placePlayer(start.position, level::headingOf(start.facing));
 }
 
 StartPoint LiveStage::startPoint() const {
@@ -249,7 +252,7 @@ std::optional<StartPoint> LiveStage::playerPoint() const {
     return StartPoint{.room = static_cast<unsigned>(game.room),
                       .layer = static_cast<unsigned>(std::max(0, game.layer)),
                       .position = game.player->position,
-                      .facing = facingOf(game.player->angle),
+                      .facing = level::facingOf(game.player->angle),
                       .hour = game.hour};
 }
 
@@ -283,7 +286,7 @@ void LiveStage::keepPlace() {
             kept.file = editor_.document().fileOf(link_.game().room);
         }
         const Vec3 offset = kept.saved ? kept.saved->offset : Vec3{};
-        kept.saved = SavedPlace{kept.position - offset, kept.angle, offset};
+        kept.saved = level::SavedPlace{kept.position - offset, kept.angle, offset};
         kept.onlyInGame = false;
     }
     if (!after.empty()) {

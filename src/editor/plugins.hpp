@@ -5,11 +5,12 @@
 #include <string>
 #include <vector>
 
-#include "assets/creature_files.hpp"
 #include "editor/part_editor.hpp"
 #include "editor/sound_editor.hpp"
+#include "scene/level.hpp"
 #include "stagekit/framework/mod.hpp"
 #include "stagekit/framework/plugin.hpp"
+#include "stagekit/level/creature_files.hpp"
 
 namespace stageforge {
 
@@ -41,7 +42,7 @@ private:
     PartEditor& items_;
     SoundEditor& sounds_;
     std::filesystem::path root_;
-    mutable CreatureCache rigs_;
+    mutable level::CreatureCache rigs_;
     PartEditor part_{pluginsPart()};
     std::future<std::filesystem::path> download_;
 };

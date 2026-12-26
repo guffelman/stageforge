@@ -6,7 +6,7 @@
 #include <set>
 #include <vector>
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 #include "scene/wind.hpp"
 #include "stagekit/stage/daylight.hpp"
 #include "utility/float4.hpp"

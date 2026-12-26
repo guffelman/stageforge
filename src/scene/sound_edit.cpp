@@ -7,7 +7,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -36,7 +36,7 @@ std::string soundName(const std::string& name) {
     if (name.starts_with(kGameSounds) && !gameSoundOf(name)) {
         stagekit::fail("{} is not a sound of the game", name);
     }
-    return projectPath(name);
+    return stagekit::projectPath(name);
 }
 
 }  // namespace
@@ -106,7 +106,7 @@ SoundEdits readSoundEdits(const std::filesystem::path& file) {
         for (const auto& [name, sound] : in.at("sounds").items()) {
             SoundEdit& edit = out[soundName(name)];
             if (const auto source = sound.at("source").get<std::string>(); !source.empty()) {
-                edit.source = projectPath(source);
+                edit.source = stagekit::projectPath(source);
             }
             for (const auto& [key, number] : kSoundNumbers) {
                 edit.*number = sound.at(key).get<double>();

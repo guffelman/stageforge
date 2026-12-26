@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
-#include "assets/added_models.hpp"
-#include "assets/custom_stage.hpp"
+#include "assets/stage_preview.hpp"
+#include "scene/level.hpp"
 #include "scene/lighting.hpp"
 #include "scene/plant_cache.hpp"
 #include "scene/rooms.hpp"
@@ -36,7 +36,7 @@ public:
     struct Model {
         stagekit::Bounds bounds;
         float scale = 1;
-        std::shared_ptr<const CustomModel> custom;
+        std::shared_ptr<const ModelPreview> custom;
     };
     struct PlacedModel {
         std::string_view key;
@@ -61,9 +61,9 @@ public:
     void reset();
     void addRoom(RoomData room);
     void addActor(const ActorData& actor);
-    void addModel(const std::shared_ptr<const CustomModel>& model);
-    void setCustomStage(const CustomStage& stage);
-    void setAdded(const AddedModels& added);
+    void addModel(const std::shared_ptr<const ModelPreview>& model);
+    void setCustomStage(const level::CustomStage& stage, const StagePreview& preview);
+    void setAdded(const AddedPreview& added);
     void setRoom(std::optional<unsigned> room) { rooms_.show(room); }
     void placeRooms();
     stagekit::Matrix enter(std::optional<unsigned> room) { return rooms_.enter(room); }

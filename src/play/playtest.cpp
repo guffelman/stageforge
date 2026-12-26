@@ -6,7 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
-#include "scene/angles.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -27,7 +28,7 @@ stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
             .room = from.room,
             .layer = from.layer,
             .position = from.position,
-            .angle = headingOf(from.facing),
+            .angle = level::headingOf(from.facing),
             .camera = {.eye = from.position + up * kEyeHeight - from.facing * kEyeDistance,
                        .target = from.position + up * kLookHeight},
             .hour = from.hour,

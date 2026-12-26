@@ -8,9 +8,9 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/project_paths.hpp"
 #include "utility/hash.hpp"
-#include "utility/json_numbers.hpp"
-#include "utility/safe_path.hpp"
 
 namespace stageforge {
 namespace {
@@ -38,7 +38,7 @@ std::vector<Piece> readPieces(const fs::path& file) {
         Piece& piece = out.emplace_back();
         piece.title = item.at("title").get<std::string>();
         piece.stage = item.at("stage").get<std::string>();
-        piece.room = checkedNumber<unsigned>(item.at("room"));
+        piece.room = stagekit::checkedNumber<unsigned>(item.at("room"));
         for (const auto& [slot, part] :
              item.at("parts").get<std::vector<std::pair<unsigned, std::size_t>>>()) {
             piece.parts.insert({slot, part});
@@ -50,7 +50,7 @@ std::vector<Piece> readPieces(const fs::path& file) {
 }  // namespace
 
 std::string Piece::fileName() const {
-    return std::format("{}_{:016x}", plainName(title, "piece"),
+    return std::format("{}_{:016x}", stagekit::plainName(title, "piece"),
                        Hash().add(toJson({{}, stage, room, parts}).dump()).value());
 }
 

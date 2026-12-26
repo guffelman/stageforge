@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <map>
 
-#include "scene/game_stage.hpp"
+#include "scene/level.hpp"
 #include "stagekit/game/actor_settings.hpp"
+#include "stagekit/level/game_stage.hpp"
 #include "stagekit/stage/actors.hpp"
 
 namespace stageforge {
@@ -34,11 +35,11 @@ Object withoutTalk(Object object) {
 std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
                                                       const std::function<bool()>& stopped) {
     std::map<std::string, Usage> usages;
-    for (const std::string& stage : stageNames(disc)) {
+    for (const std::string& stage : level::stageNames(disc)) {
         if (stopped()) {
             return std::nullopt;
         }
-        const Scene scene = openStage(disc, stage);
+        const Scene scene = level::openStage(disc, stage);
         for (const auto& [id, object] : scene.objects()) {
             if (object.isSpawn() || object.isExitRow() || object.isPathPoint()) {
                 continue;

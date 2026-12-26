@@ -6,12 +6,13 @@
 #include <utility>
 
 #include "editor/prefab.hpp"
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
 #include "scene/shaders.hpp"
 #include "stagekit/import/scene.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -57,7 +58,7 @@ std::string typesOf(std::initializer_list<AssetKind> kinds) {
 }
 
 std::optional<AssetKind> kindOfFile(const fs::path& file) {
-    const auto found = std::ranges::find(kExtensions, lowerExtension(file),
+    const auto found = std::ranges::find(kExtensions, stagekit::lowerExtension(file),
                                          &std::pair<std::string_view, AssetKind>::first);
     return found != kExtensions.end() ? std::optional(found->second) : std::nullopt;
 }
@@ -135,7 +136,7 @@ void ProjectFiles::findScripts(Found& out) const {
         return;
     }
     const auto add = [&](const std::string& stage) {
-        for (const std::string& name : scriptsIn(root_ / stage)) {
+        for (const std::string& name : level::scriptsIn(root_ / stage)) {
             out.scripts.push_back(readScript(stage, name));
         }
     };
@@ -145,12 +146,12 @@ void ProjectFiles::findScripts(Found& out) const {
             add(entry.path().filename().string());
         }
     }
-    if (fs::is_directory(root_ / kPlugins)) {
-        for (const auto& entry : fs::directory_iterator(root_ / kPlugins)) {
+    if (fs::is_directory(root_ / level::kPlugins)) {
+        for (const auto& entry : fs::directory_iterator(root_ / level::kPlugins)) {
             const fs::path plugin = entry.path().lexically_relative(root_);
             add(plugin.generic_string());
-            add((plugin / kItemUses).generic_string());
-            add((plugin / kTests).generic_string());
+            add((plugin / level::kItemUses).generic_string());
+            add((plugin / level::kTests).generic_string());
         }
     }
     std::ranges::sort(out.scripts, {},
@@ -158,8 +159,8 @@ void ProjectFiles::findScripts(Found& out) const {
 }
 
 ScriptFile ProjectFiles::readScript(const std::string& stage, const std::string& name) const {
-    const fs::path file = scriptFile(root_ / stage, name);
-    const FileTime changed = fileTime(file);
+    const fs::path file = level::scriptFile(root_ / stage, name);
+    const stagekit::FileTime changed = stagekit::fileTime(file);
     const auto before = std::ranges::find_if(found_.scripts, [&](const ScriptFile& script) {
         return script.stage == stage && script.name == name && script.changed == changed;
     });
@@ -171,7 +172,7 @@ ScriptFile ProjectFiles::readScript(const std::string& stage, const std::string&
 
 void ProjectFiles::findShaders(Found& out) const {
     for (const Shader& shader : shadersIn(root_)) {
-        const FileTime changed = fileTime(shader.file);
+        const stagekit::FileTime changed = stagekit::fileTime(shader.file);
         const auto before = std::ranges::find(found_.shaders, shader.name, &ShaderFile::name);
         if (before != found_.shaders.end() && before->changed == changed) {
             out.shaders.push_back(*before);
@@ -184,18 +185,18 @@ void ProjectFiles::findShaders(Found& out) const {
 }
 
 void ProjectFiles::findPluginFiles(Found& out) const {
-    if (!fs::is_directory(root_ / kPlugins)) {
+    if (!fs::is_directory(root_ / level::kPlugins)) {
         return;
     }
-    for (const auto& plugin : fs::directory_iterator(root_ / kPlugins)) {
+    for (const auto& plugin : fs::directory_iterator(root_ / level::kPlugins)) {
         for (const fs::path& folder :
-             {plugin.path(), plugin.path() / kTools, plugin.path() / kRigs}) {
+             {plugin.path(), plugin.path() / level::kTools, plugin.path() / level::kRigs}) {
             if (!fs::is_directory(folder)) {
                 continue;
             }
             for (const auto& entry : fs::directory_iterator(folder)) {
                 if (entry.is_regular_file()) {
-                    out.pluginFiles[entry.path()] = fileTime(entry.path());
+                    out.pluginFiles[entry.path()] = stagekit::fileTime(entry.path());
                 }
             }
         }

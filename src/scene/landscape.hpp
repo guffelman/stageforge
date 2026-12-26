@@ -4,9 +4,10 @@
 #include <cstdint>
 #include <string_view>
 
-#include "scene/land.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/land.hpp"
 #include "stagekit/utility/math.hpp"
-#include "utility/names.hpp"
+#include "stagekit/utility/names.hpp"
 
 namespace stageforge {
 
@@ -14,7 +15,7 @@ enum class Landform { Meadow, Hills, Mountains, Dunes, Snow };
 inline constexpr std::array<std::string_view, 5> kLandformNames{"meadow", "hills", "mountains",
                                                                 "dunes", "snow"};
 [[nodiscard]] inline Landform readLandform(std::string_view name) {
-    return fromName<Landform>(kLandformNames, "kind of land", name);
+    return stagekit::fromName<Landform>(kLandformNames, "kind of land", name);
 }
 
 struct Landscape {

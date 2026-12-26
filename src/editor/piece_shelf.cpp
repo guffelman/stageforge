@@ -2,7 +2,8 @@
 
 #include <utility>
 
-#include "assets/piece_file.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/piece_file.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -38,7 +39,7 @@ void PieceShelf::keep(Piece piece) {
 void PieceShelf::place(const std::string& title, std::vector<stagekit::Placement> spots) {
     const Piece& piece = library_.get(title);
     document_.requireOpen();
-    const auto file = document_.folder() / "models" / (piece.fileName() + kPieceExtension);
+    const auto file = document_.folder() / "models" / (piece.fileName() + level::kPieceExtension);
     loader_.ask(kPieces, [piece, file, spots = std::move(spots)](const GameWork& work) {
         PieceMade made = work.pieces.make(piece, file);
         made.spots = spots;

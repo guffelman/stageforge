@@ -34,14 +34,14 @@ void StageDisplay::showStage(const StageBuilt& built) {
         models_.clear();
         sky_.reset();
     }
-    showSky(built.stage->sky);
-    viewport_.addSolid(0, built.stage->solid);
-    for (const auto& [key, model] : built.stage->models) {
+    showSky(built.preview->sky);
+    viewport_.addSolid(0, built.preview->solid);
+    for (const auto& [key, model] : built.preview->models) {
         showModel(model);
     }
 }
 
-void StageDisplay::showAdded(const AddedModels& added) {
+void StageDisplay::showAdded(const AddedPreview& added) {
     viewport_.clearAddedSolids();
     for (const auto& [room, solid] : added.solids) {
         viewport_.addAddedSolid(room, solid);
@@ -51,19 +51,19 @@ void StageDisplay::showAdded(const AddedModels& added) {
     }
 }
 
-void StageDisplay::showSky(const std::shared_ptr<const CustomSky>& sky) {
+void StageDisplay::showSky(const std::shared_ptr<const SkyData>& sky) {
     if (sky == sky_) {
         return;
     }
     sky_ = sky;
     if (sky_ != nullptr) {
-        viewport_.setSky(sky_->data);
+        viewport_.setSky(*sky_);
     } else {
         viewport_.clearSky();
     }
 }
 
-void StageDisplay::showModel(const std::shared_ptr<const CustomModel>& model) {
+void StageDisplay::showModel(const std::shared_ptr<const ModelPreview>& model) {
     auto& shown = models_[model->data.key];
     if (shown != model) {
         shown = model;

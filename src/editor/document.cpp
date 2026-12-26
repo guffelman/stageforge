@@ -5,16 +5,18 @@
 #include <ranges>
 #include <utility>
 
-#include "assets/land_file.hpp"
-#include "assets/stage_file.hpp"
-#include "editor/mod_builder.hpp"
-#include "scene/exits.hpp"
+#include "scene/level.hpp"
 #include "scene/room_plan.hpp"
-#include "scene/scripts.hpp"
-#include "scene/stage_edits.hpp"
 #include "scene/switches.hpp"
 #include "stagekit/framework/mod_items.hpp"
 #include "stagekit/framework/script_modules.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/land_file.hpp"
+#include "stagekit/level/mod_builder.hpp"
+#include "stagekit/level/scripts.hpp"
+#include "stagekit/level/stage_edits.hpp"
+#include "stagekit/level/stage_file.hpp"
+#include "stagekit/level/stage_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -54,7 +56,7 @@ std::vector<HomeMove> reversed(std::vector<HomeMove> moves) {
 
 }  // namespace
 
-Document::Document(Loader& loader, Project projects, std::filesystem::path previews,
+Document::Document(Loader& loader, level::Project projects, std::filesystem::path previews,
                    Animations::Play play)
     : loader_(loader),
       project_(std::move(projects)),
@@ -73,14 +75,14 @@ Document::Document(Loader& loader, Project projects, std::filesystem::path previ
 
 void Document::open(const std::string& stage) {
     const std::filesystem::path folder = project_.folder(stage);
-    if (isCustomStage(folder)) {
+    if (level::isCustomStage(folder)) {
         loader_.openCustom(folder);
     } else {
         loader_.open(stage);
     }
 }
 
-void Document::setProject(Project projects) {
+void Document::setProject(level::Project projects) {
     ProjectEdits edits = readProjectEdits(projects.root());
     loader_.close();
     project_ = std::move(projects);
@@ -103,7 +105,7 @@ void Document::setScene(Scene scene) {
 }
 
 void Document::loadChanges() {
-    const bool isGameStage = isOpen() && !isCustomStage(folder());
+    const bool isGameStage = isOpen() && !level::isCustomStage(folder());
     if (isGameStage) {
         builder_.setGameStage(folder());
         for (Object& model : readAddedModels(folder(), scene_)) {
@@ -111,7 +113,7 @@ void Document::loadChanges() {
             scene_.add(std::move(model));
         }
     }
-    StageEdits edits;
+    level::StageEdits edits;
     if (isOpen() && std::filesystem::exists(editsFile())) {
         edits = readStageEdits(scene_, editsFile());
         scene_.replace(edits.change.before, edits.change.after);
@@ -157,11 +159,11 @@ stagekit::Mod Document::save(const stagekit::IFramework& framework) {
 void Document::buildMissing() {
     for (const std::string& stage : project_.info().stages) {
         const std::filesystem::path folder = project_.folder(stage);
-        if (isBuilt(folder) || !isCustomStage(folder)) {
+        if (level::isBuilt(folder) || !level::isCustomStage(folder)) {
             continue;
         }
-        if (const auto files = buildClosedStage(folder, loader_.cache())) {
-            writeBuilt(folder, *files);
+        if (const auto files = level::buildClosedStage(folder, loader_.cache())) {
+            level::writeBuilt(folder, *files);
         }
     }
 }
@@ -178,7 +180,7 @@ void Document::saveStage() {
     animations_.markSaved();
     auto files = builder_.files(scene);
     files.merge(animations_.files());
-    writeBuilt(folder(), files);
+    level::writeBuilt(folder(), files);
     project_.add(scene_.stage());
 }
 
@@ -191,7 +193,7 @@ stagekit::Mod Document::projectMod() const {
 }
 
 void Document::finish(stagekit::Mod& mod) const {
-    stagekit::addModules(mod, moduleReader(project_.root()));
+    stagekit::addModules(mod, level::moduleReader(project_.root()));
     contents_.addSceneParts(mod);
 }
 
@@ -213,7 +215,7 @@ stagekit::Mod Document::draft() const {
     for (const std::string& file : animations_.savedFiles()) {
         stage->overrides.erase(file);
     }
-    placeScripts(*stage, folder(), scriptPlaces());
+    level::placeScripts(*stage, folder(), scriptPlaces());
     finish(mod);
     return mod;
 }
@@ -226,7 +228,7 @@ std::vector<stagekit::ScriptPlace> Document::scriptPlaces() const {
                            placeLinks(object)});
         }
     }
-    sortPlaces(out);
+    level::sortPlaces(out);
     return out;
 }
 
@@ -266,8 +268,9 @@ std::vector<std::string> Document::gameStages() const {
     if (isOpen() && !project_.has(scene_.stage())) {
         out.push_back(scene_.stage());
     }
-    std::erase_if(
-        out, [this](const std::string& stage) { return isCustomStage(project_.folder(stage)); });
+    std::erase_if(out, [this](const std::string& stage) {
+        return level::isCustomStage(project_.folder(stage));
+    });
     return out;
 }
 
@@ -306,7 +309,7 @@ void Document::openInBlender(const Object& object) {
 
 void Document::takeSky(const std::string& stage) {
     loader_.ask("skies of the game", [stage, folder = folder()](const GameWork& work) {
-        work.send(SkyTaken{stageforge::takeSky(work.game, stage, folder)});
+        work.send(SkyTaken{level::takeSky(work.game, stage, folder)});
     });
 }
 
@@ -495,23 +498,23 @@ std::string Document::redo() {
 
 std::filesystem::path Document::stageScript(std::string_view text) {
     requireOpen();
-    createStageScript(folder(), text);
-    return scriptFile(folder(), kStageScript);
+    level::createStageScript(folder(), text);
+    return level::scriptFile(folder(), level::kStageScript);
 }
 
 std::filesystem::path Document::actorScript(const std::string& actor, std::string_view text) {
-    createNamedScript(project_.root(), actor, text);
+    level::createNamedScript(project_.root(), actor, text);
     files_.scan();
-    return scriptFile(project_.root(), actor);
+    return level::scriptFile(project_.root(), actor);
 }
 
 std::filesystem::path Document::itemUse(const std::string& name, const std::string& from) {
-    const std::filesystem::path uses = project_.root() / kItemUses;
-    const std::filesystem::path like = scriptFile(uses, from);
-    createNamedScript(
+    const std::filesystem::path uses = project_.root() / level::kItemUses;
+    const std::filesystem::path like = level::scriptFile(uses, from);
+    level::createNamedScript(
         uses, name,
         std::filesystem::exists(like) ? stagekit::readText(like) : stagekit::readyUses().at(from));
-    return scriptFile(uses, name);
+    return level::scriptFile(uses, name);
 }
 
 std::size_t Document::fileOf(int room) const {

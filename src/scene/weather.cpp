@@ -1,5 +1,7 @@
 #include "scene/weather.hpp"
 
+#include "scene/level.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -11,7 +13,7 @@ constexpr stagekit::Vec3 kWholeLand{2.5F, 1, 2.5F};
 
 Object newWeather() {
     Object out;
-    out.tag = kScaledList;
+    out.tag = level::kScaledList;
     out.name = "ky_tag0";
     out.params = kRainUnderClouds;
     out.angle = {kNoSwitches, 0, 0};

@@ -8,7 +8,7 @@
 #include "editor/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -183,7 +183,7 @@ void ModelEditor::load(const fs::path& from) {
         loadPicture(details_->pictures.front().name, from);
         return;
     }
-    if (kindOfFile(from) != AssetKind::Model && lowerExtension(from) != ".bmd") {
+    if (kindOfFile(from) != AssetKind::Model && stagekit::lowerExtension(from) != ".bmd") {
         stagekit::fail("{} is not a .blend, .glb, .gltf or .bmd file", from.filename().string());
     }
     useSource(

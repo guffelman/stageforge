@@ -7,13 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "assets/custom_stage.hpp"
 #include "assets/loader.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/custom_stage.hpp"
 
 namespace stageforge {
-
-[[nodiscard]] std::optional<StageFiles> buildClosedStage(const std::filesystem::path& folder,
-                                                         StageCache& cache);
 
 class StageBuilder {
 public:
@@ -26,16 +24,16 @@ public:
     void draftRooms();
     void watch();
 
-    [[nodiscard]] std::shared_ptr<const CustomStage> stage() const { return stage_; }
+    [[nodiscard]] std::shared_ptr<const level::CustomStage> stage() const { return stage_; }
     [[nodiscard]] bool isCustom() const { return stage_ != nullptr; }
     void save() const;
-    [[nodiscard]] StageFiles files(const Scene& saved);
+    [[nodiscard]] level::StageFiles files(const Scene& saved);
 
 private:
     struct Finished {
         std::vector<Object> objects;
-        FileTimes times;
-        StageFiles files;
+        level::FileTimes times;
+        level::StageFiles files;
     };
 
     void rebuild();
@@ -44,11 +42,11 @@ private:
     Loader& loader_;
     const Scene& scene_;
     std::filesystem::path folder_;
-    std::shared_ptr<const CustomStage> stage_;
+    std::shared_ptr<const level::CustomStage> stage_;
     bool inGameStage_ = false;
     std::vector<Object> built_;
     std::vector<Object> drafted_;
-    FileTimes times_;
+    level::FileTimes times_;
     Finished finished_;
 };
 

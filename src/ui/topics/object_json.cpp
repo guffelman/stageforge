@@ -2,14 +2,15 @@
 
 #include <format>
 
-#include "scene/exit_json.hpp"
-#include "scene/exits.hpp"
-#include "scene/layout_patch.hpp"
-#include "scene/light_json.hpp"
+#include "scene/level.hpp"
 #include "scene/object_kind.hpp"
 #include "scene/switches.hpp"
-#include "utility/json_numbers.hpp"
-#include "utility/option_value.hpp"
+#include "stagekit/level/exit_json.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/layout_patch.hpp"
+#include "stagekit/level/light_json.hpp"
+#include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/option_json.hpp"
 
 namespace stageforge {
 
@@ -23,7 +24,7 @@ ObjectKind shownKind(const Object& object, const Editor& editor) {
     return onGround ? ObjectKind::Exit : kind;
 }
 
-json pathToJson(const PathSpot& spot) {
+json pathToJson(const level::PathSpot& spot) {
     return {{"path", spot.path},
             {"point", spot.point},
             {"count", spot.pointCount},
@@ -50,11 +51,11 @@ json listFiles(const std::vector<GameFile>& files) {
 json listItem(const Object& object, const Editor& editor) {
     return {{"id", object.id},
             {"kind", nameOf(shownKind(object, editor))},
-            {"layer", orNull(layerOf(object.tag))},
+            {"layer", stagekit::orNull(level::layerOf(object.tag))},
             {"name", object.name},
             {"tag", object.tag},
             {"row", object.isExitRow()},
-            {"room", orNull(editor.view().roomOf(object))},
+            {"room", stagekit::orNull(editor.view().roomOf(object))},
             {"params", std::format("{:08X}", object.params)},
             {"angle", object.angle},
             {"script", object.script},
@@ -63,19 +64,19 @@ json listItem(const Object& object, const Editor& editor) {
             {"placed", editor.view().hasPlace(object)},
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
             {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
-            {"exit", object.exit ? exitToJson(*object.exit) : json(nullptr)}};
+            {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
 }
 
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
     out["position"] = {object.position.x, object.position.y, object.position.z};
     out["scale"] = nullptr;
-    if (hasScale(object.tag)) {
+    if (level::hasScale(object.tag)) {
         out["scale"] = {object.scale.x, object.scale.y, object.scale.z};
     }
     out["scriptValues"] = json::object();
     for (const auto& [name, value] : object.scriptValues) {
-        out["scriptValues"][name] = optionToJson(value);
+        out["scriptValues"][name] = stagekit::optionToJson(value);
     }
     out["scriptLinks"] = json::array();
     for (const auto& [name, method, target] : object.scriptLinks) {

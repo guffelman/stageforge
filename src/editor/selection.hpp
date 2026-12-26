@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 

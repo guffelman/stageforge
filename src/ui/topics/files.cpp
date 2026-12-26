@@ -1,9 +1,10 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
 #include "editor/prefab.hpp"
 #include "stagekit/utility/error.hpp"
+#include "stagekit/utility/option_json.hpp"
 #include "ui/open_file.hpp"
-#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -129,7 +130,7 @@ void addPrefabs(const UiPorts& ui, Editor& editor) {
 }
 
 void dropFile(const UiPorts& ui, Editor& editor, const fs::path& file) {
-    if (file.extension() == kProjectExtension) {
+    if (file.extension() == level::kProjectExtension) {
         ui.commands.perform({{"type", "openProject"}, {"path", file.string()}});
     } else {
         useFile(editor, kindOfFile(file).value_or(AssetKind::Model), file);

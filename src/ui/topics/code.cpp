@@ -1,9 +1,10 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
-#include "scene/scripts.hpp"
 #include "scene/shaders.hpp"
+#include "stagekit/level/scripts.hpp"
+#include "stagekit/utility/option_json.hpp"
 #include "ui/open_file.hpp"
-#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -52,7 +53,7 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
         const json& value = in.at("value");
         editor.tools().setScriptValue(
             in.at("name").get<std::string>(),
-            value.is_null() ? std::nullopt : std::optional(readOptionValue(value)));
+            value.is_null() ? std::nullopt : std::optional(stagekit::readOptionValue(value)));
     });
     ui.commands.add("setLinks", [&](const json& in) {
         std::vector<ScriptLink> links;
@@ -65,8 +66,9 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.commands.add("openScript", [&](const json& in) {
         const auto stage = in.at("stage").get<std::string>();
-        openScript(ui, document, stage,
-                   scriptFile(document.files().stage(stage), in.at("name").get<std::string>()));
+        openScript(
+            ui, document, stage,
+            level::scriptFile(document.files().stage(stage), in.at("name").get<std::string>()));
     });
     ui.commands.add("stageScript", [&](const json&) {
         openScript(ui, document, document.scene().stage(),
@@ -79,7 +81,7 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.commands.add("newUse", [&](const json& in) {
         openScript(
-            ui, document, std::string(kItemUses),
+            ui, document, std::string(level::kItemUses),
             document.itemUse(in.at("name").get<std::string>(), in.at("from").get<std::string>()));
     });
     ui.commands.add("editScript", [&](const json& in) {

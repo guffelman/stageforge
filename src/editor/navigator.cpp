@@ -6,7 +6,8 @@
 #include <ranges>
 #include <vector>
 
-#include "scene/angles.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/angles.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -42,7 +43,7 @@ void Navigator::goToStart() {
     }
 }
 
-void Navigator::goToArrival(const Arrival& arrival) {
+void Navigator::goToArrival(const level::Arrival& arrival) {
     const Object* spawn = findSpawn(scene_, [&](const Object& object) {
         return view_.roomOf(object) == arrival.room && arrivalNumber(object) == arrival.spawn;
     });

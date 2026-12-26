@@ -1,3 +1,4 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {
@@ -10,7 +11,7 @@ void changeBrush(const json& in, Brush& brush) {
         brush.kind = readBrush(in.at("kind").get<std::string>());
     }
     if (in.contains("paint")) {
-        brush.paint = readPaint(in.at("paint").get<std::string>());
+        brush.paint = level::readPaint(in.at("paint").get<std::string>());
         brush.kind = BrushKind::Paint;
     }
     brush.setRadius(in.value("radius", brush.radius));
@@ -27,7 +28,7 @@ PlantChoice readPlant(const json& in) {
 Planting readPlanting(const json& in) {
     Planting out;
     for (const auto& ground : in.at("grounds")) {
-        out.grounds.push_back(readPaint(ground.get<std::string>()));
+        out.grounds.push_back(level::readPaint(ground.get<std::string>()));
     }
     out.spacing = in.at("spacing").get<float>();
     out.most = in.at("most").get<std::size_t>();
@@ -85,7 +86,7 @@ void addBuilding(const UiPorts& ui, Editor& editor) {
 
 void sendArrivals(UiFeed& feed, const ArrivalList& list) {
     json arrivals = json::array();
-    for (const Arrival& arrival : list.arrivals) {
+    for (const level::Arrival& arrival : list.arrivals) {
         arrivals.push_back({{"room", arrival.room}, {"spawn", arrival.spawn}});
     }
     feed.send({{"type", "arrivals"}, {"stage", list.stage}, {"arrivals", std::move(arrivals)}});

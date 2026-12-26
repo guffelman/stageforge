@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 

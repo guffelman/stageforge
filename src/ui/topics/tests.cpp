@@ -1,5 +1,6 @@
 #include "editor/project_tests.hpp"
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {
@@ -41,11 +42,11 @@ void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest) {
         const std::filesystem::path& root = document.files().root();
         playtest.link().runSuite(pickTests(document.files(), in.at("file").get<std::string>(),
                                            in.at("name").get<std::string>()),
-                                 moduleReader(root));
+                                 level::moduleReader(root));
     });
     ui.commands.add("stopSuite", [&](const json&) { playtest.link().stopSuite(); });
     const auto open = [&](const std::string& name) {
-        ui.commands.perform({{"type", "openScript"}, {"stage", kTests}, {"name", name}});
+        ui.commands.perform({{"type", "openScript"}, {"stage", level::kTests}, {"name", name}});
     };
     ui.commands.add("newTest", [&document, open](const json& in) {
         open(createTest(document.files().root(), in.at("title").get<std::string>()));

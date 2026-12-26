@@ -7,8 +7,9 @@
 #include <string>
 
 #include "assets/actor_models.hpp"
-#include "assets/piece_file.hpp"
 #include "assets/room_parts.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/piece_file.hpp"
 
 namespace stageforge {
 
@@ -34,7 +35,7 @@ public:
 
     [[nodiscard]] PiecePicked pick(const std::string& stage, const Ray& ray,
                                    const std::set<unsigned>& rooms, Piece chosen);
-    [[nodiscard]] PieceData read(const Piece& piece);
+    [[nodiscard]] level::PieceData read(const Piece& piece);
     [[nodiscard]] PieceMade make(const Piece& piece, const std::filesystem::path& file);
     void draw(const Piece& piece, const std::filesystem::path& picture);
 

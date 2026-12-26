@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "editor/gizmo.hpp"
-#include "scene/scene.hpp"
+#include "scene/level.hpp"
 
 namespace stageforge {
 

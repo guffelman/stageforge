@@ -1,8 +1,8 @@
 #include "editor/start_game.hpp"
 #include "play/mod_clashes.hpp"
+#include "stagekit/utility/option_json.hpp"
 #include "ui/topics/option_json.hpp"
 #include "ui/topics/topics.hpp"
-#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -75,7 +75,7 @@ void addOtherMods(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveSta
     });
     ui.commands.add("setModOption", [&](const json& in) {
         playtest.setModOption(in.at("folder").get<std::string>(), in.at("id").get<std::string>(),
-                              readOptionValue(in.at("value")));
+                              stagekit::readOptionValue(in.at("value")));
     });
     ui.commands.add("resetModOptions", [&](const json& in) {
         playtest.resetModOptions(in.at("folder").get<std::string>());

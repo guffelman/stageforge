@@ -5,7 +5,7 @@
 #include "scene/material_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -29,10 +29,10 @@ json toJson(const GameFile& file, const ModelEdit& edit) {
 ModelEdit fromJson(const json& in) {
     ModelEdit out;
     if (const auto source = in.at("source").get<std::string>(); !source.empty()) {
-        out.source = projectPath(source);
+        out.source = stagekit::projectPath(source);
     }
     for (const auto& [name, file] : in.at("pictures").items()) {
-        out.pictures[name] = projectPath(file.get<std::string>());
+        out.pictures[name] = stagekit::projectPath(file.get<std::string>());
     }
     for (const auto& [name, material] : in.at("materials").items()) {
         readMaterial(material, out.materials[name]);

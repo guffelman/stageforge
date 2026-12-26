@@ -6,7 +6,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -57,7 +57,7 @@ std::vector<PackEntry> packsIn(const fs::path& root) {
 }
 
 std::string newPackName(const fs::path& root, const fs::path& from) {
-    const std::string base = plainName(from.filename().string(), "pack");
+    const std::string base = stagekit::plainName(from.filename().string(), "pack");
     std::string name = base;
     for (int number = 2; fs::exists(packFolder(root, name)); ++number) {
         name = std::format("{}_{}", base, number);

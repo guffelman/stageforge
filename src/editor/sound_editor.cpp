@@ -8,7 +8,7 @@
 #include "editor/asset_copy.hpp"
 #include "editor/project_files.hpp"
 #include "stagekit/utility/error.hpp"
-#include "utility/safe_path.hpp"
+#include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
 namespace {
@@ -44,7 +44,7 @@ void SoundEditor::save() {
 void SoundEditor::watch() {
     std::vector<std::string> changed;
     for (const auto& [name, time] : watched_) {
-        if (fileTime(root_ / edits_.at(name).source) != time) {
+        if (stagekit::fileTime(root_ / edits_.at(name).source) != time) {
             changed.push_back(name);
         }
     }
@@ -69,7 +69,7 @@ void SoundEditor::make(const std::string& name) {
     loader_.makeSound(name, edit, root_);
     watched_.erase(name);
     if (edit && !edit->source.empty()) {
-        watched_[name] = fileTime(root_ / edit->source);
+        watched_[name] = stagekit::fileTime(root_ / edit->source);
     }
 }
 
@@ -123,7 +123,7 @@ void SoundEditor::load(const fs::path& from) {
 }
 
 void SoundEditor::add(const fs::path& from) {
-    const std::string plain = plainName(from.stem().string(), kUnnamed);
+    const std::string plain = stagekit::plainName(from.stem().string(), kUnnamed);
     std::string name = std::format("{}{}", kOwnSounds, plain);
     for (int next = 2; edits_.contains(name); ++next) {
         name = std::format("{}{}_{}", kOwnSounds, plain, next);

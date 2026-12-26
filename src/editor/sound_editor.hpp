@@ -8,7 +8,7 @@
 
 #include "assets/loader.hpp"
 #include "stagekit/framework/mod.hpp"
-#include "utility/file_time.hpp"
+#include "stagekit/utility/file_time.hpp"
 
 namespace stageforge {
 
@@ -56,7 +56,7 @@ private:
     SoundEdits edits_;
     SoundEdits saved_;
     std::map<std::string, std::optional<stagekit::Bytes>> built_;
-    std::map<std::string, FileTime> watched_;
+    std::map<std::string, stagekit::FileTime> watched_;
     std::string opened_;
     std::optional<SoundMade> shown_;
     unsigned revision_ = 0;

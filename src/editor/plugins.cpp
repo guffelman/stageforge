@@ -7,12 +7,13 @@
 
 #include "editor/plugin_items.hpp"
 #include "editor/plugin_sounds.hpp"
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
 #include "stagekit/framework/creatures.hpp"
+#include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/option_json.hpp"
 #include "stagekit/utility/process.hpp"
-#include "utility/option_value.hpp"
 
 namespace stageforge {
 namespace {
@@ -27,7 +28,7 @@ void checkPlugins(const json& held) {
         static_cast<void>(plugin.at("name").get<std::string>());
         static_cast<void>(plugin.at("on").get<bool>());
         for (const json& value : plugin.at("values")) {
-            static_cast<void>(readOptionValue(value));
+            static_cast<void>(stagekit::readOptionValue(value));
         }
     }
 }
@@ -35,7 +36,7 @@ void checkPlugins(const json& held) {
 stagekit::ScriptValues readValues(const json& in) {
     stagekit::ScriptValues out;
     for (const auto& [name, value] : in.items()) {
-        out[name] = readOptionValue(value);
+        out[name] = stagekit::readOptionValue(value);
     }
     return out;
 }
@@ -65,7 +66,7 @@ const ProjectPart& pluginsPart() {
 
 void Plugins::install(const fs::path& from) {
     const stagekit::Plugin plugin = stagekit::readPlugin(from);
-    const fs::path folder = pluginFolder(root_, plugin.name);
+    const fs::path folder = level::pluginFolder(root_, plugin.name);
     if (!fs::exists(folder) || !fs::equivalent(from, folder)) {
         fs::remove_all(folder);
         fs::create_directories(folder.parent_path());
@@ -86,7 +87,8 @@ void Plugins::download(const std::string& address) {
     if (download_.valid()) {
         stagekit::fail("another plugin is still on its way");
     }
-    download_ = std::async(std::launch::async, clone, address, pluginFolder(root_, kDownload));
+    download_ =
+        std::async(std::launch::async, clone, address, level::pluginFolder(root_, kDownload));
 }
 
 void Plugins::watch() {
@@ -107,12 +109,13 @@ void Plugins::remove(const std::string& name) {
 }
 
 void Plugins::addRigs(const std::string& plugin, stagekit::Mod& mod) const {
-    const fs::path folder = pluginFolder(root_, plugin);
-    if (!fs::is_directory(folder / kRigs)) {
+    const fs::path folder = level::pluginFolder(root_, plugin);
+    if (!fs::is_directory(folder / level::kRigs)) {
         return;
     }
-    for (const auto& entry : fs::directory_iterator(folder / kRigs)) {
-        const std::string model = (fs::path(kRigs) / entry.path().filename()).generic_string();
+    for (const auto& entry : fs::directory_iterator(folder / level::kRigs)) {
+        const std::string model =
+            (fs::path(level::kRigs) / entry.path().filename()).generic_string();
         const std::string name = std::format("{}/{}", plugin, entry.path().stem().string());
         mod.rigs[name] = stagekit::creatureArchive(model);
         mod.overrides.merge(rigs_.load(folder, model));
@@ -125,12 +128,12 @@ void Plugins::addTo(stagekit::Mod& mod) const {
             continue;
         }
         const auto name = plugin.at("name").get<std::string>();
-        const fs::path folder = pluginFolder(root_, name);
-        const fs::path script = scriptFile(folder, stagekit::kSystemScript);
+        const fs::path folder = level::pluginFolder(root_, name);
+        const fs::path script = level::scriptFile(folder, stagekit::kSystemScript);
         if (fs::is_regular_file(script)) {
             mod.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
         }
-        for (const auto& [use, text] : readScripts(folder / kItemUses)) {
+        for (const auto& [use, text] : level::readScripts(folder / level::kItemUses)) {
             mod.itemUses[std::format("{}/{}", name, use)] = text;
         }
         addRigs(name, mod);
@@ -142,7 +145,7 @@ std::vector<InstalledPlugin> Plugins::list() const {
     for (const json& plugin : part_.held()) {
         const auto name = plugin.at("name").get<std::string>();
         try {
-            out.push_back({stagekit::readPlugin(pluginFolder(root_, name)), ""});
+            out.push_back({stagekit::readPlugin(level::pluginFolder(root_, name)), ""});
         } catch (const stagekit::Error& error) {
             out.push_back({{.name = name, .title = name}, error.what()});
         }

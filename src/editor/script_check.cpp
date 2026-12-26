@@ -1,6 +1,7 @@
 #include "editor/script_check.hpp"
 
-#include "scene/scripts.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/scripts.hpp"
 
 namespace stageforge {
 namespace {
@@ -30,8 +31,8 @@ void ScriptCheck::update() {
     problems_.clear();
     if (canCheck()) {
         const std::string& text = editor_.script()->text;
-        problems_ =
-            guide().problems(text, stagekit::gatherModules({text}, moduleReader(project_.root())));
+        problems_ = guide().problems(
+            text, stagekit::gatherModules({text}, level::moduleReader(project_.root())));
     }
 }
 

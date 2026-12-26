@@ -16,7 +16,7 @@ void OwnEffects::watch(const std::filesystem::path& assets) {
     Seen now{part_.revision(), {}};
     for (const nlohmann::json& effect : part_.held()) {
         if (const std::string picture = effect.at("picture"); !picture.empty()) {
-            now.pictures.emplace(assets / picture, fileTime(assets / picture));
+            now.pictures.emplace(assets / picture, stagekit::fileTime(assets / picture));
         }
     }
     if (seen_ == now) {

@@ -1,16 +1,17 @@
+#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
 #include <format>
 #include <utility>
 
-#include "scene/exit_json.hpp"
-#include "scene/exits.hpp"
-#include "scene/layout_patch.hpp"
-#include "scene/light_json.hpp"
 #include "scene/object_kind.hpp"
+#include "stagekit/level/exit_json.hpp"
+#include "stagekit/level/exits.hpp"
+#include "stagekit/level/layout_patch.hpp"
+#include "stagekit/level/light_json.hpp"
 #include "stagekit/utility/error.hpp"
+#include "stagekit/utility/json_numbers.hpp"
 #include "ui/topics/object_json.hpp"
-#include "utility/json_numbers.hpp"
 
 namespace stageforge {
 namespace {
@@ -24,32 +25,32 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
     }
     if (in.contains("params")) {
         const auto row = exitRow(object);
-        object.params = readParams(in.at("params"));
+        object.params = stagekit::readParams(in.at("params"));
         if (exitRow(object) != row) {
             readDestination(object, scene);
         }
     }
     if (in.contains("exit") && canLead(object)) {
-        object.exit = readExit(in.at("exit"));
+        object.exit = level::readExit(in.at("exit"));
     }
     if (in.contains("position")) {
-        object.position = readVec3(in.at("position"));
+        object.position = stagekit::readVec3(in.at("position"));
     }
     if (in.contains("scale")) {
-        object.scale = fitScale(object, readVec3(in.at("scale")));
+        object.scale = fitScale(object, stagekit::readVec3(in.at("scale")));
     }
     if (in.contains("angle")) {
-        object.angle = readAngle(in.at("angle"));
+        object.angle = stagekit::readAngle(in.at("angle"));
     }
-    object.use = readUse(in.value("use", nameOf(object.use)));
+    object.use = level::readUse(in.value("use", nameOf(object.use)));
     if (in.contains("lamp") && object.lamp) {
-        object.lamp = readLamp(in.at("lamp"));
+        object.lamp = level::readLamp(in.at("lamp"));
     }
     if (in.contains("flame")) {
-        object.flame = readFlame(in.at("flame"));
+        object.flame = level::readFlame(in.at("flame"));
     }
     if (in.contains("light") && object.light) {
-        if (StageLight light = readLight(in.at("light")); light != *object.light) {
+        if (StageLight light = level::readLight(in.at("light")); light != *object.light) {
             object.light = std::make_shared<const StageLight>(std::move(light));
         }
     }

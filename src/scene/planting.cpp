@@ -4,6 +4,7 @@
 #include <cmath>
 #include <random>
 
+#include "scene/level.hpp"
 #include "scene/plants.hpp"
 #include "stagekit/stage/nature.hpp"
 
@@ -30,9 +31,9 @@ std::vector<Vec3> obstaclesOn(const Scene& scene, const stagekit::Matrix& inside
     return out;
 }
 
-float groundShare(const LandPoint& point, const std::vector<Paint>& grounds) {
+float groundShare(const level::LandPoint& point, const std::vector<level::Paint>& grounds) {
     float out = 0;
-    for (const Paint paint : grounds) {
+    for (const level::Paint paint : grounds) {
         out += point.shares[static_cast<std::size_t>(paint)];
     }
     return out;

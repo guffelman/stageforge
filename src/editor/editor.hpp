@@ -22,19 +22,20 @@
 #include "editor/piece_shelf.hpp"
 #include "editor/piece_tool.hpp"
 #include "editor/plugin_tools.hpp"
-#include "editor/project.hpp"
 #include "editor/project_views.hpp"
 #include "editor/scene_painter.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
-#include "utility/names.hpp"
+#include "scene/level.hpp"
+#include "stagekit/level/project.hpp"
+#include "stagekit/utility/names.hpp"
 
 namespace stageforge {
 
 enum class Mode { Edit, Pieces, Land, Barrier };
 inline constexpr std::array<std::string_view, 4> kModeNames{"edit", "pieces", "land", "barrier"};
 [[nodiscard]] inline Mode readMode(std::string_view name) {
-    return fromName<Mode>(kModeNames, "mode", name);
+    return stagekit::fromName<Mode>(kModeNames, "mode", name);
 }
 [[nodiscard]] constexpr std::string_view nameOf(Mode value) {
     return kModeNames[static_cast<std::size_t>(value)];
@@ -42,8 +43,8 @@ inline constexpr std::array<std::string_view, 4> kModeNames{"edit", "pieces", "l
 
 class Editor {
 public:
-    Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
-           std::filesystem::path previews, Animations::Play play);
+    Editor(Loader& loader, const ActorModels& actorModels, level::Project projects,
+           PiecePaths pieces, std::filesystem::path previews, Animations::Play play);
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
@@ -57,7 +58,7 @@ public:
     void clearPoses() { view_.clearPoses(); }
     void setFlags(std::optional<stagekit::LiveFlags> flags) { view_.setFlags(std::move(flags)); }
     void hide(std::set<ObjectId> objects) { view_.hide(std::move(objects)); }
-    void openProject(Project projects);
+    void openProject(level::Project projects);
     [[nodiscard]] bool openLast();
     void keepView();
     [[nodiscard]] StartPoint startPoint() const { return navigator_.startPoint(stageView()); }
@@ -127,7 +128,7 @@ private:
     PluginTools pluginTools_{document_, selection_};
     Catalogue catalogue_;
     Mode mode_ = Mode::Edit;
-    std::optional<Arrival> arriving_;
+    std::optional<level::Arrival> arriving_;
     StageView beforeModel_;
 };
 
