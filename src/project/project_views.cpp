@@ -1,4 +1,4 @@
-#include "editor/project_views.hpp"
+#include "project/project_views.hpp"
 
 #include <format>
 #include <utility>

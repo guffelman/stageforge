@@ -1,4 +1,4 @@
-#include "editor/plugins.hpp"
+#include "project/plugins.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -7,13 +7,8 @@
 #include <map>
 #include <utility>
 
-#include "courage/level/scripts.hpp"
-#include "courage/mod/creatures.hpp"
-#include "courage/mod/features.hpp"
-#include "editor/plugin_items.hpp"
-#include "editor/plugin_sounds.hpp"
-#include "scene/level.hpp"
 #include "stagekit/framework/option_json.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/process.hpp"
@@ -60,13 +55,6 @@ fs::path clone(const std::string& address, const fs::path& target) {
     return target;
 }
 
-json featureEntry(const std::string& name) {
-    const auto folder = stagekit::findFeature(name);
-    const bool hasSystem =
-        folder && fs::is_regular_file(level::scriptFile(*folder, stagekit::kSystemScript));
-    return {{"name", name}, {"on", !hasSystem}, {"values", json::object()}};
-}
-
 }  // namespace
 
 const ProjectPart& pluginsPart() {
@@ -92,7 +80,7 @@ bool Plugins::has(const std::string& name) const {
 }
 
 bool Plugins::isBuiltIn(const std::string& name) const {
-    return stagekit::findFeature(name) && !fs::is_directory(level::pluginFolder(root_, name));
+    return extensions_.feature(name) && !fs::is_directory(extensions_.plugin(name));
 }
 
 json Plugins::entries() const {
@@ -106,7 +94,7 @@ json Plugins::entries() const {
             out.push_back(one);
         }
     }
-    for (const stagekit::Plugin& feature : stagekit::listFeatures()) {
+    for (const stagekit::Plugin& feature : extensions_.features()) {
         if (isBuiltIn(feature.name)) {
             const auto found = changed.find(feature.name);
             out.push_back(found == changed.end() ? featureEntry(feature.name) : found->second);
@@ -115,6 +103,13 @@ json Plugins::entries() const {
         }
     }
     return out;
+}
+
+json Plugins::featureEntry(const std::string& name) const {
+    const auto folder = extensions_.feature(name);
+    const bool hasSystem =
+        folder && fs::is_regular_file(stagekit::scriptFile(*folder, stagekit::kSystemScript));
+    return {{"name", name}, {"on", !hasSystem}, {"values", json::object()}};
 }
 
 void Plugins::edit(json entries) {
@@ -126,7 +121,7 @@ void Plugins::edit(json entries) {
 }
 
 void Plugins::copyFeature(const std::string& name) {
-    const auto feature = stagekit::findFeature(name);
+    const auto feature = extensions_.feature(name);
     if (!feature) {
         stagekit::fail("there is no built-in feature called {}", name);
     }
@@ -142,7 +137,7 @@ bool Plugins::isNeeded(const std::string& name) const {
 
 std::string Plugins::missingNeed(const stagekit::Plugin& plugin) const {
     for (const auto& [name, address] : plugin.needs) {
-        if (!has(name) && !stagekit::findFeature(name)) {
+        if (!has(name) && !extensions_.feature(name)) {
             return std::format("{} needs the plugin {}. Add it from {}", plugin.title, name,
                                address);
         }
@@ -153,7 +148,7 @@ std::string Plugins::missingNeed(const stagekit::Plugin& plugin) const {
 void Plugins::install(const fs::path& from, bool on) {
     stagekit::requireNoLinks(from);
     const stagekit::Plugin plugin = stagekit::readPlugin(from);
-    const fs::path folder = level::pluginFolder(root_, plugin.name);
+    const fs::path folder = extensions_.plugin(plugin.name);
     if (!fs::exists(folder) || !fs::equivalent(from, folder)) {
         fs::remove_all(folder);
         fs::create_directories(folder.parent_path());
@@ -166,8 +161,7 @@ void Plugins::install(const fs::path& from, bool on) {
         part_.edit(std::move(held));
         std::ranges::copy(plugin.needs, std::back_inserter(wanted_));
     }
-    addPluginItems(folder, root_, items_);
-    addPluginSounds(folder, sounds_);
+    installed_(folder);
 }
 
 void Plugins::download(const std::string& address) {
@@ -175,15 +169,14 @@ void Plugins::download(const std::string& address) {
         stagekit::fail("another plugin is still on its way");
     }
     expected_.clear();
-    download_ =
-        std::async(std::launch::async, clone, address, level::pluginFolder(root_, kDownload));
+    download_ = std::async(std::launch::async, clone, address, extensions_.plugin(kDownload));
 }
 
 void Plugins::downloadNext() {
     while (!wanted_.empty() && !download_.valid()) {
         const stagekit::PluginNeed next = std::move(wanted_.front());
         wanted_.pop_front();
-        if (!has(next.name) && !next.address.empty() && !stagekit::findFeature(next.name)) {
+        if (!has(next.name) && !next.address.empty() && !extensions_.feature(next.name)) {
             download(next.address);
             expected_ = next.name;
         }
@@ -215,9 +208,9 @@ void Plugins::remove(const std::string& name) {
     std::erase_if(held.get_ref<json::array_t&>(),
                   [&](const json& one) { return one.at("name") == name; });
     part_.edit(std::move(held));
-    const fs::path folder = level::pluginFolder(root_, name);
-    if (stagekit::findFeature(name) && fs::is_directory(folder)) {
-        const fs::path removed = level::pluginFolder(root_, kRemoved) / name;
+    const fs::path folder = extensions_.plugin(name);
+    if (extensions_.feature(name) && fs::is_directory(folder)) {
+        const fs::path removed = extensions_.plugin(kRemoved) / name;
         fs::remove_all(removed);
         fs::create_directories(removed.parent_path());
         fs::rename(folder, removed);
@@ -229,7 +222,7 @@ void Plugins::addLibraries(const std::string& name, std::set<std::string>& added
     if (!added.insert(name).second) {
         return;
     }
-    const fs::path folder = level::extensionFolder(root_, name);
+    const fs::path folder = extensions_.folder(name);
     const stagekit::Plugin plugin = stagekit::readPlugin(folder);
     if (const std::string problem = missingNeed(plugin); !problem.empty()) {
         stagekit::fail("{}", problem);
@@ -244,20 +237,6 @@ void Plugins::addLibraries(const std::string& name, std::set<std::string>& added
     }
 }
 
-void Plugins::addRigs(const std::string& plugin, stagekit::Mod& mod) const {
-    const fs::path folder = level::extensionFolder(root_, plugin);
-    if (!fs::is_directory(folder / level::kRigs)) {
-        return;
-    }
-    for (const auto& entry : fs::directory_iterator(folder / level::kRigs)) {
-        const std::string model =
-            (fs::path(level::kRigs) / entry.path().filename()).generic_string();
-        const std::string name = std::format("{}/{}", plugin, entry.path().stem().string());
-        mod.rigs[name] = stagekit::creatureArchive(model);
-        mod.overrides.merge(rigs_.load(folder, model));
-    }
-}
-
 void Plugins::addTo(stagekit::Mod& mod) const {
     std::set<std::string> added;
     for (const json& plugin : entries()) {
@@ -265,17 +244,26 @@ void Plugins::addTo(stagekit::Mod& mod) const {
             continue;
         }
         const auto name = plugin.at("name").get<std::string>();
-        const fs::path folder = level::extensionFolder(root_, name);
-        const fs::path script = level::scriptFile(folder, stagekit::kSystemScript);
+        const fs::path folder = extensions_.folder(name);
+        const fs::path script = stagekit::scriptFile(folder, stagekit::kSystemScript);
         if (fs::is_regular_file(script)) {
             mod.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
         }
-        for (const auto& [use, text] : level::readScripts(folder / level::kItemUses)) {
+        for (const auto& [use, text] : stagekit::readScripts(folder / stagekit::kItemUses)) {
             mod.itemUses[std::format("{}/{}", name, use)] = text;
         }
-        addRigs(name, mod);
         addLibraries(name, added, mod);
     }
+}
+
+std::vector<std::string> Plugins::namesOn() const {
+    std::vector<std::string> out;
+    for (const json& plugin : entries()) {
+        if (plugin.at("on").get<bool>()) {
+            out.push_back(plugin.at("name").get<std::string>());
+        }
+    }
+    return out;
 }
 
 std::vector<InstalledPlugin> Plugins::list() const {
@@ -283,7 +271,7 @@ std::vector<InstalledPlugin> Plugins::list() const {
     for (const json& plugin : entries()) {
         const auto name = plugin.at("name").get<std::string>();
         try {
-            const auto plugin = stagekit::readPlugin(level::extensionFolder(root_, name));
+            const auto plugin = stagekit::readPlugin(extensions_.folder(name));
             out.push_back({plugin, missingNeed(plugin), isBuiltIn(name)});
         } catch (const stagekit::Error& error) {
             out.push_back({{.name = name, .title = name}, error.what()});

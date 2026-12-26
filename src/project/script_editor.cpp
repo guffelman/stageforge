@@ -1,4 +1,4 @@
-#include "editor/script_editor.hpp"
+#include "project/script_editor.hpp"
 
 #include <utility>
 

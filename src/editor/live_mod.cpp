@@ -56,7 +56,7 @@ void LiveMod::update() {
 }
 
 void LiveMod::save() {
-    const stagekit::Mod mod = editor_.document().save(playtest_.framework());
+    const stagekit::Mod mod = editor_.document().save();
     if (!playing()) {
         return;
     }

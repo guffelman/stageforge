@@ -1,20 +1,19 @@
 #pragma once
 
 #include <chrono>
-#include <optional>
+#include <memory>
 #include <vector>
 
-#include "courage/level/project.hpp"
-#include "courage/mod/script_guide.hpp"
-#include "editor/script_editor.hpp"
-#include "scene/level.hpp"
+#include "project/project_files.hpp"
+#include "project/script_editor.hpp"
+#include "stagekit/framework/script_guide.hpp"
 
 namespace stageforge {
 
 class ScriptCheck {
 public:
-    ScriptCheck(const ScriptEditor& editor, const level::Project& project)
-        : editor_(editor), project_(project) {}
+    ScriptCheck(const ScriptEditor& editor, const ProjectFiles& files)
+        : editor_(editor), files_(files) {}
 
     void update();
     [[nodiscard]] std::vector<stagekit::ScriptHint> hints(stagekit::ScriptSpot spot);
@@ -24,11 +23,12 @@ private:
     using Clock = std::chrono::steady_clock;
 
     [[nodiscard]] bool canCheck() const;
-    [[nodiscard]] stagekit::ScriptGuide& guide();
+    [[nodiscard]] stagekit::IScriptGuide& guide();
 
     const ScriptEditor& editor_;
-    const level::Project& project_;
-    std::optional<stagekit::ScriptGuide> guide_;
+    const ProjectFiles& files_;
+    const stagekit::IFramework* game_ = nullptr;
+    std::unique_ptr<stagekit::IScriptGuide> guide_;
     std::vector<stagekit::ScriptProblem> problems_;
     Clock::time_point edited_;
     unsigned seen_ = 0;

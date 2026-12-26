@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <string_view>
 
-#include "courage/level/project_info.hpp"
 #include "scene/level.hpp"
+#include "stagekit/project/project_info.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -80,7 +80,7 @@ Options Options::parse(std::span<char*> arguments) {
         const std::string_view name = arguments[index];
         if (!name.starts_with("--")) {
             const bool isProject =
-                std::filesystem::path(name).extension() == level::kProjectExtension;
+                std::filesystem::path(name).extension() == stagekit::kProjectExtension;
             (isProject ? out.projects : out.disc) = name;
             continue;
         }

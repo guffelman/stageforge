@@ -77,7 +77,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     viewport_ = std::make_unique<Viewport>(graphics_->device());
     display_ = std::make_unique<StageDisplay>(*viewport_);
     editor_ = std::make_unique<Editor>(
-        *loader_, actorModels_, firstProject(program, unnamedProject(data)),
+        *loader_, actorModels_, playtest_->framework(), firstProject(program, unnamedProject(data)),
         PiecePaths{program / "data/pieces.json", data / "pieces"}, data / "pictures",
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
@@ -88,6 +88,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     });
     live_ = std::make_unique<LiveStage>(*editor_, playtest_->link());
     playtest_->setProject(editor_->document().project().playFolder());
+    editor_->document().useGame(playtest_->framework());
     liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);
     ui_ = std::make_unique<Ui>(
         window_, graphics_->device(), *editor_, *playtest_, *live_, *liveMod_, *recent_, *pace_,

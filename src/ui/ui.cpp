@@ -31,7 +31,7 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
       feed_([this](const std::string& event) { host_->pushEvent(event); }),
       commands_([this](const std::string& problem) { feed_.say(problem, true); }),
       picker_(window),
-      scriptCheck_(editor.document().script(), editor.document().project()),
+      scriptCheck_(editor.document().script(), editor.document().files()),
       session_(editor, playtest, liveMod, feed_, recent),
       menus_(makeMenus(editor, playtest, pace)),
       menuBar_(makeMenuBar(window, menus_, [this](const MenuItem& item) { run(item); })) {

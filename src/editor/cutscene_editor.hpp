@@ -7,7 +7,7 @@
 
 #include "assets/loader.hpp"
 #include "courage/stage/cutscene.hpp"
-#include "editor/part_editor.hpp"
+#include "project/part_editor.hpp"
 #include "scene/level.hpp"
 #include "stagekit/framework/mod.hpp"
 

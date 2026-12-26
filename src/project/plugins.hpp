@@ -2,18 +2,17 @@
 
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <nlohmann/json.hpp>
 #include <set>
 #include <string>
 #include <vector>
 
-#include "courage/level/creature_files.hpp"
-#include "editor/part_editor.hpp"
-#include "editor/sound_editor.hpp"
-#include "scene/level.hpp"
+#include "project/part_editor.hpp"
 #include "stagekit/framework/mod.hpp"
 #include "stagekit/framework/plugin.hpp"
+#include "stagekit/project/extensions.hpp"
 
 namespace stageforge {
 
@@ -27,12 +26,15 @@ struct InstalledPlugin {
 
 class Plugins {
 public:
-    Plugins(PartEditor& items, SoundEditor& sounds) : items_(items), sounds_(sounds) {}
+    using Installed = std::function<void(const std::filesystem::path& folder)>;
 
-    void setRoot(const std::filesystem::path& root) {
-        root_ = root;
+    explicit Plugins(Installed installed) : installed_(std::move(installed)) {}
+
+    void setProject(stagekit::Extensions extensions) {
+        useExtensions(std::move(extensions));
         wanted_.clear();
     }
+    void useExtensions(stagekit::Extensions extensions) { extensions_ = std::move(extensions); }
     void setDefaults(const std::filesystem::path& folder) { defaults_ = folder; }
     void addDefaults();
     void install(const std::filesystem::path& from, bool on = true);
@@ -43,10 +45,12 @@ public:
     void watch();
     void addTo(stagekit::Mod& mod) const;
 
+    [[nodiscard]] const stagekit::Extensions& extensions() const { return extensions_; }
     [[nodiscard]] PartEditor& part() { return part_; }
     [[nodiscard]] const PartEditor& part() const { return part_; }
     [[nodiscard]] nlohmann::json entries() const;
     [[nodiscard]] std::vector<InstalledPlugin> list() const;
+    [[nodiscard]] std::vector<std::string> namesOn() const;
 
 private:
     void addLibraries(const std::string& name, std::set<std::string>& added,
@@ -54,15 +58,13 @@ private:
     void downloadNext();
     [[nodiscard]] bool has(const std::string& name) const;
     [[nodiscard]] bool isBuiltIn(const std::string& name) const;
+    [[nodiscard]] nlohmann::json featureEntry(const std::string& name) const;
     [[nodiscard]] bool isNeeded(const std::string& name) const;
     [[nodiscard]] std::string missingNeed(const stagekit::Plugin& plugin) const;
-    void addRigs(const std::string& plugin, stagekit::Mod& mod) const;
 
-    PartEditor& items_;
-    SoundEditor& sounds_;
-    std::filesystem::path root_;
+    Installed installed_;
+    stagekit::Extensions extensions_;
     std::filesystem::path defaults_;
-    mutable level::CreatureCache rigs_;
     PartEditor part_{pluginsPart()};
     std::deque<stagekit::PluginNeed> wanted_;
     std::string expected_;

@@ -17,11 +17,12 @@ constexpr float kModelPitch = -0.12F;
 
 }  // namespace
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, level::Project projects,
-               PiecePaths pieces, std::filesystem::path previews, Animations::Play play)
+Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IFramework& game,
+               level::Project projects, PiecePaths pieces, std::filesystem::path previews,
+               Animations::Play play)
     : loader_(loader),
       actorModels_(actorModels),
-      document_(loader, std::move(projects), std::move(previews), std::move(play)),
+      document_(loader, game, std::move(projects), std::move(previews), std::move(play)),
       views_(document_.project().root()),
       view_(document_.scene(), actorModels),
       picker_(document_.scene(), view_),

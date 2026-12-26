@@ -13,9 +13,10 @@ namespace fs = std::filesystem;
 void Session::use(level::Project project) {
     editor_.openProject(std::move(project));
     playtest_.setProject(editor_.document().project().playFolder());
+    editor_.document().useGame(playtest_.framework());
     asking_ = false;
     feed_.send({{"type", "recent"}, {"projects", nullptr}, {"first", false}});
-    recent_.note(editor_.document().project());
+    noteRecent();
     restoresTab_ = true;
     feed_.setLoading(false);
     tellProblems();
@@ -24,6 +25,16 @@ void Session::use(level::Project project) {
     } else {
         feed_.place("game/stages");
     }
+}
+
+void Session::useGame(const std::string& id) {
+    playtest_.setFramework(id);
+    editor_.document().useGame(playtest_.framework());
+}
+
+void Session::noteRecent() {
+    const level::Project& project = editor_.document().project();
+    recent_.note(project.root(), project.file());
 }
 
 void Session::createProject(const fs::path& path) {
@@ -43,20 +54,20 @@ void Session::editProject(const json& in) {
     mod.name = in.value("name", mod.name);
     mod.author = in.value("author", mod.author);
     mod.version = in.value("version", mod.version);
-    editor_.document().setMod(mod, playtest_.framework());
-    recent_.note(editor_.document().project());
+    editor_.document().setMod(mod);
+    noteRecent();
 }
 
 void Session::leaveOut() {
     const std::string stage = editor_.scene().stage();
-    editor_.document().leaveOut(playtest_.framework());
+    editor_.document().leaveOut();
     feed_.say(stage + " is out of the mod until you save it again. Its files are still here");
 }
 
 void Session::save() {
     liveMod_.save();
     editor_.keepView();
-    recent_.note(editor_.document().project());
+    noteRecent();
     feed_.say("Saved, the mod is in " + editor_.document().modFolder().string());
 }
 

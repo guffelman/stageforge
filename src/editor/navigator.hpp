@@ -5,10 +5,10 @@
 #include "courage/level/exits.hpp"
 #include "courage/stage/cutscene.hpp"
 #include "editor/picker.hpp"
-#include "editor/project_views.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 #include "play/start_point.hpp"
+#include "project/project_views.hpp"
 #include "scene/camera.hpp"
 #include "scene/level.hpp"
 

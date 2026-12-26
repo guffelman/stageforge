@@ -16,7 +16,7 @@ include(cmake/deps/dependencies.cmake)
 include(cmake/modules/shaders.cmake)
 
 file(GLOB_RECURSE _core_sources CONFIGURE_DEPENDS
-    src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/scene/*.cpp
+    src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/project/*.cpp src/scene/*.cpp
     src/utility/*.cpp)
 add_library(stageforge_core STATIC ${_core_sources})
 target_include_directories(stageforge_core PUBLIC src)

@@ -1,4 +1,4 @@
-#include "editor/project_part.hpp"
+#include "project/project_part.hpp"
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"

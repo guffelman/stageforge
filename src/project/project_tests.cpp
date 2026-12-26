@@ -1,32 +1,16 @@
-#include "editor/project_tests.hpp"
+#include "project/project_tests.hpp"
 
 #include <format>
 
-#include "courage/level/scripts.hpp"
-#include "scene/level.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
 namespace {
 
-constexpr std::string_view kNewTest = R"(local Test = require("stagekit_test")
-
-local M = Test.new({ limit = 60 })
-
-function M:testLinkCanWalk()
-	local before = self:spot()
-	self:walk(0)
-	self:wait(1)
-	self:stand()
-	self:expect(self:farFrom(before) > 100, "Link to walk")
-end
-
-return M
-)";
-
 bool isTestFolder(std::string_view stage) {
-    return stage == level::kTests || stage.ends_with(std::format("/{}", level::kTests));
+    return stage == stagekit::kTests || stage.ends_with(std::format("/{}", stagekit::kTests));
 }
 
 }  // namespace
@@ -46,7 +30,7 @@ std::vector<stagekit::TestScript> pickTests(const ProjectFiles& files, std::stri
         if (!tests.empty()) {
             out.push_back(
                 {path,
-                 stagekit::readText(level::scriptFile(files.stage(script.stage), script.name)),
+                 stagekit::readText(stagekit::scriptFile(files.stage(script.stage), script.name)),
                  std::move(tests)});
         }
     }
@@ -58,7 +42,7 @@ std::vector<stagekit::TestScript> pickTests(const ProjectFiles& files, std::stri
 
 std::string createTest(const std::filesystem::path& root, const std::string& title,
                        std::string_view text) {
-    return level::createScript(root / level::kTests, title, text.empty() ? kNewTest : text);
+    return stagekit::createScript(root / stagekit::kTests, title, text);
 }
 
 }  // namespace stageforge

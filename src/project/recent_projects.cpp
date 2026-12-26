@@ -1,11 +1,10 @@
-#include "editor/recent_projects.hpp"
+#include "project/recent_projects.hpp"
 
 #include <algorithm>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <utility>
 
-#include "scene/level.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
@@ -33,13 +32,13 @@ RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) {
     }
 }
 
-void RecentProjects::note(const level::Project& project) {
-    const fs::path& path = project.isSaved() ? project.file() : project.root();
+void RecentProjects::note(const fs::path& root, const fs::path& file) {
+    const fs::path& path = fs::exists(file) ? file : root;
     if (!paths_.empty() && paths_.front() == path) {
         return;
     }
     std::erase(paths_, path);
-    std::erase(paths_, project.root());
+    std::erase(paths_, root);
     paths_.insert(paths_.begin(), path);
     paths_.resize(std::min(paths_.size(), kMostKept));
     json recent = json::array();

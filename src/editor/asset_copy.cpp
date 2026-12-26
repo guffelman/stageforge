@@ -1,6 +1,6 @@
 #include "editor/asset_copy.hpp"
 
-#include "courage/import/scene.hpp"
+#include "stagekit/import/gltf_file.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
@@ -22,7 +22,7 @@ std::string copyIn(const fs::path& root, const std::string& name, const fs::path
     if (fs::exists(target) && fs::equivalent(from, target)) {
         return source;
     }
-    for (const fs::path& part : stagekit::modelParts(from)) {
+    for (const fs::path& part : stagekit::importer::modelParts(from)) {
         replaceFile(from.parent_path() / part, stagekit::safePath(target.parent_path(), part));
     }
     replaceFile(from, target);

@@ -1,5 +1,5 @@
-#include "courage/level/project_versions.hpp"
 #include "scene/level.hpp"
+#include "stagekit/project/project_versions.hpp"
 #include "ui/session.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -7,11 +7,11 @@ namespace stageforge {
 namespace {
 
 using nlohmann::json;
-using stagekit::level::changesBetween;
-using stagekit::level::FileChanges;
-using stagekit::level::KeptFiles;
-using stagekit::level::ProjectVersion;
-using stagekit::level::ProjectVersions;
+using stagekit::changesBetween;
+using stagekit::FileChanges;
+using stagekit::KeptFiles;
+using stagekit::ProjectVersion;
+using stagekit::ProjectVersions;
 
 ProjectVersions versionsOf(const Editor& editor) {
     return ProjectVersions(editor.document().project().root());

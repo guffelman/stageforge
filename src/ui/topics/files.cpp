@@ -2,6 +2,7 @@
 #include "ui/topics/topics.hpp"
 
 #include "editor/prefab.hpp"
+#include "project/prefab_files.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
@@ -141,7 +142,7 @@ void addPrefabs(const UiPorts& ui, Editor& editor) {
 }
 
 void dropFile(const UiPorts& ui, Editor& editor, const fs::path& file) {
-    if (file.extension() == level::kProjectExtension) {
+    if (file.extension() == stagekit::kProjectExtension) {
         ui.commands.perform({{"type", "openProject"}, {"path", file.string()}});
     } else {
         useFile(editor, kindOfFile(file).value_or(AssetKind::Model), file);

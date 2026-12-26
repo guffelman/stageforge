@@ -13,12 +13,12 @@ void startGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartP
         stagekit::fail("choose the {} program first", framework.title());
     }
     Document& document = editor.document();
-    playtest.start(document.save(framework), document.scene().stage(), start, program);
+    playtest.start(document.save(), document.scene().stage(), start, program);
     live.noteLoaded();
 }
 
 void moveGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartPoint& start) {
-    playtest.refresh(editor.document().save(playtest.framework()));
+    playtest.refresh(editor.document().save());
     playtest.move(editor.scene().stage(), start);
     live.noteLoaded();
 }

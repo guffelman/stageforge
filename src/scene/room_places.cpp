@@ -169,7 +169,7 @@ std::optional<Matrix> Layout::joined(const Group& group) const {
     for (const Doorway& doorway : nearest) {
         const auto& [there, back] = doorway;
         const Matrix turn = stagekit::Placement{{}, {0, doorway.turn(), 0}}.matrix();
-        const Vec3 out = level::facingOf(back->angle[1]) * -1.0F;
+        const Vec3 out = stagekit::facingOf(back->angle[1]) * -1.0F;
         for (int gap = 0; gap < kGaps; ++gap) {
             const Vec3 spot = back->position + out * (static_cast<float>(gap) * kGapStep);
             const Matrix local(turn.column(0), turn.column(1), turn.column(2),

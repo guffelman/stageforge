@@ -1,7 +1,4 @@
-#include "editor/script_check.hpp"
-
-#include "courage/level/scripts.hpp"
-#include "scene/level.hpp"
+#include "project/script_check.hpp"
 
 namespace stageforge {
 namespace {
@@ -16,7 +13,13 @@ bool ScriptCheck::canCheck() const {
     return editor_.script() && editor_.script()->kind == CodeKind::Script;
 }
 
-stagekit::ScriptGuide& ScriptCheck::guide() { return guide_ ? *guide_ : guide_.emplace(); }
+stagekit::IScriptGuide& ScriptCheck::guide() {
+    if (game_ != &files_.game()) {
+        game_ = &files_.game();
+        guide_ = game_->scriptGuide();
+    }
+    return *guide_;
+}
 
 void ScriptCheck::update() {
     if (seen_ != editor_.edits()) {
@@ -31,8 +34,8 @@ void ScriptCheck::update() {
     problems_.clear();
     if (canCheck()) {
         const std::string& text = editor_.script()->text;
-        problems_ = guide().problems(
-            text, stagekit::gatherModules({text}, level::moduleReader(project_.root())));
+        problems_ =
+            guide().problems(text, stagekit::gatherModules({text}, files_.extensions().reader()));
     }
 }
 

@@ -76,8 +76,8 @@ Object doorInWall(Object door, const DoorSize& size, const std::vector<const Obj
             if (height < kLevel) {
                 placed.position.y = room->position.y;
             }
-            const bool facesOut = dot(level::facingOf(door.angle[1]), wall.outward) > 0;
-            placed.angle[1] = level::headingOf(wall.outward * (facesOut ? 1.0F : -1.0F));
+            const bool facesOut = dot(stagekit::facingOf(door.angle[1]), wall.outward) > 0;
+            placed.angle[1] = stagekit::headingOf(wall.outward * (facesOut ? 1.0F : -1.0F));
             nearest.offer(std::abs(shift), placed);
         }
     }
@@ -98,7 +98,7 @@ std::vector<Opening> openingsOf(const std::vector<const Object*>& others) {
                 out.push_back({wall, false});
             }
         } else if (const auto size = doorSize(*other)) {
-            const Vec3 facing = level::facingOf(other->angle[1]);
+            const Vec3 facing = stagekit::facingOf(other->angle[1]);
             const Vec3 right = cross(facing, {0, 1, 0});
             out.push_back({{other->position, facing, right, size->width}, true});
             out.push_back({{other->position, facing * -1.0F, right, size->width}, true});
@@ -148,7 +148,7 @@ bool isTaken(const Vec3& place, const Object& near, const Scene& scene) {
 }
 
 NextRoom behind(const Vec3& door, const Vec3& way, const Vec3& size) {
-    return {door + way * (kWallDepth + size.z / 2), door, level::headingOf(way * -1.0F)};
+    return {door + way * (kWallDepth + size.z / 2), door, stagekit::headingOf(way * -1.0F)};
 }
 
 }  // namespace
@@ -183,7 +183,7 @@ std::vector<ObjectId> insideRoom(const Object& room, const Scene& scene) {
 }
 
 NextRoom behindDoor(const Object& door, const Vec3& size, const Scene& scene) {
-    const Vec3 back = level::facingOf(door.angle[1]) * -1.0F;
+    const Vec3 back = stagekit::facingOf(door.angle[1]) * -1.0F;
     const NextRoom out = behind(door.position, back, size);
     return isTaken(out.room, door, scene) ? behind(door.position, back * -1.0F, size) : out;
 }

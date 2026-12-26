@@ -3,16 +3,13 @@
 #include <filesystem>
 #include <vector>
 
-#include "courage/level/project.hpp"
-#include "scene/level.hpp"
-
 namespace stageforge {
 
 class RecentProjects {
 public:
     explicit RecentProjects(std::filesystem::path file);
 
-    void note(const level::Project& project);
+    void note(const std::filesystem::path& root, const std::filesystem::path& file);
 
     [[nodiscard]] const std::vector<std::filesystem::path>& paths() const { return paths_; }
 

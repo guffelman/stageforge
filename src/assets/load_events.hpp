@@ -21,9 +21,9 @@
 #include "courage/mod/item_looks.hpp"
 #include "courage/stage/effects.hpp"
 #include "courage/stage/talk.hpp"
+#include "project/texture_packs.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
-#include "scene/texture_packs.hpp"
 
 namespace stageforge {
 

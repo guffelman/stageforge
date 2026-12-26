@@ -11,10 +11,10 @@
 #include "courage/level/stage_edits.hpp"
 #include "editor/animations.hpp"
 #include "editor/project_contents.hpp"
-#include "editor/project_files.hpp"
-#include "editor/script_editor.hpp"
 #include "editor/stage_builder.hpp"
-#include "editor/undo_log.hpp"
+#include "project/project_files.hpp"
+#include "project/script_editor.hpp"
+#include "project/undo_log.hpp"
 #include "scene/history.hpp"
 #include "scene/level.hpp"
 #include "stagekit/framework/framework.hpp"
@@ -23,18 +23,19 @@ namespace stageforge {
 
 class Document {
 public:
-    Document(Loader& loader, level::Project projects, std::filesystem::path previews,
-             Animations::Play play);
+    Document(Loader& loader, const stagekit::IFramework& game, level::Project projects,
+             std::filesystem::path previews, Animations::Play play);
 
     void open(const std::string& stage);
     void setProject(level::Project projects);
+    void useGame(const stagekit::IFramework& game);
     void addDefaultPlugins();
-    void setMod(const stagekit::ModInfo& mod, const stagekit::IFramework& framework);
-    void leaveOut(const stagekit::IFramework& framework);
+    void setMod(const stagekit::ModInfo& mod);
+    void leaveOut();
     void setScene(Scene scene);
     void loadChanges();
     void setCustomStage(const StageBuilt& built) { builder_.setStage(folder(), built); }
-    stagekit::Mod save(const stagekit::IFramework& framework);
+    stagekit::Mod save();
     [[nodiscard]] stagekit::Mod draft() const;
     [[nodiscard]] std::vector<stagekit::ScriptPlace> scriptPlaces() const;
     [[nodiscard]] std::vector<stagekit::PlaceLink> placeLinks(const Object& object) const;
@@ -116,7 +117,7 @@ private:
         return folder() / level::kStageEditsFile;
     }
     [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
-    stagekit::Mod writeMod(const stagekit::IFramework& framework) const;
+    stagekit::Mod writeMod() const;
     [[nodiscard]] stagekit::Mod projectMod() const;
     void finish(stagekit::Mod& mod) const;
     [[nodiscard]] bool stageUnsaved() const {

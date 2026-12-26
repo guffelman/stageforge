@@ -52,7 +52,7 @@ void HeadlessRun::applyOptions() {
 int HeadlessRun::exportMod() {
     window_.finishLoading();
     Document& document = window_.editor().document();
-    document.save(window_.playtest().framework());
+    document.save();
     std::cout << document.modFolder().string() << '\n';
     return window_.failed() ? 1 : 0;
 }

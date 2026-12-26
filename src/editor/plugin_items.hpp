@@ -2,7 +2,7 @@
 
 #include <filesystem>
 
-#include "editor/part_editor.hpp"
+#include "project/part_editor.hpp"
 
 namespace stageforge {
 

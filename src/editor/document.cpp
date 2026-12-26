@@ -8,7 +8,6 @@
 #include "courage/level/exits.hpp"
 #include "courage/level/land_file.hpp"
 #include "courage/level/mod_builder.hpp"
-#include "courage/level/scripts.hpp"
 #include "courage/level/stage_edits.hpp"
 #include "courage/level/stage_file.hpp"
 #include "courage/level/stage_files.hpp"
@@ -17,6 +16,7 @@
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
 #include "stagekit/framework/script_modules.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -56,15 +56,15 @@ std::vector<HomeMove> reversed(std::vector<HomeMove> moves) {
 
 }  // namespace
 
-Document::Document(Loader& loader, level::Project projects, std::filesystem::path previews,
-                   Animations::Play play)
+Document::Document(Loader& loader, const stagekit::IFramework& game, level::Project projects,
+                   std::filesystem::path previews, Animations::Play play)
     : loader_(loader),
       project_(std::move(projects)),
       animations_(loader, std::move(play)),
       contents_(loader, std::move(previews)),
-      files_(project_.root()),
+      files_(project_.root(), game),
       builder_(loader, scene_) {
-    contents_.setProject(project_.root(), readProjectEdits(project_.root()));
+    contents_.setProject(files_.extensions(), readProjectEdits(project_.root()));
     contents_.track(undoLog_);
     undoLog_.track<Swaps>({.title = "an animation",
                            .scope = UndoScope::Stage,
@@ -86,10 +86,18 @@ void Document::setProject(level::Project projects) {
     ProjectEdits edits = readProjectEdits(projects.root());
     loader_.close();
     project_ = std::move(projects);
-    contents_.setProject(project_.root(), std::move(edits));
     files_.open(project_.root());
+    contents_.setProject(files_.extensions(), std::move(edits));
     script_.close();
     undoLog_.restart(UndoScope::Project);
+}
+
+void Document::useGame(const stagekit::IFramework& game) {
+    if (&game == &files_.game()) {
+        return;
+    }
+    files_.useGame(game);
+    contents_.plugins().useExtensions(files_.extensions());
 }
 
 void Document::addDefaultPlugins() {
@@ -145,7 +153,7 @@ void Document::requireCustom(std::string_view name) const {
     }
 }
 
-stagekit::Mod Document::save(const stagekit::IFramework& framework) {
+stagekit::Mod Document::save() {
     const bool savesOthers = othersUnsaved();
     if (!savesOthers) {
         requireOpen();
@@ -162,7 +170,7 @@ stagekit::Mod Document::save(const stagekit::IFramework& framework) {
         project_.setMod(project_.info().mod);
     }
     buildMissing();
-    return writeMod(framework);
+    return writeMod();
 }
 
 void Document::buildMissing() {
@@ -194,7 +202,7 @@ void Document::saveStage() {
 }
 
 stagekit::Mod Document::projectMod() const {
-    stagekit::Mod mod = readMod(project_);
+    stagekit::Mod mod = readMod(project_, files_.extensions());
     mod.shaders = files_.workingShaders();
     mod.texturePacks = files_.packsOn();
     contents_.addTo(mod);
@@ -202,7 +210,7 @@ stagekit::Mod Document::projectMod() const {
 }
 
 void Document::finish(stagekit::Mod& mod) const {
-    stagekit::addModules(mod, level::moduleReader(project_.root()));
+    stagekit::addModules(mod, files_.extensions().reader());
     contents_.addSceneParts(mod);
 }
 
@@ -224,7 +232,7 @@ stagekit::Mod Document::draft() const {
     for (const std::string& file : animations_.savedFiles()) {
         stage->overrides.erase(file);
     }
-    level::placeScripts(*stage, folder(), scriptPlaces());
+    level::placeScripts(*stage, folder(), files_.extensions(), scriptPlaces());
     finish(mod);
     return mod;
 }
@@ -237,7 +245,7 @@ std::vector<stagekit::ScriptPlace> Document::scriptPlaces() const {
                            placeLinks(object)});
         }
     }
-    level::sortPlaces(out);
+    stagekit::sortPlaces(out);
     return out;
 }
 
@@ -251,25 +259,25 @@ std::vector<stagekit::PlaceLink> Document::placeLinks(const Object& object) cons
     return out;
 }
 
-stagekit::Mod Document::writeMod(const stagekit::IFramework& framework) const {
+stagekit::Mod Document::writeMod() const {
     contents_.requireBuilt();
     stagekit::Mod mod = projectMod();
     finish(mod);
-    framework.writeMod(mod, modFolder());
+    files_.game().writeMod(mod, modFolder());
     return mod;
 }
 
-void Document::setMod(const stagekit::ModInfo& mod, const stagekit::IFramework& framework) {
+void Document::setMod(const stagekit::ModInfo& mod) {
     project_.setMod(mod);
     if (!project_.info().stages.empty()) {
-        writeMod(framework);
+        writeMod();
     }
 }
 
-void Document::leaveOut(const stagekit::IFramework& framework) {
+void Document::leaveOut() {
     requireOpen();
     project_.leaveOut(scene_.stage());
-    writeMod(framework);
+    writeMod();
 }
 
 std::vector<std::string> Document::gameStages() const {
@@ -525,23 +533,23 @@ std::string Document::redo() {
 
 std::filesystem::path Document::stageScript(std::string_view text) {
     requireOpen();
-    level::createStageScript(folder(), text);
-    return level::scriptFile(folder(), level::kStageScript);
+    stagekit::createStageScript(folder(), text);
+    return stagekit::scriptFile(folder(), stagekit::kStageScript);
 }
 
 std::filesystem::path Document::actorScript(const std::string& actor, std::string_view text) {
-    level::createNamedScript(project_.root(), actor, text);
+    stagekit::createNamedScript(project_.root(), actor, text);
     files_.scan();
-    return level::scriptFile(project_.root(), actor);
+    return stagekit::scriptFile(project_.root(), actor);
 }
 
 std::filesystem::path Document::itemUse(const std::string& name, const std::string& from) {
-    const std::filesystem::path uses = project_.root() / level::kItemUses;
-    const std::filesystem::path like = level::scriptFile(uses, from);
-    level::createNamedScript(
+    const std::filesystem::path uses = project_.root() / stagekit::kItemUses;
+    const std::filesystem::path like = stagekit::scriptFile(uses, from);
+    stagekit::createNamedScript(
         uses, name,
         std::filesystem::exists(like) ? stagekit::readText(like) : stagekit::readyUses().at(from));
-    return level::scriptFile(uses, name);
+    return stagekit::scriptFile(uses, name);
 }
 
 std::size_t Document::fileOf(int room) const {

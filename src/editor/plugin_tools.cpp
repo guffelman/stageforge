@@ -8,12 +8,12 @@
 
 #include "courage/level/light_json.hpp"
 #include "courage/level/saved_object.hpp"
-#include "courage/level/scripts.hpp"
 #include "courage/level/stage_light.hpp"
 #include "editor/asset_copy.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "stagekit/framework/tool_script.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -64,8 +64,8 @@ std::vector<Object> removedObjects(const json& answer, const Scene& scene) {
 std::vector<PluginTool> PluginTools::list() const {
     std::vector<PluginTool> out;
     for (const InstalledPlugin& plugin : document_.plugins().list()) {
-        const fs::path root = document_.project().root();
-        const fs::path folder = level::extensionFolder(root, plugin.about.name) / level::kTools;
+        const fs::path folder =
+            document_.files().extensions().folder(plugin.about.name) / stagekit::kTools;
         if (!fs::is_directory(folder)) {
             continue;
         }
@@ -87,7 +87,7 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
     const fs::path file = out.model;
     if (out.isModel() && !file.has_parent_path()) {
         const std::string plugin = in.value("from", tool);
-        const fs::path folder = level::extensionFolder(document_.project().root(), plugin);
+        const fs::path folder = document_.files().extensions().folder(plugin);
         const std::string name =
             (fs::path(kModels) / (plugin + "_" + file.stem().string())).generic_string();
         out.model =
@@ -99,14 +99,14 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
 void PluginTools::run(const std::string& plugin, const std::string& tool, const json& values) {
     document_.requireCustom("a tool of a plugin");
     const Scene& scene = document_.scene();
-    const fs::path folder = level::extensionFolder(document_.project().root(), plugin);
-    const fs::path script = stagekit::safePath(folder / level::kTools, tool + ".luau");
+    const fs::path folder = document_.files().extensions().folder(plugin);
+    const fs::path script = stagekit::safePath(folder / stagekit::kTools, tool + ".luau");
     json shown = sceneToJson(scene);
     shown["plugins"] = pluginNames(document_.plugins().list());
     shown["items"] = document_.items().held();
     const json arguments = json::array({values, std::move(shown)});
-    const json answer = json::parse(stagekit::runTool(
-        script, arguments.dump(), level::moduleReader(document_.project().root())));
+    const json answer = json::parse(
+        stagekit::runTool(script, arguments.dump(), document_.files().extensions().reader()));
 
     std::vector<Object> objects;
     for (const json& object : answer.at("objects")) {

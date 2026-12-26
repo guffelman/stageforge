@@ -1,4 +1,4 @@
-#include "scene/shaders.hpp"
+#include "project/shaders.hpp"
 
 #include <algorithm>
 #include <format>

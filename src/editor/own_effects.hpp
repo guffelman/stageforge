@@ -8,7 +8,8 @@
 #include <utility>
 
 #include "courage/stage/own_effects.hpp"
-#include "editor/part_editor.hpp"
+#include "editor/mod_parts.hpp"
+#include "project/part_editor.hpp"
 #include "stagekit/import/file_time.hpp"
 
 namespace stageforge {

@@ -5,9 +5,9 @@
 #include <ranges>
 #include <utility>
 
-#include "courage/level/angles.hpp"
 #include "editor/cutscene_editor.hpp"
 #include "scene/level.hpp"
+#include "stagekit/utility/angles.hpp"
 
 namespace stageforge {
 
@@ -41,10 +41,10 @@ void CastPreview::begin(const stagekit::CastPart& part, const Object& object) {
     role.seen.hidden = move == Move::Hide;
     if (move == Move::Place) {
         role.seen.position = position;
-        role.seen.heading = level::toAngle(yaw);
+        role.seen.heading = stagekit::toAngle(yaw);
     } else if (role.pace > 0) {
         role.goal = position;
-        role.seen.heading = level::headingOf(position - role.seen.position);
+        role.seen.heading = stagekit::headingOf(position - role.seen.position);
     }
     const ActorModel* model = models_.find(object);
     if (part.clip && model != nullptr && animations_.find(model->key) != nullptr) {

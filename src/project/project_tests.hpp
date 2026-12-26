@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "editor/project_files.hpp"
+#include "project/project_files.hpp"
 #include "stagekit/link/game_link.hpp"
 
 namespace stageforge {
@@ -14,6 +14,6 @@ namespace stageforge {
                                                           std::string_view file,
                                                           std::string_view name);
 [[nodiscard]] std::string createTest(const std::filesystem::path& root, const std::string& title,
-                                     std::string_view text = {});
+                                     std::string_view text);
 
 }  // namespace stageforge
