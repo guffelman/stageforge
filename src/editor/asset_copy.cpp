@@ -1,6 +1,6 @@
 #include "editor/asset_copy.hpp"
 
-#include "stagekit/import/scene.hpp"
+#include "courage/import/scene.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/project_paths.hpp"
 

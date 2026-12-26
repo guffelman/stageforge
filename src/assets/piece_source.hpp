@@ -8,8 +8,8 @@
 
 #include "assets/actor_models.hpp"
 #include "assets/room_parts.hpp"
+#include "courage/level/piece_file.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/piece_file.hpp"
 
 namespace stageforge {
 

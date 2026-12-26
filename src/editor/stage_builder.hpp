@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/level/custom_stage.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/custom_stage.hpp"
 
 namespace stageforge {
 

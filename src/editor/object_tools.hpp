@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "courage/level/stage_light.hpp"
 #include "editor/document.hpp"
 #include "editor/object_group.hpp"
 #include "editor/picker.hpp"
@@ -13,7 +14,6 @@
 #include "editor/selection.hpp"
 #include "editor/shapes.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/stage_light.hpp"
 
 namespace stageforge {
 

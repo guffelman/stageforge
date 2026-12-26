@@ -3,10 +3,10 @@
 #include <algorithm>
 #include <iterator>
 
+#include "courage/level/sky_files.hpp"
+#include "courage/stage/light_records.hpp"
 #include "scene/level.hpp"
 #include "stagekit/formats/layout.hpp"
-#include "stagekit/level/sky_files.hpp"
-#include "stagekit/stage/light_records.hpp"
 
 namespace stageforge {
 namespace {

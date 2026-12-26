@@ -5,18 +5,18 @@
 #include <ranges>
 #include <utility>
 
+#include "courage/level/exits.hpp"
+#include "courage/level/land_file.hpp"
+#include "courage/level/mod_builder.hpp"
+#include "courage/level/scripts.hpp"
+#include "courage/level/stage_edits.hpp"
+#include "courage/level/stage_file.hpp"
+#include "courage/level/stage_files.hpp"
+#include "courage/mod/mod_items.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
-#include "stagekit/framework/mod_items.hpp"
 #include "stagekit/framework/script_modules.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/land_file.hpp"
-#include "stagekit/level/mod_builder.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/level/stage_edits.hpp"
-#include "stagekit/level/stage_file.hpp"
-#include "stagekit/level/stage_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 

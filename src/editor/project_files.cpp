@@ -5,12 +5,12 @@
 #include <optional>
 #include <utility>
 
+#include "courage/import/scene.hpp"
+#include "courage/level/scripts.hpp"
+#include "courage/mod/features.hpp"
 #include "editor/prefab.hpp"
 #include "scene/level.hpp"
 #include "scene/shaders.hpp"
-#include "stagekit/framework/features.hpp"
-#include "stagekit/import/scene.hpp"
-#include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/project_paths.hpp"
@@ -161,8 +161,8 @@ std::set<std::string> ProjectFiles::extensionNames() const {
             out.insert(entry.path().filename().string());
         }
     }
-    for (const stagekit::Plugin& feature : stagekit::listFeatures()) {
-        out.insert(feature.name);
+    for (const std::string& name : stagekit::featureNames()) {
+        out.insert(name);
     }
     return out;
 }

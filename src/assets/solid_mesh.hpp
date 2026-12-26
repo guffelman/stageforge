@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "assets/room_mesh.hpp"
-#include "stagekit/stage/room.hpp"
+#include "courage/stage/room.hpp"
 
 namespace stageforge {
 

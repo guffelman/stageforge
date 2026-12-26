@@ -1,6 +1,6 @@
 #include <utility>
 
-#include "stagekit/utility/option_json.hpp"
+#include "stagekit/framework/option_json.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {

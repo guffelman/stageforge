@@ -4,10 +4,10 @@
 #include <optional>
 #include <vector>
 
+#include "courage/level/project.hpp"
+#include "courage/mod/script_guide.hpp"
 #include "editor/script_editor.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/script_guide.hpp"
-#include "stagekit/level/project.hpp"
 
 namespace stageforge {
 

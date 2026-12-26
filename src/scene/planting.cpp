@@ -4,9 +4,9 @@
 #include <cmath>
 #include <random>
 
+#include "courage/stage/nature.hpp"
 #include "scene/level.hpp"
 #include "scene/plants.hpp"
-#include "stagekit/stage/nature.hpp"
 
 namespace stageforge {
 namespace {

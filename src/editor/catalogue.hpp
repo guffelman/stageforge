@@ -3,9 +3,9 @@
 #include <string>
 #include <vector>
 
+#include "courage/level/swaps.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/swaps.hpp"
 
 namespace stageforge {
 

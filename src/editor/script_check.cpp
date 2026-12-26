@@ -1,7 +1,7 @@
 #include "editor/script_check.hpp"
 
+#include "courage/level/scripts.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/scripts.hpp"
 
 namespace stageforge {
 namespace {

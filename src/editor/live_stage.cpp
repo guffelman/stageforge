@@ -5,9 +5,9 @@
 #include <ranges>
 #include <utility>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/exits.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

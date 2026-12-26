@@ -1,6 +1,6 @@
+#include "courage/level/scripts.hpp"
 #include "editor/project_tests.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/scripts.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {

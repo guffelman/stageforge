@@ -1,7 +1,7 @@
 #include "assets/piece_source.hpp"
 
+#include "courage/level/game_stage.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/game_stage.hpp"
 #include "stagekit/preview/renderer.hpp"
 #include "stagekit/utility/files.hpp"
 

@@ -6,8 +6,8 @@
 #include <set>
 #include <utility>
 
+#include "courage/game/actor_settings.hpp"
 #include "scene/level.hpp"
-#include "stagekit/game/actor_settings.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

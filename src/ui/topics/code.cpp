@@ -3,10 +3,10 @@
 
 #include <memory>
 
+#include "courage/level/scripts.hpp"
 #include "luauflow/api.h"
 #include "scene/shaders.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/utility/option_json.hpp"
+#include "stagekit/framework/option_json.hpp"
 #include "ui/open_file.hpp"
 
 namespace stageforge {

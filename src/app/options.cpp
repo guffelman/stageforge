@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "courage/level/project_info.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/project_info.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

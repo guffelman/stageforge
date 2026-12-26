@@ -3,8 +3,8 @@
 #include <array>
 #include <cmath>
 
+#include "courage/stage/hidden_faces.hpp"
 #include "scene/surface_kind.hpp"
-#include "stagekit/stage/hidden_faces.hpp"
 
 namespace stageforge {
 namespace {

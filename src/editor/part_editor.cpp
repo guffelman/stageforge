@@ -2,10 +2,10 @@
 
 #include <utility>
 
-#include "stagekit/framework/mod_items.hpp"
-#include "stagekit/framework/mod_menu.hpp"
-#include "stagekit/framework/mod_missions.hpp"
-#include "stagekit/stage/own_effects.hpp"
+#include "courage/mod/mod_items.hpp"
+#include "courage/mod/mod_menu.hpp"
+#include "courage/mod/mod_missions.hpp"
+#include "courage/stage/own_effects.hpp"
 
 namespace stageforge {
 

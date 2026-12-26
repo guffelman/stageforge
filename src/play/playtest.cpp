@@ -6,8 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
+#include "courage/level/angles.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 

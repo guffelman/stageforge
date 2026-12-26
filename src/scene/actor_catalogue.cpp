@@ -3,10 +3,10 @@
 #include <algorithm>
 #include <map>
 
+#include "courage/game/actor_settings.hpp"
+#include "courage/level/game_stage.hpp"
+#include "courage/stage/actors.hpp"
 #include "scene/level.hpp"
-#include "stagekit/game/actor_settings.hpp"
-#include "stagekit/level/game_stage.hpp"
-#include "stagekit/stage/actors.hpp"
 
 namespace stageforge {
 namespace {

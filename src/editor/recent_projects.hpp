@@ -3,8 +3,8 @@
 #include <filesystem>
 #include <vector>
 
+#include "courage/level/project.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/project.hpp"
 
 namespace stageforge {
 

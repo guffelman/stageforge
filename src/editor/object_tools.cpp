@@ -4,18 +4,18 @@
 #include <cmath>
 #include <utility>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/exits.hpp"
+#include "courage/level/layout_patch.hpp"
+#include "courage/level/scripts.hpp"
+#include "courage/stage/effects.hpp"
+#include "courage/stage/ready_pieces.hpp"
 #include "editor/prefab.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
 #include "scene/weather.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/layout_patch.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/stage/effects.hpp"
-#include "stagekit/stage/ready_pieces.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/project_paths.hpp"
 

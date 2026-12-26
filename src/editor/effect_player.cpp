@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "stagekit/stage/torches.hpp"
+#include "courage/stage/torches.hpp"
 
 namespace stageforge {
 namespace {

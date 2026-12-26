@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "courage/level/angles.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
 
 namespace stageforge {
 namespace {

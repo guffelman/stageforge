@@ -7,15 +7,15 @@
 #include <map>
 #include <utility>
 
+#include "courage/level/scripts.hpp"
+#include "courage/mod/creatures.hpp"
+#include "courage/mod/features.hpp"
 #include "editor/plugin_items.hpp"
 #include "editor/plugin_sounds.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/creatures.hpp"
-#include "stagekit/framework/features.hpp"
-#include "stagekit/level/scripts.hpp"
+#include "stagekit/framework/option_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
-#include "stagekit/utility/option_json.hpp"
 #include "stagekit/utility/process.hpp"
 
 namespace stageforge {

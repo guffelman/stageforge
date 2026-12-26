@@ -5,10 +5,10 @@
 #include <set>
 #include <vector>
 
+#include "courage/game/game_data.hpp"
+#include "courage/stage/parts.hpp"
 #include "scene/hit.hpp"
 #include "scene/piece.hpp"
-#include "stagekit/game/game_data.hpp"
-#include "stagekit/stage/parts.hpp"
 
 namespace stageforge {
 

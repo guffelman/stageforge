@@ -4,7 +4,7 @@
 #include <ranges>
 #include <utility>
 
-#include "stagekit/framework/mod_effects.hpp"
+#include "courage/mod/mod_effects.hpp"
 
 namespace stageforge {
 namespace {

@@ -1,7 +1,7 @@
 #include "assets/sky_models.hpp"
 
+#include "courage/level/sky_files.hpp"
 #include "stagekit/formats/layout.hpp"
-#include "stagekit/level/sky_files.hpp"
 
 namespace stageforge {
 namespace {

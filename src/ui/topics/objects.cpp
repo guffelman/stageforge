@@ -4,11 +4,11 @@
 #include <format>
 #include <utility>
 
+#include "courage/level/exit_json.hpp"
+#include "courage/level/exits.hpp"
+#include "courage/level/layout_patch.hpp"
+#include "courage/level/light_json.hpp"
 #include "scene/object_kind.hpp"
-#include "stagekit/level/exit_json.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/layout_patch.hpp"
-#include "stagekit/level/light_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/json_numbers.hpp"
 #include "ui/topics/object_json.hpp"

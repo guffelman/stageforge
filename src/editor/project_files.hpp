@@ -12,7 +12,7 @@
 
 #include "scene/texture_packs.hpp"
 #include "stagekit/framework/script_info.hpp"
-#include "stagekit/utility/file_time.hpp"
+#include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
 

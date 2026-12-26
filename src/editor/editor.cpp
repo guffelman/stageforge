@@ -4,8 +4,8 @@
 #include <format>
 #include <utility>
 
+#include "courage/level/stage_light.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/stage_light.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/overloaded.hpp"
 

@@ -2,6 +2,8 @@
 
 #include <optional>
 
+#include "courage/level/exits.hpp"
+#include "courage/stage/cutscene.hpp"
 #include "editor/picker.hpp"
 #include "editor/project_views.hpp"
 #include "editor/scene_view.hpp"
@@ -9,8 +11,6 @@
 #include "play/start_point.hpp"
 #include "scene/camera.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/stage/cutscene.hpp"
 
 namespace stageforge {
 

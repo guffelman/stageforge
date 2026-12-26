@@ -6,14 +6,14 @@
 #include <tuple>
 #include <utility>
 
+#include "courage/level/light_json.hpp"
+#include "courage/level/saved_object.hpp"
+#include "courage/level/scripts.hpp"
+#include "courage/level/stage_light.hpp"
 #include "editor/asset_copy.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "stagekit/framework/tool_script.hpp"
-#include "stagekit/level/light_json.hpp"
-#include "stagekit/level/saved_object.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/level/stage_light.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -88,7 +88,8 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
     if (out.isModel() && !file.has_parent_path()) {
         const std::string plugin = in.value("from", tool);
         const fs::path folder = level::extensionFolder(document_.project().root(), plugin);
-        const std::string name = fs::path(kModels) / (plugin + "_" + file.stem().string());
+        const std::string name =
+            (fs::path(kModels) / (plugin + "_" + file.stem().string())).generic_string();
         out.model =
             copyIn(document_.folder(), name, stagekit::safePath(folder / kModels, file.string()));
     }

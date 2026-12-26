@@ -3,10 +3,10 @@
 #include <cmath>
 #include <utility>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/layout_patch.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/layout_patch.hpp"
 
 namespace stageforge {
 namespace {

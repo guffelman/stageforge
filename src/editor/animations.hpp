@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/swaps.hpp"
-#include "stagekit/utility/file_time.hpp"
+#include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
 

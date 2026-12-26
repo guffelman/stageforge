@@ -2,8 +2,8 @@
 #include "ui/topics/topics.hpp"
 
 #include "editor/prefab.hpp"
+#include "stagekit/framework/option_json.hpp"
 #include "stagekit/utility/error.hpp"
-#include "stagekit/utility/option_json.hpp"
 #include "ui/open_file.hpp"
 
 namespace stageforge {

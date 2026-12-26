@@ -5,8 +5,8 @@
 #include <format>
 
 #include "assets/solid_mesh.hpp"
+#include "courage/stage/hidden_faces.hpp"
 #include "scene/wind.hpp"
-#include "stagekit/stage/hidden_faces.hpp"
 
 namespace stageforge {
 namespace {

@@ -4,9 +4,9 @@
 #include <optional>
 #include <string>
 
+#include "courage/stage/cutscene.hpp"
 #include "editor/cast_preview.hpp"
 #include "editor/navigator.hpp"
-#include "stagekit/stage/cutscene.hpp"
 
 namespace stageforge {
 

@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "courage/game/game_data.hpp"
 #include "scene/model_edit.hpp"
-#include "stagekit/game/game_data.hpp"
-#include "stagekit/utility/file_time.hpp"
+#include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
 

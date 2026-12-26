@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "courage/level/creature_files.hpp"
 #include "editor/part_editor.hpp"
 #include "editor/sound_editor.hpp"
 #include "scene/level.hpp"
 #include "stagekit/framework/mod.hpp"
 #include "stagekit/framework/plugin.hpp"
-#include "stagekit/level/creature_files.hpp"
 
 namespace stageforge {
 

@@ -4,10 +4,10 @@
 #include <cmath>
 #include <memory>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/layout_patch.hpp"
+#include "courage/stage/ready_pieces.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/layout_patch.hpp"
-#include "stagekit/stage/ready_pieces.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

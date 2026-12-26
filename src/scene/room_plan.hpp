@@ -4,8 +4,8 @@
 #include <set>
 #include <vector>
 
+#include "courage/level/room_plan.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/room_plan.hpp"
 
 namespace stageforge {
 

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "courage/level/project.hpp"
 #include "editor/barrier_tool.hpp"
 #include "editor/cast_preview.hpp"
 #include "editor/catalogue.hpp"
@@ -28,7 +29,6 @@
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/project.hpp"
 #include "stagekit/utility/names.hpp"
 
 namespace stageforge {

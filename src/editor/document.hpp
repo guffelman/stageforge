@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/level/project.hpp"
+#include "courage/level/stage_edits.hpp"
 #include "editor/animations.hpp"
 #include "editor/project_contents.hpp"
 #include "editor/project_files.hpp"
@@ -16,8 +18,6 @@
 #include "scene/history.hpp"
 #include "scene/level.hpp"
 #include "stagekit/framework/framework.hpp"
-#include "stagekit/level/project.hpp"
-#include "stagekit/level/stage_edits.hpp"
 
 namespace stageforge {
 
