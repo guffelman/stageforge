@@ -29,7 +29,7 @@ there.
 ## Building
 
 You need CMake 3.25, a C++20 compiler and [Bun](https://bun.sh). Everything else is downloaded, including
-[stagekit](../../../../../../guffelman/stagekit), which does the reading, writing and building of mods.
+[stagekit](assets/../../../../../../../guffelman/stagekit), which does the reading, writing and building of mods.
 
 ```sh
 cmake -S . -B build
