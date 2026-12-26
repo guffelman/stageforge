@@ -104,7 +104,8 @@ void PluginTools::run(const std::string& plugin, const std::string& tool, const 
     shown["plugins"] = pluginNames(document_.plugins().list());
     shown["items"] = document_.items().held();
     const json arguments = json::array({values, std::move(shown)});
-    const json answer = json::parse(stagekit::runTool(script, arguments.dump()));
+    const json answer = json::parse(stagekit::runTool(
+        script, arguments.dump(), level::moduleReader(document_.project().root())));
 
     std::vector<Object> objects;
     for (const json& object : answer.at("objects")) {
