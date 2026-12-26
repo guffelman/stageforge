@@ -322,6 +322,10 @@ void Document::takeSky(const std::string& stage) {
     });
 }
 
+void Document::convertAsset(const std::string& path, const std::filesystem::path& to) {
+    loader_.convert(files_.asset(path), to);
+}
+
 void Document::copyPack(const std::filesystem::path& from) {
     loader_.copyPack(files_.root(), from);
 }

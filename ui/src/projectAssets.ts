@@ -42,6 +42,7 @@ function fileAsset({path, kind}: ProjectAsset): Asset {
     actions: [
       {title: use, icon: "add", command: {type: "useAsset", path}},
       {title: "Show the file", icon: "folder", command: {type: "showAsset", path}},
+      ...(kind === "sound" ? [] : [{title: "Convert...", icon: "copy", command: {type: "convertAsset", path}} satisfies Action]),
     ],
   };
 }

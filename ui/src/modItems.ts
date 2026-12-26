@@ -10,6 +10,15 @@ export const ITEMS_TAB = "items";
 export const itemPlace = (number: number) => `${ITEMS_TAB}/${number}`;
 
 const LOOKS_LIKE = 61;
+export const DRAWN: Option = {key: "", title: "Drawn from the model"};
+
+export const lookChange = (item: ModItem, part: "model" | "picture", key: string): Partial<ModItem> => {
+  const look = ITEM_OPTIONS.some((game) => game.key === key) ? Number(key) : key;
+  if (part === "picture") return {picture: look};
+  if (typeof look === "string" && item.picture === item.model) return {model: look, picture: DRAWN.key};
+  if (typeof look === "number" && item.picture === DRAWN.key) return {model: look, picture: look};
+  return {model: look};
+};
 
 export const lookOptions = (assets: ProjectAsset[], kind: ProjectAsset["kind"]): Option[] => [
   ...assets.filter((asset) => asset.kind === kind).map(({path}) => ({key: path, title: path, note: "yours"})),

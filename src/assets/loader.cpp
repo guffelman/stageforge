@@ -8,6 +8,7 @@
 #include "assets/plant_models.hpp"
 #include "scene/level.hpp"
 #include "stagekit/import/blender.hpp"
+#include "stagekit/import/convert.hpp"
 #include "stagekit/level/game_stage.hpp"
 #include "stagekit/level/stage_edits.hpp"
 #include "stagekit/level/stage_file.hpp"
@@ -181,6 +182,13 @@ void Loader::makeSound(const std::string& name, const std::optional<SoundEdit>& 
     }
     queue_.addProjectWork([this, name, edit, root](unsigned) {
         queue_.announce(stageforge::makeSound(name, edit, root));
+    });
+}
+
+void Loader::convert(const fs::path& from, const fs::path& to) {
+    queue_.addQuery([this, from, to](unsigned) {
+        stagekit::convertFile(from, to);
+        queue_.announce(FileConverted{to});
     });
 }
 

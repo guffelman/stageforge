@@ -21,19 +21,13 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr auto kExtensions = std::to_array<std::pair<std::string_view, AssetKind>>({
-    {".glb", AssetKind::Model},
-    {".gltf", AssetKind::Model},
-    {".blend", AssetKind::Model},
-    {".png", AssetKind::Picture},
-    {".jpg", AssetKind::Picture},
-    {".jpeg", AssetKind::Picture},
-    {".tga", AssetKind::Picture},
-    {".bmp", AssetKind::Picture},
-    {".fbx", AssetKind::Motion},
-    {".bvh", AssetKind::Motion},
-    {".bck", AssetKind::Motion},
-    {".wav", AssetKind::Sound},
-    {".mp3", AssetKind::Sound},
+    {".glb", AssetKind::Model},    {".gltf", AssetKind::Model},  {".blend", AssetKind::Model},
+    {".obj", AssetKind::Model},    {".ply", AssetKind::Model},   {".stl", AssetKind::Model},
+    {".usd", AssetKind::Model},    {".usda", AssetKind::Model},  {".usdc", AssetKind::Model},
+    {".usdz", AssetKind::Model},   {".png", AssetKind::Picture}, {".jpg", AssetKind::Picture},
+    {".jpeg", AssetKind::Picture}, {".tga", AssetKind::Picture}, {".bmp", AssetKind::Picture},
+    {".psd", AssetKind::Picture},  {".fbx", AssetKind::Motion},  {".bvh", AssetKind::Motion},
+    {".bck", AssetKind::Motion},   {".wav", AssetKind::Sound},   {".mp3", AssetKind::Sound},
     {".flac", AssetKind::Sound},
 });
 

@@ -196,6 +196,7 @@ void Editor::receive(LoadEvent event) {
                 document_.files().addPack(copied.pack);
             }
         },
+        [&](FileConverted&) { document_.files().scan(); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList& list) {
             catalogue_.setStages(std::move(list.names));

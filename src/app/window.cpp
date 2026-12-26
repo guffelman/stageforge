@@ -202,6 +202,7 @@ void Window::receive(LoadEvent event) {
             attempt([&] { openBlender(blend.file); });
         },
         [&](SoundCopied& copied) { openSound(copied); },
+        [&](FileConverted& made) { ui_->feed().say("Made " + made.file.filename().string()); },
         [&](SoundMade& made) {
             if (!made.problem.empty()) {
                 showFailure(made.name + ": " + made.problem);

@@ -60,6 +60,7 @@ public:
     void makeSound(const std::string& name, const std::optional<SoundEdit>& edit,
                    const std::filesystem::path& root);
     void copyPack(const std::filesystem::path& root, const std::filesystem::path& from);
+    void convert(const std::filesystem::path& from, const std::filesystem::path& to);
     void openModel(const GameFile& file, const std::filesystem::path& previews);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;

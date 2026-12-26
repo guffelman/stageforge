@@ -17,6 +17,9 @@ const FileChoice kModels{"model", Dialog::OpenMany, "Models", typesOf({AssetKind
 const FileChoice kProjectAsset{
     "projectAsset", Dialog::OpenMany, "Models, pictures, animations and sounds",
     typesOf({AssetKind::Model, AssetKind::Picture, AssetKind::Motion, AssetKind::Sound})};
+const FileChoice kModelCopy{"modelCopy", Dialog::Save, "Models and pictures",
+                            "blend;glb;bmd;arc;png;bti"};
+const FileChoice kPictureCopy{"pictureCopy", Dialog::Save, "Pictures", "bti;png"};
 const FileChoice kTexturePack{"texturePack", Dialog::OpenFolder};
 
 json filesMessage(const ProjectFiles& files) {
@@ -82,6 +85,14 @@ void addFiles(const UiPorts& ui, Editor& editor) {
         const fs::path file = files.asset(in.at("path").get<std::string>());
         fs::create_directories(files.assets());
         openFolder(fs::is_directory(file) ? file : file.parent_path());
+    });
+    ui.commands.add("convertAsset", [&](const json& in) {
+        const auto path = in.at("path").get<std::string>();
+        const bool isPicture = files.kindOf(path) == AssetKind::Picture;
+        ui.picker.pick(isPicture ? kPictureCopy : kModelCopy, [&, path](const fs::path& target) {
+            ui.feed.say("Converting " + fs::path(path).filename().string() + "...");
+            editor.document().convertAsset(path, target);
+        });
     });
     ui.commands.add("useAsset", [&](const json& in) {
         const auto path = in.at("path").get<std::string>();
