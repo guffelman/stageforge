@@ -13,6 +13,7 @@ inline constexpr std::string_view kGameSource = "game:";
 struct ClipInfo {
     GameFile name;
     stagekit::Playback playback;
+    std::size_t entry = 0;
 };
 
 [[nodiscard]] GameFile bodyFile(const ActorModel& model, const std::string& stage);

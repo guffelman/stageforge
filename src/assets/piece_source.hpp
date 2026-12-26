@@ -25,6 +25,7 @@ struct PieceMade {
     std::filesystem::path file;
     float size = 0;
     bool solid = true;
+    std::vector<stagekit::Placement> spots{};
 };
 
 class PieceSource {

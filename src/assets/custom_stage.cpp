@@ -4,6 +4,8 @@
 #include "assets/solid_mesh.hpp"
 #include "assets/stage_file.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/stage_light.hpp"
+#include "stagekit/stage/baked_light.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -25,10 +27,37 @@ Scene readLayouts(const std::string& name, const stagekit::Archive& common,
     return {name, std::move(files)};
 }
 
-void setLight(const fs::path& folder, const StageLight& light, SkyCache& skies, CustomStage& out) {
+void setLight(const fs::path& folder, const StageLight& light, bool baked, SkyCache& skies,
+              CustomStage& out) {
     out.sky = skies.load(folder, light.sky);
-    out.stage.setEnvironment(stagekit::makeEnvironment(light.day, out.sky->files));
+    out.stage.setEnvironment(stagekit::makeEnvironment(
+        baked ? stagekit::behindBakedLight(light.day) : light.day, out.sky->files));
 }
+
+const StageLight* bakedLight(const std::vector<Object>& objects) {
+    const auto found = std::ranges::find_if(
+        objects, [](const Object& object) { return object.light && object.light->baked; });
+    return found != objects.end() ? found->light.get() : nullptr;
+}
+
+void measureWaters(const std::vector<Object>& objects, CustomStage& stage) {
+    for (const Object& object : objects) {
+        const auto model = stage.models.find(modelKey(object));
+        if (!object.isModel() || object.use != ModelUse::Water || model == stage.models.end()) {
+            continue;
+        }
+        stagekit::Bounds area;
+        const stagekit::Matrix matrix = object.placement().matrix();
+        for (const stagekit::Triangle& triangle : model->second->shape.triangles) {
+            for (const stagekit::Vec3& corner : triangle.corners) {
+                area.add(matrix.point(corner));
+            }
+        }
+        stage.waters.push_back({object.position, stagekit::measureWater(stage.collision(), area)});
+    }
+}
+
+std::string stageFolder(const std::string& stage) { return "res/Stage/" + stage + "/"; }
 
 }  // namespace
 
@@ -37,12 +66,16 @@ const stagekit::Collision& CustomStage::collision() const {
 }
 
 void placeModel(const CustomModel& model, const Object& object, stagekit::Room& room) {
+    if (object.isCreature()) {
+        return;
+    }
     const stagekit::Matrix matrix = object.placement().matrix();
     stagekit::Scene scene = model.scene;
     for (stagekit::SceneObject& part : scene.objects) {
         part.matrix = matrix * part.matrix;
         part.drawn = part.drawn && object.use != ModelUse::Barrier;
     }
+    scene.lamps = lampsOf(model, object);
     scene.addTo(room);
     room.addCollisionAt(model.collision(object.use), matrix);
 }
@@ -60,21 +93,29 @@ FileTimes modelTimes(const fs::path& folder, const std::vector<Object>& objects)
 }
 
 CustomStage buildStage(const fs::path& folder, const std::vector<Object>& objects,
-                       StageCache& cache) {
+                       StageCache& cache, StageUse use) {
     const std::string name = folder.filename().string();
     CustomStage out{
-        stagekit::Stage(name, stageTitle(folder)), {}, {}, {}, {}, modelTimes(folder, objects)};
-    out.stage.setKind(stagekit::StageKind::Field);
+        stagekit::Stage(name, stageTitle(folder)), {}, {}, {}, {}, modelTimes(folder, objects), {}};
+    out.stage.setSettings({.kind = stagekit::StageKind::Field, .saveSlot = saveSlot(folder)});
     stagekit::Room& room = out.stage.room(0);
+    const StageLight* const baked = use == StageUse::Play ? bakedLight(objects) : nullptr;
+    if (baked != nullptr) {
+        room.setLongestEdge(stagekit::kBakedEdge);
+    }
     for (const Object& object : objects) {
         try {
             if (object.light) {
-                setLight(folder, *object.light, cache.skies, out);
+                setLight(folder, *object.light, baked != nullptr, cache.skies, out);
+                continue;
+            }
+            if (object.lamp) {
+                room.addLamp(lampOf(object));
                 continue;
             }
             const auto loaded = cache.models.load(folder, object);
             placeModel(*loaded, object, room);
-            out.models[modelKey(object.model)] = loaded;
+            out.models[modelKey(object)] = loaded;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());
         }
@@ -82,7 +123,11 @@ CustomStage buildStage(const fs::path& folder, const std::vector<Object>& object
     if (room.spawns().empty()) {
         room.addSpawn({});
     }
+    if (baked != nullptr) {
+        stagekit::bakeLight(room, baked->day, stagekit::bakeQuality(baked->bakeQuality));
+    }
     out.solid = solidMesh(room);
+    measureWaters(objects, out);
     return out;
 }
 
@@ -98,25 +143,27 @@ Scene makeScene(const CustomStage& custom, const std::vector<Object>& objects) {
     return out;
 }
 
-std::map<std::string, stagekit::Bytes> exportFiles(const CustomStage& custom, const Scene& scene) {
+StageFiles exportFiles(const CustomStage& custom) {
     if (!custom.problems.empty()) {
         stagekit::fail("{}", custom.problems.front());
     }
-    const std::string folder = "res/Stage/" + scene.stage() + "/";
-    const std::string room = folder + std::string(kRoom);
-    std::map<std::string, stagekit::Bytes> out;
+    StageFiles out;
     for (auto& [name, data] : custom.stage.build()) {
-        out[folder + name] = std::move(data);
+        out[stageFolder(custom.stage.name()) + name] = std::move(data);
     }
-    const auto built = stagekit::Archive::read(out.at(room));
+    return out;
+}
+
+void setLayout(StageFiles& files, const Scene& scene) {
+    stagekit::Bytes& room = files.at(stageFolder(scene.stage()) + std::string(kRoom));
+    const auto built = stagekit::Archive::read(room);
     stagekit::Archive patched(built.root());
     for (const auto& [group, files] : built.folders()) {
         for (const auto& [member, data] : files) {
             patched.add(group, member, member == kLayout ? patchLayout(scene, kRoomFile) : data);
         }
     }
-    out[room] = patched.write();
-    return out;
+    room = patched.write();
 }
 
 }  // namespace stageforge

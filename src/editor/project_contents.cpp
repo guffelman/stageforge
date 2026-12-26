@@ -1,0 +1,133 @@
+#include "editor/project_contents.hpp"
+
+#include <algorithm>
+#include <ranges>
+#include <utility>
+
+#include "stagekit/framework/mod_effects.hpp"
+
+namespace stageforge {
+namespace {
+
+TrackedValue<nlohmann::json> trackedPart(std::string title, PartEditor& part) {
+    return {.title = std::move(title),
+            .revision = [&part] { return part.revision(); },
+            .read = [&part]() -> const nlohmann::json& { return part.held(); },
+            .write = [&part](const nlohmann::json& to) { part.edit(to); }};
+}
+
+}  // namespace
+
+ProjectEdits readProjectEdits(const std::filesystem::path& root) {
+    ProjectEdits out{.models = readModelEdits(root / kModelEdits),
+                     .sounds = readSoundEdits(root / kSoundEdits),
+                     .talks = readTalkList(root),
+                     .parts = {}};
+    for (const auto part :
+         {menuPart, itemsPart, missionsPart, cutscenesPart, effectsPart, pluginsPart}) {
+        out.parts[part().name] = readPart(part(), root);
+    }
+    return out;
+}
+
+ProjectContents::ProjectContents(Loader& loader, std::filesystem::path previews)
+    : models_(loader, std::move(previews)),
+      sounds_(loader),
+      talks_(loader),
+      cutscenes_(loader),
+      shapes_(loader),
+      parts_{{{"the menu", &menu_},
+              {"an item", &items_},
+              {"a mission", &missions_},
+              {"a cutscene", &cutscenes_.part()},
+              {"an effect", &effects_.part()},
+              {"a plugin", &plugins_.part()}}} {}
+
+void ProjectContents::setProject(const std::filesystem::path& root, ProjectEdits edits) {
+    models_.setProject(root, std::move(edits.models));
+    sounds_.setProject(root, std::move(edits.sounds));
+    talks_.setProject(root, std::move(edits.talks));
+    plugins_.setRoot(root);
+    for (const TitledPart& part : parts_) {
+        part.editor->setProject(root, std::move(edits.parts.at(part.editor->name())));
+    }
+}
+
+void ProjectContents::track(UndoLog& log) {
+    log.track<ModelEdits>({.title = "a model",
+                           .revision = [this] { return models_.revision(); },
+                           .read = [this]() -> const ModelEdits& { return models_.edits(); },
+                           .write = [this](const ModelEdits& to) { models_.setEdits(to); }});
+    log.track<SoundEdits>({.title = "a sound",
+                           .revision = [this] { return sounds_.revision(); },
+                           .read = [this]() -> const SoundEdits& { return sounds_.edits(); },
+                           .write = [this](const SoundEdits& to) { sounds_.setEdits(to); }});
+    log.track<nlohmann::json>({.title = "a conversation",
+                               .revision = [this] { return talks_.revision(); },
+                               .read = [this]() -> const nlohmann::json& { return talks_.talks(); },
+                               .write = [this](const nlohmann::json& to) { talks_.setTalks(to); }});
+    for (const TitledPart& part : parts_) {
+        log.track(trackedPart(part.title, *part.editor));
+    }
+}
+
+void ProjectContents::save() {
+    models_.save();
+    sounds_.save();
+    talks_.save();
+    for (const TitledPart& part : parts_) {
+        part.editor->save();
+    }
+}
+
+void ProjectContents::watch(const std::filesystem::path& assets,
+                            const std::vector<std::string>& gameStages) {
+    models_.watch();
+    sounds_.watch();
+    cutscenes_.watch(gameStages);
+    talks_.setGameStages(gameStages);
+    talks_.setLines(cutscenes_.lines());
+    shapes_.watch(items_.held(), assets);
+    effects_.watch(assets);
+    plugins_.watch();
+}
+
+void ProjectContents::addTo(stagekit::Mod& mod) const {
+    mod.overrides = models_.files();
+    mod.overrides.merge(talks_.files());
+    sounds_.addTo(mod);
+    plugins_.addTo(mod);
+    mod.menu = menu_.file();
+    mod.items = items_.file();
+    mod.missions = missions_.file();
+    mod.itemPictures = shapes_.looks().pictures;
+    mod.overrides.insert(shapes_.looks().overrides.begin(), shapes_.looks().overrides.end());
+}
+
+void ProjectContents::addSceneParts(stagekit::Mod& mod) const {
+    cutscenes_.addTo(mod);
+    if (stagekit::usesEffects(mod)) {
+        effects_.requireBuilt();
+        stagekit::addEffects(mod, *effects_.effects());
+    }
+}
+
+void ProjectContents::requireBuilt() const {
+    models_.requireBuilt();
+    sounds_.requireBuilt();
+    talks_.requireBuilt();
+    shapes_.requireBuilt();
+    cutscenes_.requireBuilt();
+}
+
+bool ProjectContents::ready() const {
+    return models_.ready() && sounds_.ready() && talks_.ready() && shapes_.ready() &&
+           cutscenes_.ready();
+}
+
+bool ProjectContents::unsaved() const {
+    return models_.unsaved() || sounds_.unsaved() || talks_.unsaved() ||
+           std::ranges::any_of(parts_, &PartEditor::unsaved, &TitledPart::editor);
+}
+
+}  // namespace stageforge

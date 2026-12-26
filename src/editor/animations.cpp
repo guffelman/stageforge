@@ -62,6 +62,7 @@ void Animations::addActor(const ActorModel& model, const ActorData& data) {
     actor.model = model;
     actor.defaultClip = data.clip;
     actor.clip = data.clip;
+    ++revision_;
     if (const auto found = loaded_.find(actor.clip); found != loaded_.end()) {
         play_(data.key, found->second);
     }
@@ -85,7 +86,6 @@ void Animations::setClipList(const ClipList& list) {
 }
 
 void Animations::setClip(const ClipLoaded& loaded) {
-    // The clip may have been replaced or restored while it was loading.
     if (loaded.swapped != swaps_.contains(loaded.clip)) {
         return;
     }
@@ -190,6 +190,27 @@ void Animations::restoreDefault(const std::string& key) {
     Actor& actor = at(key);
     actor.clip = actor.defaultClip;
     restore(key);
+}
+
+void Animations::setSwaps(Swaps swaps) {
+    const Swaps before = std::exchange(swaps_, std::move(swaps));
+    for (const auto& [clip, swap] : before) {
+        const auto found = swaps_.find(clip);
+        if (found != swaps_.end() && found->second == swap) {
+            continue;
+        }
+        loaded_.erase(clip);
+        watched_.erase(clip);
+        if (found == swaps_.end()) {
+            loadOriginal(clip);
+        }
+    }
+    for (const auto& [clip, swap] : swaps_) {
+        if (!loaded_.contains(clip)) {
+            load(clip);
+        }
+    }
+    ++revision_;
 }
 
 std::optional<fs::path> Animations::edit(const std::string& key) {

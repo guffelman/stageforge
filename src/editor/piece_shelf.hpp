@@ -22,7 +22,7 @@ public:
     void openLibrary();
     void keep(Piece piece);
     void remove(const std::string& title) { library_.remove(title); }
-    void place(const std::string& title);
+    void place(const std::string& title, std::vector<stagekit::Placement> spots = {});
     void drawMissing();
     void noteDrawn() { ++drawn_; }
 

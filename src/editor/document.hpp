@@ -8,24 +8,17 @@
 
 #include "assets/loader.hpp"
 #include "editor/animations.hpp"
-#include "editor/model_editor.hpp"
 #include "editor/project.hpp"
+#include "editor/project_contents.hpp"
 #include "editor/project_files.hpp"
 #include "editor/script_editor.hpp"
-#include "editor/sound_editor.hpp"
 #include "editor/stage_builder.hpp"
+#include "editor/undo_log.hpp"
 #include "scene/history.hpp"
 #include "scene/stage_edits.hpp"
 #include "stagekit/framework/framework.hpp"
 
 namespace stageforge {
-
-struct ProjectEdits {
-    ModelEdits models;
-    SoundEdits sounds;
-};
-
-[[nodiscard]] ProjectEdits readProjectEdits(const std::filesystem::path& root);
 
 class Document {
 public:
@@ -42,37 +35,53 @@ public:
     stagekit::Mod save(const stagekit::IFramework& framework);
     [[nodiscard]] stagekit::Mod draft() const;
     [[nodiscard]] std::vector<stagekit::ScriptPlace> scriptPlaces() const;
-    [[nodiscard]] bool filesReady() const {
-        return animations_.ready() && models_.ready() && sounds_.ready();
-    }
+    [[nodiscard]] std::vector<stagekit::PlaceLink> placeLinks(const Object& object) const;
+    [[nodiscard]] bool filesReady() const { return animations_.ready() && contents_.ready(); }
     void watchFiles();
     void applyPacks();
     void copyPack(const std::filesystem::path& from);
 
+    void openInBlender(const Object& object);
     void takeSky(const std::string& stage);
     void listArrivals(const std::string& stage) {
         loader_.listArrivals(stage, project_.folder(stage));
     }
 
-    std::vector<ObjectId> insert(std::vector<Object> objects);
+    std::vector<ObjectId> insert(std::vector<Object> objects) {
+        return exchange({}, std::move(objects));
+    }
+    std::vector<ObjectId> exchange(std::vector<Object> before, std::vector<Object> objects);
     void remove(const std::vector<const Object*>& objects);
     void edit(const std::vector<Object>& after);
+    void connect(ObjectId target, const std::vector<ObjectId>& sources);
     void preview(const std::vector<Object>& after);
     void finishPreview();
     void applyLive(const std::vector<Object>& objects);
     void forget(ObjectId id);
     void leaveGame();
     [[nodiscard]] ObjectId nextId() { return scene_.nextId(); }
-    void undo();
-    void redo();
+    std::string undo();
+    std::string redo();
+    [[nodiscard]] bool canUndo() const { return undoLog_.canUndo(); }
+    [[nodiscard]] bool canRedo() const { return undoLog_.canRedo(); }
     std::filesystem::path stageScript(std::string_view text);
     std::filesystem::path actorScript(const std::string& actor, std::string_view text);
+    std::filesystem::path itemUse(const std::string& name, const std::string& from);
 
     [[nodiscard]] Animations& animations() { return animations_; }
-    [[nodiscard]] ModelEditor& models() { return models_; }
-    [[nodiscard]] const ModelEditor& models() const { return models_; }
-    [[nodiscard]] SoundEditor& sounds() { return sounds_; }
-    [[nodiscard]] const SoundEditor& sounds() const { return sounds_; }
+    [[nodiscard]] ModelEditor& models() { return contents_.models(); }
+    [[nodiscard]] const ModelEditor& models() const { return contents_.models(); }
+    [[nodiscard]] SoundEditor& sounds() { return contents_.sounds(); }
+    [[nodiscard]] const SoundEditor& sounds() const { return contents_.sounds(); }
+    [[nodiscard]] TalkEditor& talks() { return contents_.talks(); }
+    [[nodiscard]] PartEditor& menu() { return contents_.menu(); }
+    [[nodiscard]] PartEditor& items() { return contents_.items(); }
+    [[nodiscard]] PartEditor& missions() { return contents_.missions(); }
+    [[nodiscard]] CutsceneEditor& cutscenes() { return contents_.cutscenes(); }
+    [[nodiscard]] OwnEffects& effects() { return contents_.effects(); }
+    [[nodiscard]] const OwnEffects& effects() const { return contents_.effects(); }
+    [[nodiscard]] Plugins& plugins() { return contents_.plugins(); }
+    [[nodiscard]] ItemShapes& itemShapes() { return contents_.itemShapes(); }
     [[nodiscard]] ScriptEditor& script() { return script_; }
     [[nodiscard]] const ScriptEditor& script() const { return script_; }
     [[nodiscard]] ProjectFiles& files() { return files_; }
@@ -84,13 +93,14 @@ public:
     [[nodiscard]] const Project& project() const { return project_; }
     [[nodiscard]] std::filesystem::path modFolder() const { return project_.modFolder(); }
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
+    [[nodiscard]] std::shared_ptr<const CustomStage> customStage() const {
+        return builder_.stage();
+    }
     [[nodiscard]] bool isCustom() const { return builder_.isCustom(); }
     [[nodiscard]] Scene savedScene() const;
     [[nodiscard]] bool previews(ObjectId id) const;
     [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
-    [[nodiscard]] bool unsaved() const {
-        return stageUnsaved() || models_.unsaved() || sounds_.unsaved() || script_.unsaved();
-    }
+    [[nodiscard]] bool unsaved() const { return stageUnsaved() || othersUnsaved(); }
     [[nodiscard]] unsigned revision() const { return revision_; }
     void requireOpen() const;
     void requireCustom(std::string_view name) const;
@@ -102,10 +112,15 @@ private:
     [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
     stagekit::Mod writeMod(const stagekit::IFramework& framework) const;
     [[nodiscard]] stagekit::Mod projectMod() const;
+    void finish(stagekit::Mod& mod) const;
     [[nodiscard]] bool stageUnsaved() const {
         return history_.unsaved() || animations_.unsaved() || previewing();
     }
+    [[nodiscard]] bool othersUnsaved() const { return contents_.unsaved() || script_.unsaved(); }
+    [[nodiscard]] std::vector<std::string> gameStages() const;
     void saveStage();
+    void buildMissing();
+    void moveCast(const std::vector<HomeMove>& moves);
     void apply(Change change);
     void changed();
 
@@ -115,14 +130,14 @@ private:
     Scene scene_;
     History history_;
     Animations animations_;
-    ModelEditor models_;
-    SoundEditor sounds_;
+    ProjectContents contents_;
     ProjectFiles files_;
     std::vector<std::filesystem::path> shownPacks_;
     std::optional<unsigned> packsSeen_;
     ScriptEditor script_;
     StageBuilder builder_;
     std::vector<Object> beforePreview_;
+    UndoLog undoLog_;
     bool readable_ = false;
     unsigned revision_ = 0;
 };

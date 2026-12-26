@@ -4,10 +4,17 @@
 #include <format>
 #include <utility>
 
+#include "scene/stage_light.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/overloaded.hpp"
 
 namespace stageforge {
+namespace {
+
+constexpr float kModelYaw = 0.45F;
+constexpr float kModelPitch = -0.12F;
+
+}  // namespace
 
 Editor::Editor(Loader& loader, const ActorModels& actorModels, Project projects, PiecePaths pieces,
                std::filesystem::path previews, Animations::Play play)
@@ -106,6 +113,13 @@ std::string Editor::create() {
     return name;
 }
 
+void Editor::useModFiles() {
+    loader_.setOwnFiles(document_.modFolder() / stagekit::kModOverrides);
+    if (const Object* light = findLight(scene()); light != nullptr && light->light->baked) {
+        loader_.requestBaked(scene().stage());
+    }
+}
+
 void Editor::show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose) {
     if (const SceneView::Pose* shown = view_.pose(id); shown != nullptr && shown->heard == pose) {
         return;
@@ -152,7 +166,9 @@ void Editor::showModel(const ActorData& model) {
         return;
     }
     if (document_.models().details() == nullptr) {
-        navigator_.camera().frame(model.bounds);
+        Camera& camera = navigator_.camera();
+        camera.place(camera.eye(), kModelYaw, kModelPitch);
+        camera.frame(model.bounds);
     }
     view_.showAsset(true);
 }
@@ -187,10 +203,16 @@ void Editor::receive(LoadEvent event) {
         [&](SoundList& list) { catalogue_.setSounds(std::move(list.names)); },
         [&](SoundMade& made) { document_.sounds().show(made); },
         [&](SoundCopied& copied) { document_.sounds().useSource(copied); },
+        [&](TalksMade& made) { document_.talks().show(made); },
+        [&](ArchivesRead& read) { document_.cutscenes().show(read); },
+        [&](EffectsRead& read) { document_.effects().setFiles(std::move(read.files)); },
+        [&](LooksMade& made) { document_.itemShapes().show(made); },
         [&](SourceMade& made) { document_.models().useSource(made); },
+        [&](OwnBlendReady& blend) { tools_.useBlend(blend); },
         [](ArrivalList&) {},
         [](SkyData&) {},
         [&](SkyTaken& sky) { tools_.setLight(std::move(sky.light)); },
+        [&](ProbesRead& read) { view_.setProbes(std::move(read.grid)); },
         [&](StageFinished&) {
             view_.placeRooms();
             shelf_.drawMissing();

@@ -4,11 +4,17 @@
 #include <cmath>
 #include <utility>
 
+#include "editor/prefab.hpp"
 #include "scene/angles.hpp"
 #include "scene/exits.hpp"
+#include "scene/hit.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/room_plan.hpp"
 #include "scene/scripts.hpp"
+#include "scene/switches.hpp"
 #include "scene/weather.hpp"
+#include "stagekit/stage/effects.hpp"
+#include "stagekit/stage/ready_pieces.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/safe_path.hpp"
 
@@ -16,6 +22,7 @@ namespace stageforge {
 namespace {
 
 constexpr float kDropHeight = 60;
+constexpr float kLampHeight = 250;
 constexpr float kAddDistance = 600;
 constexpr float kCopyOffset = 105;
 constexpr float kStepBack = 60;
@@ -46,6 +53,16 @@ stagekit::Vec3 ObjectTools::inView(float distance, float away) const {
     return camera_.eye() + forward * distance + stagekit::Vec3{forward.x, 0, forward.z} * missing;
 }
 
+void ObjectTools::turnTo(std::int16_t heading, std::vector<Object>& objects) {
+    const stagekit::Vec3 center = objects.front().position;
+    const auto turn = static_cast<std::int16_t>(heading - objects.front().angle[1]);
+    const auto degrees = static_cast<float>(turn) * stagekit::kDegreesPerUnit;
+    for (Object& object : objects) {
+        object.position = center + rotateY(object.position - center, degrees);
+        object.angle[1] = static_cast<std::int16_t>(object.angle[1] + turn);
+    }
+}
+
 void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     const Ray ray{camera_.eye(), camera_.forward()};
     auto room = view_.rooms().current();
@@ -60,21 +77,26 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     const stagekit::Vec3 shift = first.position - objects.front().position;
     const std::size_t file = document_.roomFile(room);
     const stagekit::Matrix inside = view_.rooms().shift(room).inverse();
+    if (doorSize(first)) {
+        turnTo(headingOf(camera_.forward() * -1.0F), objects);
+    }
     for (Object& object : objects) {
         object.position = object.position + shift;
         object = movedBy(inside, std::move(object));
         object.file = file;
         if (object.isModel()) {
             object.model = modelPath(object.model);
-        } else {
+        } else if (!object.isOwn()) {
             object.tag = everyLayerList(object.tag);
         }
     }
+    fitFirst(objects, document_.scene());
+    renumber(objects, document_.scene());
     selection_.set(document_.insert(std::move(objects)));
 }
 
 std::string ObjectTools::modelPath(const std::filesystem::path& file) const {
-    const std::filesystem::path full = fullPath(file);
+    const std::filesystem::path full = fullPath(document_.folder() / file);
     const std::filesystem::path local = full.lexically_relative(fullPath(document_.folder()));
     const bool inside = !local.empty() && *local.begin() != "..";
     return (inside ? local : full).generic_string();
@@ -84,17 +106,78 @@ void ObjectTools::addModel(const std::filesystem::path& file) {
     add(modelFrom(file, file.stem().string(), ModelUse::Solid));
 }
 
+void ObjectTools::useBlend(const OwnBlendReady& blend) {
+    const Object* object = document_.scene().find(blend.object);
+    if (object != nullptr && object->model != blend.model) {
+        Object after = *object;
+        after.model = blend.model;
+        document_.edit({after});
+    }
+}
+
 void ObjectTools::addPiece(const PieceMade& piece) {
     const ModelUse use = piece.solid ? ModelUse::Solid : ModelUse::Shown;
-    place({modelFrom(piece.file, piece.title, use)},
-          {.height = 0, .away = piece.size * kRoomToSee});
+    const Object made = modelFrom(piece.file, piece.title, use);
+    if (piece.spots.empty()) {
+        place({made}, {.height = 0, .away = piece.size * kRoomToSee});
+        return;
+    }
+    std::vector<Object> planted;
+    for (const stagekit::Placement& spot : piece.spots) {
+        Object& object = planted.emplace_back(made);
+        object.model = modelPath(made.model);
+        object.file = document_.roomFile(std::nullopt);
+        object.position = spot.position;
+        object.angle[1] = toAngle(spot.degrees.y);
+        object.scale = spot.scale;
+    }
+    document_.insert(std::move(planted));
 }
 
 void ObjectTools::addShape(const Shape& shape) {
     document_.requireOpen();
     const auto file = document_.project().addShape(document_.scene().stage(), shape.file);
-    place({modelFrom(file, std::string(shape.title), shape.use)},
-          {.height = shape.height, .away = 0});
+    Object object = modelFrom(file, std::string(shape.title), shape.use);
+    if (shape.name == "room") {
+        addRoom(std::move(object), shape.height);
+    } else {
+        place({std::move(object)}, {.height = shape.height, .away = 0});
+    }
+}
+
+void ObjectTools::addRoom(Object room, float height) {
+    const Scene& scene = document_.scene();
+    const stagekit::Vec3 size = roomSize(room);
+    room.plan.emplace();
+    room.model = modelPath(room.model);
+    const auto put = [&](const Object& near, const NextRoom& next) {
+        room.file = near.file;
+        room.position = next.room;
+        room.angle[1] = next.heading;
+    };
+    if (const Object* door = selection_.object(); door != nullptr && doorSize(*door)) {
+        put(*door, behindDoor(*door, size, scene));
+        selection_.set(document_.insert({std::move(room)}));
+        return;
+    }
+    const auto hit = picker_.ground({camera_.eye(), camera_.forward()});
+    const Object* other = hit && hit->model ? scene.find(*hit->model) : nullptr;
+    const auto next = other != nullptr && other->plan
+                          ? besideRoom(*other, size, camera_.forward(), scene)
+                          : std::nullopt;
+    if (!next) {
+        place({std::move(room)}, {.height = height, .away = 0});
+        return;
+    }
+    put(*other, *next);
+    const Shape& shape = findShape("doorway");
+    Object doorway = modelFrom(document_.project().addShape(scene.stage(), shape.file),
+                               std::string(shape.title), shape.use);
+    doorway.model = modelPath(doorway.model);
+    doorway.file = room.file;
+    doorway.position = next->door;
+    doorway.angle[1] = next->heading;
+    selection_.set(document_.insert({std::move(room), std::move(doorway)}).front());
 }
 
 void ObjectTools::addExit() {
@@ -119,6 +202,11 @@ void ObjectTools::addLight() {
     } else {
         selection_.set(document_.insert({newLight(document_.project().firstLight())}));
     }
+}
+
+void ObjectTools::addLamp() {
+    document_.requireCustom("a lamp");
+    place({newLamp()}, {.height = kLampHeight, .away = 0});
 }
 
 void ObjectTools::setLight(StageLight light) {
@@ -175,23 +263,39 @@ void ObjectTools::duplicate() {
     }
 }
 
-void ObjectTools::copy() {
-    std::vector<Object> copies;
+ObjectGroup ObjectTools::selectedGroup() const {
+    ObjectGroup out{document_.folder(), {}};
     for (const Object* object : replaceable()) {
-        copies.push_back(*object);
-        if (object->isModel()) {
-            copies.back().model = fullPath(document_.folder() / object->model);
-        }
+        out.objects.push_back(movedBy(view_.shift(*object), *object));
     }
-    if (!copies.empty()) {
-        clipboard_ = std::move(copies);
+    return out;
+}
+
+void ObjectTools::copy() {
+    if (ObjectGroup group = selectedGroup(); !group.objects.empty()) {
+        clipboard_ = std::move(group);
     }
 }
 
 void ObjectTools::paste() {
     if (canPaste()) {
-        place(clipboard_, {});
+        placeGroup(clipboard_);
     }
+}
+
+void ObjectTools::placeGroup(ObjectGroup group) {
+    document_.requireOpen();
+    moveInto(group, document_.folder());
+    place(std::move(group.objects), {});
+}
+
+void ObjectTools::keepPrefab(const std::string& title) {
+    writePrefab(document_.files().root(), title, selectedGroup());
+    document_.files().scan();
+}
+
+void ObjectTools::addPrefab(const std::string& name) {
+    placeGroup(readPrefab(document_.files().root(), name));
 }
 
 void ObjectTools::selectAll() {
@@ -230,15 +334,86 @@ void ObjectTools::dropToGround() {
 void ObjectTools::setScript(const std::string& name) {
     if (const Object* object = selection_.object()) {
         Object after = *object;
-        after.script = name;
+        after.setScript(name);
+        document_.edit({after});
+    }
+}
+
+void ObjectTools::setScriptValue(const std::string& name,
+                                 const std::optional<stagekit::OptionValue>& value) {
+    if (const Object* object = selection_.object()) {
+        Object after = *object;
+        if (value) {
+            after.scriptValues[name] = *value;
+        } else {
+            after.scriptValues.erase(name);
+        }
+        document_.edit({after});
+    }
+}
+
+void ObjectTools::addEffect(unsigned number) {
+    Object effect;
+    effect.name = stagekit::kEffectActor;
+    effect.params = ~stagekit::kEffectNumber | number;
+    effect.angle = {};
+    add(std::move(effect));
+}
+
+void ObjectTools::addReady(const std::string& name) {
+    std::vector<Object> objects;
+    for (const stagekit::PieceActor& actor : stagekit::readyPiece(name)) {
+        Object& object = objects.emplace_back();
+        object.name = actor.name;
+        object.tag = actor.list;
+        object.params = actor.params;
+        object.position = actor.position;
+        object.angle = actor.angle;
+        object.scale = actor.scale;
+    }
+    if (!placeInWall(objects)) {
+        place(std::move(objects), {});
+    }
+}
+
+bool ObjectTools::placeInWall(std::vector<Object>& objects) {
+    const Object* room = selection_.object();
+    if (room == nullptr || !room->plan || !doorSize(objects.front())) {
+        return false;
+    }
+    const auto next = besideRoom(*room, kPlainRoom, camera_.forward(), document_.scene());
+    if (!next) {
+        return false;
+    }
+    turnTo(next->heading, objects);
+    const stagekit::Vec3 shift = next->door - objects.front().position;
+    for (Object& object : objects) {
+        object.position = object.position + shift;
+        object.file = room->file;
+    }
+    renumber(objects, document_.scene());
+    selection_.set(document_.insert(std::move(objects)));
+    return true;
+}
+
+void ObjectTools::setLinks(ObjectId id, std::vector<ScriptLink> links) {
+    for (const ScriptLink& link : links) {
+        if (const Object* target = document_.scene().find(link.target);
+            target != nullptr && !target->takesScript()) {
+            stagekit::fail("a script can only be linked to an actor or a creature");
+        }
+    }
+    if (const Object* object = document_.scene().find(id)) {
+        Object after = *object;
+        after.scriptLinks = std::move(links);
         document_.edit({after});
     }
 }
 
 std::filesystem::path ObjectTools::newScript(std::string_view text) {
     const Object* object = selection_.object();
-    if (object == nullptr || object->isModel()) {
-        stagekit::fail("select an actor to give a script to");
+    if (object == nullptr || !object->takesScript()) {
+        stagekit::fail("select an actor or a creature to give a script to");
     }
     const std::string name = createScript(document_.folder(), object->name, text);
     setScript(name);

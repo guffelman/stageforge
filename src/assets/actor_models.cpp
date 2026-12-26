@@ -66,6 +66,9 @@ std::vector<stagekit::Matrix> inverseRest(const stagekit::Skeleton& skeleton) {
 
 std::vector<stagekit::Matrix> skin(const ActorBody& body,
                                    std::span<const stagekit::Matrix> joints) {
+    if (body.skeleton.drawList.empty()) {
+        return {stagekit::Matrix{}};
+    }
     std::vector<stagekit::Matrix> out = body.skeleton.drawMatrices(joints);
     for (std::size_t index = 0; index < out.size(); ++index) {
         out[index] = out[index] * body.inverseRest[index];

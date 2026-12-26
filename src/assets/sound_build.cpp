@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <format>
+#include <utility>
 
 #include "stagekit/import/sound.hpp"
 #include "stagekit/utility/error.hpp"
@@ -30,6 +31,22 @@ std::vector<std::uint8_t> peaksOf(const Sound& sound) {
     return out;
 }
 
+void make(SoundMade& out, Sound source, stagekit::Bytes (*write)(const Sound&)) {
+    try {
+        if (out.edit && !out.edit->source.empty()) {
+            source = stagekit::readSound(out.project / out.edit->source);
+        }
+        out.seconds = source.seconds();
+        out.peaks = peaksOf(source);
+        out.result = std::make_shared<Sound>(applyEdit(source, out.edit.value_or(out.usual)));
+        if (out.edit) {
+            out.file = write(*out.result);
+        }
+    } catch (const std::exception& error) {
+        out.problem = error.what();
+    }
+}
+
 }  // namespace
 
 std::vector<std::string> musicOf(const stagekit::Disc& disc) {
@@ -47,22 +64,19 @@ std::string musicPath(const std::string& name) {
     return std::format("{}{}{}", kStreamFolder, name, kStreamType);
 }
 
-SoundMade makeSound(stagekit::Disc& disc, const std::string& name,
+SoundMade makeMusic(stagekit::Disc& disc, const std::string& name,
                     const std::optional<SoundEdit>& edit, const std::filesystem::path& root) {
     Sound source = stagekit::readStream(disc.read(musicPath(name)));
     SoundMade out{.project = root, .name = name, .edit = edit, .usual = editOf(source)};
-    try {
-        if (edit && !edit->source.empty()) {
-            source = stagekit::readSound(root / edit->source);
-        }
-        out.seconds = source.seconds();
-        out.peaks = peaksOf(source);
-        out.result = std::make_shared<Sound>(applyEdit(source, edit.value_or(out.usual)));
-        if (edit) {
-            out.file = stagekit::writeStream(*out.result);
-        }
-    } catch (const std::exception& error) {
-        out.problem = error.what();
+    make(out, std::move(source), stagekit::writeStream);
+    return out;
+}
+
+SoundMade makeSound(const std::string& name, const std::optional<SoundEdit>& edit,
+                    const std::filesystem::path& root) {
+    SoundMade out{.project = root, .name = name, .edit = edit};
+    if (edit) {
+        make(out, {}, stagekit::writeWave);
     }
     return out;
 }

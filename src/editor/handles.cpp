@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <utility>
 
 #include "scene/angles.hpp"
 #include "scene/layout_patch.hpp"
+#include "scene/room_plan.hpp"
 
 namespace stageforge {
 namespace {
@@ -42,11 +44,29 @@ void Handles::press(const Pointer& pointer) {
         pick(pointer);
         return;
     }
-    std::vector<Object> start;
-    for (const Object* object : selection_.objects()) {
-        start.push_back(movedBy(view_.shift(*object), *object));
+    gesture_.emplace<Drag>(*gizmo(), *hovered_, grabbed(), pointer.ray);
+}
+
+std::vector<Object> Handles::grabbed() const {
+    std::vector<const Object*> objects = selection_.objects();
+    if (tool_ != Tool::Scale) {
+        std::set<ObjectId> known = selection_.ids();
+        for (const Object* room : selection_.objects()) {
+            if (!room->plan) {
+                continue;
+            }
+            for (const ObjectId id : insideRoom(*room, document_.scene())) {
+                if (known.insert(id).second) {
+                    objects.push_back(document_.scene().find(id));
+                }
+            }
+        }
     }
-    gesture_.emplace<Drag>(*gizmo(), *hovered_, std::move(start), pointer.ray);
+    std::vector<Object> out;
+    for (const Object* object : objects) {
+        out.push_back(movedBy(view_.shift(*object), *object));
+    }
+    return out;
 }
 
 void Handles::pick(const Pointer& pointer) {
@@ -69,19 +89,24 @@ void Handles::drag(const Pointer& pointer) {
 
 void Handles::moveObjects(const Drag& drag, const Pointer& pointer) {
     if (!drag.followsGround()) {
-        preview(drag.apply(pointer.ray, pointer.snap != snapping_));
+        preview(drag.apply(pointer.ray, pointer.snap != snapping_),
+                tool_ == Tool::Move && !pointer.snap);
         return;
     }
     const Object& first = drag.first();
     if (const auto hit = picker_.ground(pointer.ray, selection_.ids(), Picker::floorFor(first))) {
         preview(drag.shifted(pointer.ray.origin + pointer.ray.direction * hit->distance -
-                             first.position));
+                             first.position),
+                !pointer.snap);
     }
 }
 
-void Handles::preview(std::vector<Object> objects) {
+void Handles::preview(std::vector<Object> objects, bool fits) {
     for (Object& object : objects) {
         object = movedBy(view_.shift(object).inverse(), std::move(object));
+    }
+    if (fits && selection_.objects().size() == 1) {
+        fitFirst(objects, document_.scene());
     }
     document_.preview(std::move(objects));
 }

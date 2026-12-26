@@ -13,6 +13,7 @@
 
 #include "assets/edited_files.hpp"
 #include "assets/load_queue.hpp"
+#include "assets/own_blend.hpp"
 #include "assets/pack_pictures.hpp"
 
 namespace stageforge {
@@ -46,11 +47,17 @@ public:
     void rebuild(const std::filesystem::path& folder, std::vector<Object> models);
     void buildAdded(const std::filesystem::path& folder, std::vector<Object> models,
                     RoomNumbers rooms);
-    void draftModel(const std::filesystem::path& folder, const Object& object);
+    void draftModels(const std::filesystem::path& folder, std::vector<Object> objects);
+    void openOwnBlend(const std::filesystem::path& folder, Surroundings around);
     void requestModels(const std::vector<Object>& objects);
+    void setOwnFiles(const std::filesystem::path& folder);
+    void requestBaked(const std::string& stage);
     void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
     void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
     void setPacks(std::vector<std::filesystem::path> folders);
+    void makeLooks(std::string items, const std::filesystem::path& assets, unsigned made);
+    void makeSound(const std::string& name, const std::optional<SoundEdit>& edit,
+                   const std::filesystem::path& root);
     void copyPack(const std::filesystem::path& root, const std::filesystem::path& from);
     void openModel(const GameFile& file, const std::filesystem::path& previews);
     void listArrivals(const std::string& stage, const std::filesystem::path& folder);
@@ -60,6 +67,8 @@ public:
     [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
     [[nodiscard]] bool busy() { return !listed_ || queue_.busy(); }
 
+    [[nodiscard]] StageCache& cache() { return cache_; }
+
 private:
     [[nodiscard]] LoadQueue::Task withGame(std::string_view what, GameTask task);
     void run(const std::filesystem::path& disc);
@@ -68,6 +77,8 @@ private:
     void loadCustomStage(const std::filesystem::path& folder,
                          const std::optional<std::vector<Object>>& models, unsigned request);
     [[nodiscard]] Scene readScene(const std::string& stage, const std::filesystem::path& folder);
+    void showAround(const std::filesystem::path& folder, const Surroundings& around,
+                    const std::filesystem::path& blend);
     void loadActors(const Scene& scene, unsigned request);
     void loadModel(const ActorModel& model, unsigned request);
     void applyEdits(unsigned request);
@@ -81,6 +92,7 @@ private:
     void listAssets();
     [[nodiscard]] bool listActors();
     [[nodiscard]] bool listModels();
+    void readEffects();
     void attempt(unsigned request, const std::string& what, const std::function<void()>& load);
 
     const ActorModels& actorModels_;

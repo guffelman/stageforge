@@ -21,6 +21,9 @@
 #include "scene/exits.hpp"
 #include "scene/scene.hpp"
 #include "scene/texture_packs.hpp"
+#include "stagekit/framework/item_looks.hpp"
+#include "stagekit/stage/effects.hpp"
+#include "stagekit/stage/talk.hpp"
 
 namespace stageforge {
 
@@ -72,17 +75,40 @@ struct SourceMade {
     std::string source;
     std::filesystem::path path;
 };
+struct OwnBlendReady {
+    ObjectId object = 0;
+    std::string model;
+    std::filesystem::path file;
+};
 struct ModelBuilt {
     std::shared_ptr<const CustomModel> model;
 };
 struct SkyTaken {
     StageLight light;
 };
+struct TalksMade {
+    unsigned request = 0;
+    stagekit::TalkFiles files;
+};
+struct ArchivesRead {
+    std::map<std::string, stagekit::Bytes> archives;
+};
+struct EffectsRead {
+    std::shared_ptr<const stagekit::ParticleFiles> files;
+};
+struct LooksMade {
+    unsigned request = 0;
+    stagekit::ItemLooks looks;
+    std::string problem;
+};
 struct PackCopied {
     std::filesystem::path project;
     PackEntry pack;
 };
 struct PieceDrawn {};
+struct ProbesRead {
+    stagekit::ProbeGrid grid;
+};
 struct StageFinished {};
 struct LoadFailed {
     std::string message;
@@ -91,7 +117,9 @@ struct LoadFailed {
 using LoadEvent =
     std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
                  ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
-                 PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade, SkyTaken,
-                 PackCopied, SoundList, SoundMade, SoundCopied, StageFinished, LoadFailed>;
+                 PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade,
+                 OwnBlendReady, SkyTaken, TalksMade, ArchivesRead, EffectsRead, LooksMade,
+                 PackCopied, SoundList, SoundMade, SoundCopied, ProbesRead, StageFinished,
+                 LoadFailed>;
 
 }  // namespace stageforge

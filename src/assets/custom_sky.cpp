@@ -52,6 +52,7 @@ unsigned roomWithSky(const Scene& scene) {
 }  // namespace
 
 std::shared_ptr<const CustomSky> SkyCache::load(const fs::path& project, const std::string& name) {
+    const std::scoped_lock lock(mutex_);
     const fs::path folder = name.empty() ? fs::path() : stagekit::safePath(project / kSkies, name);
     std::shared_ptr<const CustomSky>& sky = skies_[folder];
     if (sky == nullptr) {

@@ -117,6 +117,12 @@ void ModelEditor::change(const GameFile& model, const std::function<void(ModelEd
     send();
 }
 
+void ModelEditor::setEdits(ModelEdits edits) {
+    edits_ = std::move(edits);
+    std::erase_if(built_, [&](const auto& entry) { return !edits_.contains(entry.first); });
+    send();
+}
+
 std::string ModelEditor::folderOf(const GameFile& model) const {
     const fs::path archive(model.archive);
     std::string holder = safeName(archive.stem().string());

@@ -69,8 +69,6 @@ std::uint32_t packed(const stagekit::Reader& in, std::initializer_list<PackedByt
     return out;
 }
 
-// Angles are 16 bit, 32768 is half a turn. Maya turns a texture about its corner, others about
-// center.
 std::array<Float4, 2> textureMatrix(const stagekit::TextureTransform& transform,
                                     const stagekit::Vec2& center, bool maya) {
     const float angle = transform.angle * std::numbers::pi_v<float> / 32768;
@@ -91,7 +89,6 @@ std::array<Float4, 2> textureMatrix(const stagekit::TextureTransform& transform,
              {c, d, 0, -c * center.u - d * center.v + center.v + transform.offset.v}}};
 }
 
-// J3DTexMtxMode: 1, 6, 7 and 10 are environment maps, 8 projects from the world, 9 from the view.
 std::uint32_t projection(std::uint8_t mode) {
     switch (mode) {
         case 1:
@@ -171,7 +168,6 @@ Uint4 tevStage(const Material& material, const Values& values, std::size_t index
     return out;
 }
 
-// The game's dKy_bg_MAxx_proc sets these colors and fog types while it draws.
 Effect effectOf(unsigned number) {
     switch (number) {
         case 0:

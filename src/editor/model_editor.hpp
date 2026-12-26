@@ -24,13 +24,13 @@ public:
     void setBuilt(EditedFile& edited);
     void useSource(const SourceMade& made);
 
-    // Nothing while the file is still being made.
     [[nodiscard]] std::optional<std::filesystem::path> edit();
     [[nodiscard]] std::optional<std::filesystem::path> editPicture(const std::string& name);
     void load(const std::filesystem::path& file);
     void loadPicture(const std::string& name, const std::filesystem::path& file);
     void setMaterial(const std::string& name, const MaterialEdit& material);
     void restore();
+    void setEdits(ModelEdits edits);
     void restorePicture(const std::string& name);
     void restoreMaterial(const std::string& name);
 

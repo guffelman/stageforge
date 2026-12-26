@@ -9,6 +9,7 @@
 #include "play/start_point.hpp"
 #include "scene/camera.hpp"
 #include "scene/exits.hpp"
+#include "stagekit/stage/cutscene.hpp"
 
 namespace stageforge {
 
@@ -21,9 +22,11 @@ public:
     void goToArrival(const Arrival& arrival);
     void goToRoom(unsigned room);
     void goTo(const StageView& view);
+    void look(const stagekit::CameraView& view);
     void showRoom(std::optional<unsigned> room);
     void showLayer(std::optional<unsigned> layer);
     void showSolids(bool on) { view_.showSolids(on); }
+    void showProbes(bool on) { view_.showProbes(on); }
     void showPaths(bool on) { view_.showPaths(on); }
     void reveal(ObjectId id);
     void enterSelected();
@@ -34,9 +37,14 @@ public:
     [[nodiscard]] float hour() const { return hour_; }
     [[nodiscard]] stagekit::Matrix shift(unsigned room) const { return view_.rooms().shift(room); }
     [[nodiscard]] StageView stageView() const;
+    [[nodiscard]] stagekit::CameraView seen() const;
+    [[nodiscard]] StartPoint spotAhead() const;
     [[nodiscard]] StartPoint startPoint(const StageView& from) const;
+    [[nodiscard]] StartPoint inFrontOf(const Object& object, const StageView& from) const;
 
 private:
+    [[nodiscard]] std::optional<StartPoint> standing(const Ray& ray,
+                                                     const stagekit::Vec3& forward) const;
     void standAt(const Object& spawn);
     void deselectHidden();
 

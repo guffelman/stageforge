@@ -54,7 +54,7 @@ if(WIN32)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} "$<TARGET_FILE_DIR:stageforge>"
         VERBATIM)
 endif()
-foreach(_shape block paints water)
+foreach(_shape block doorway paints stone_room water)
     configure_file(data/shapes/${_shape}.glb "${CMAKE_CURRENT_BINARY_DIR}/data/shapes/${_shape}.glb" COPYONLY)
 endforeach()
 configure_file("${stagekit_SOURCE_DIR}/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)

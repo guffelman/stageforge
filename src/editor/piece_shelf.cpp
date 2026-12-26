@@ -35,12 +35,15 @@ void PieceShelf::keep(Piece piece) {
     drawMissing();
 }
 
-void PieceShelf::place(const std::string& title) {
+void PieceShelf::place(const std::string& title, std::vector<stagekit::Placement> spots) {
     const Piece& piece = library_.get(title);
     document_.requireOpen();
     const auto file = document_.folder() / "models" / (piece.fileName() + kPieceExtension);
-    loader_.ask(kPieces,
-                [piece, file](const GameWork& work) { work.send(work.pieces.make(piece, file)); });
+    loader_.ask(kPieces, [piece, file, spots = std::move(spots)](const GameWork& work) {
+        PieceMade made = work.pieces.make(piece, file);
+        made.spots = spots;
+        work.send(std::move(made));
+    });
 }
 
 void PieceShelf::draw(const Piece& piece) {

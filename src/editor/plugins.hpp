@@ -1,0 +1,49 @@
+#pragma once
+
+#include <filesystem>
+#include <future>
+#include <string>
+#include <vector>
+
+#include "assets/creature_files.hpp"
+#include "editor/part_editor.hpp"
+#include "editor/sound_editor.hpp"
+#include "stagekit/framework/mod.hpp"
+#include "stagekit/framework/plugin.hpp"
+
+namespace stageforge {
+
+[[nodiscard]] const ProjectPart& pluginsPart();
+
+struct InstalledPlugin {
+    stagekit::Plugin about;
+    std::string problem;
+};
+
+class Plugins {
+public:
+    Plugins(PartEditor& items, SoundEditor& sounds) : items_(items), sounds_(sounds) {}
+
+    void setRoot(const std::filesystem::path& root) { root_ = root; }
+    void install(const std::filesystem::path& from);
+    void download(const std::string& address);
+    void remove(const std::string& name);
+    void watch();
+    void addTo(stagekit::Mod& mod) const;
+
+    [[nodiscard]] PartEditor& part() { return part_; }
+    [[nodiscard]] const PartEditor& part() const { return part_; }
+    [[nodiscard]] std::vector<InstalledPlugin> list() const;
+
+private:
+    void addRigs(const std::string& plugin, stagekit::Mod& mod) const;
+
+    PartEditor& items_;
+    SoundEditor& sounds_;
+    std::filesystem::path root_;
+    mutable CreatureCache rigs_;
+    PartEditor part_{pluginsPart()};
+    std::future<std::filesystem::path> download_;
+};
+
+}  // namespace stageforge

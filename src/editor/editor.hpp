@@ -40,16 +40,23 @@ public:
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
+    void useModFiles();
+    void showBaked(bool on) { view_.showBaked(on); }
     void show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose);
     void playClip(const GameFile& clip);
     void openModel(const GameFile& file);
     void closeModel();
+    void stopPose(ObjectId id) { view_.stopPose(id); }
     void clearPoses() { view_.clearPoses(); }
+    void setFlags(std::optional<stagekit::LiveFlags> flags) { view_.setFlags(std::move(flags)); }
     void hide(std::set<ObjectId> objects) { view_.hide(std::move(objects)); }
     void openProject(Project projects);
     [[nodiscard]] bool openLast();
     void keepView();
     [[nodiscard]] StartPoint startPoint() const { return navigator_.startPoint(stageView()); }
+    [[nodiscard]] StartPoint inFrontOf(const Object& object) const {
+        return navigator_.inFrontOf(object, stageView());
+    }
     void open(const std::string& stage);
     void follow(const stagekit::ExitRecord& exit);
     std::string create();
@@ -58,6 +65,7 @@ public:
 
     [[nodiscard]] ProjectViews& views() { return views_; }
     [[nodiscard]] Document& document() { return document_; }
+    [[nodiscard]] const Document& document() const { return document_; }
     [[nodiscard]] Navigator& navigator() { return navigator_; }
     [[nodiscard]] Selection& selection() { return selection_; }
     [[nodiscard]] Handles& handles() { return handles_; }
@@ -71,6 +79,9 @@ public:
     [[nodiscard]] IPointerTool& pointerTool();
     [[nodiscard]] const Scene& scene() const { return document_.scene(); }
     [[nodiscard]] const SceneView& view() const { return view_; }
+    [[nodiscard]] const ActorModel* modelOf(const Object& object) const {
+        return actorModels_.find(object);
+    }
     [[nodiscard]] const ScenePainter& painter() const { return painter_; }
 
 private:

@@ -12,12 +12,11 @@ namespace {
 
 using stagekit::Vec3;
 
-// A marker half inside the ground can still be clicked.
 constexpr float kMarkerReach = 70;
 
 std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
-                             const stagekit::Collision& mesh, Picker::Layer layer) {
-    // The margin keeps a flat floor from being a box without height.
+                             const stagekit::Collision& mesh, Picker::Layer layer,
+                             Faces faces = Faces::Both) {
     if (!hitBox(ray, bounds.center(), bounds.size() * 0.5F + Vec3{1, 1, 1})) {
         return std::nullopt;
     }
@@ -26,7 +25,7 @@ std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
         if (layer == Picker::Layer::DryFloor && mesh.surfaces.rows.at(triangle.surface).water) {
             continue;
         }
-        nearest = nearer(nearest, hitTriangle(ray, triangle.corners));
+        nearest = nearer(nearest, hitTriangle(ray, triangle.corners, faces));
     }
     return nearest;
 }
@@ -36,6 +35,7 @@ bool isIn(Picker::Layer layer, ModelUse use) {
         case ModelUse::Solid: return true;
         case ModelUse::Water: return layer != Picker::Layer::DryFloor;
         case ModelUse::Shown:
+        case ModelUse::Creature:
         case ModelUse::Barrier: return layer == Picker::Layer::Everything;
     }
     return false;
@@ -69,7 +69,9 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
         }
         const SceneView::Model& model = *view_.findModel(object)->model;
         const Ray local = ray.inside(object.placement().matrix());
-        nearest.offer(hitMesh(local, model.bounds, model.custom->shape, layer), {.model = id});
+        const Faces faces = object.plan ? Faces::Front : Faces::Both;
+        nearest.offer(hitMesh(local, model.bounds, model.custom->shape, layer, faces),
+                      {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {
         if (view_.rooms().shows(room)) {

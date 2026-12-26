@@ -16,7 +16,6 @@ namespace stageforge {
 
 struct EditedFile {
     GameFile file;
-    // Nothing when the file is the game's own again.
     std::optional<stagekit::Bytes> data;
 };
 

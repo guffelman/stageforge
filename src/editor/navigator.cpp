@@ -16,7 +16,9 @@ using stagekit::Vec3;
 
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kEyeHeight = 400;
+constexpr float kStandBefore = 110;
 constexpr float kStartPitch = -0.2F;
+constexpr float kLookAhead = 1000;
 
 float yawRadians(const Object& object) { return yawDegrees(object) * kPi / 180; }
 
@@ -71,6 +73,21 @@ void Navigator::goTo(const StageView& view) {
     view_.setLayer(view.layer);
     camera_.place(view.eye, view.yaw, view.pitch);
     hour_ = view.hour;
+}
+
+void Navigator::look(const stagekit::CameraView& view) {
+    camera_.aim(view.eye, view.target);
+    camera_.setLens(view.fov);
+    if (!view_.rooms().current()) {
+        camera_.move(view_.rooms().shift(std::nullopt));
+    }
+}
+
+stagekit::CameraView Navigator::seen() const {
+    const StageView from = stageView();
+    Camera camera;
+    camera.place(from.eye, from.yaw, from.pitch);
+    return {from.eye, from.eye + camera.forward() * kLookAhead, camera_.lens()};
 }
 
 StageView Navigator::stageView() const {
@@ -134,22 +151,50 @@ void Navigator::frameSelected() {
     }
 }
 
-StartPoint Navigator::startPoint(const StageView& from) const {
+StartPoint Navigator::inFrontOf(const Object& object, const StageView& from) const {
+    const float yaw = yawRadians(object);
+    const Vec3 front{std::sin(yaw), 0, std::cos(yaw)};
+    return {.room = view_.roomOf(object).value_or(0),
+            .layer = from.layer.value_or(0),
+            .position = object.position + front * kStandBefore,
+            .facing = front * -1.0F,
+            .hour = from.hour,
+            .bits = {}};
+}
+
+std::optional<StartPoint> Navigator::standing(const Ray& ray, const Vec3& forward) const {
+    const auto ground = picker_.ground(ray);
+    if (!ground) {
+        return std::nullopt;
+    }
+    const stagekit::Matrix inside = view_.rooms().shift(ground->room).inverse();
+    const Vec3 ahead = inside.direction(forward);
     StartPoint out;
-    out.layer = from.layer.value_or(0);
-    out.hour = from.hour;
+    out.room = ground->room;
+    out.position = inside.point(ray.at(ground->distance));
+    out.facing = stagekit::normalized(Vec3{ahead.x, 0, ahead.z});
+    return out;
+}
+
+StartPoint Navigator::spotAhead() const {
+    const auto spot = standing(camera_.ray(0, 0, 1), camera_.forward());
+    if (!spot) {
+        stagekit::fail("look at some ground first, Link goes to the middle of the view");
+    }
+    return *spot;
+}
+
+StartPoint Navigator::startPoint(const StageView& from) const {
     Camera camera;
     camera.place(from.eye, from.yaw, from.pitch);
     if (!from.room) {
         camera.move(view_.rooms().shift(std::nullopt));
     }
-    const Ray down{camera.eye(), {0, -1, 0}};
-    if (const auto below = picker_.ground(down)) {
-        out.room = below->room;
-        const stagekit::Matrix inside = view_.rooms().shift(below->room).inverse();
-        out.position = inside.point(down.at(below->distance));
-        const Vec3 forward = inside.direction(camera.forward());
-        out.facing = stagekit::normalized(Vec3{forward.x, 0, forward.z});
+    StartPoint out;
+    if (const auto below = standing({camera.eye(), {0, -1, 0}}, camera.forward())) {
+        out = *below;
+        out.layer = from.layer.value_or(0);
+        out.hour = from.hour;
         return out;
     }
     const Object* spawn =
@@ -157,6 +202,8 @@ StartPoint Navigator::startPoint(const StageView& from) const {
     if (spawn == nullptr) {
         stagekit::fail("fly over some ground first, that is where the game starts");
     }
+    out.layer = from.layer.value_or(0);
+    out.hour = from.hour;
     out.room = view_.roomOf(*spawn).value_or(arrivalRoom(*spawn));
     out.position = spawn->position;
     out.facing = {std::sin(yawRadians(*spawn)), 0, std::cos(yawRadians(*spawn))};

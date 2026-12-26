@@ -1,0 +1,80 @@
+#pragma once
+
+#include <array>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "assets/loader.hpp"
+#include "editor/cutscene_editor.hpp"
+#include "editor/item_shapes.hpp"
+#include "editor/model_editor.hpp"
+#include "editor/own_effects.hpp"
+#include "editor/part_editor.hpp"
+#include "editor/plugins.hpp"
+#include "editor/sound_editor.hpp"
+#include "editor/talk_editor.hpp"
+#include "editor/undo_log.hpp"
+#include "stagekit/framework/mod.hpp"
+
+namespace stageforge {
+
+struct ProjectEdits {
+    ModelEdits models;
+    SoundEdits sounds;
+    nlohmann::json talks;
+    std::map<std::string, nlohmann::json> parts;
+};
+
+[[nodiscard]] ProjectEdits readProjectEdits(const std::filesystem::path& root);
+
+class ProjectContents {
+public:
+    ProjectContents(Loader& loader, std::filesystem::path previews);
+    ProjectContents(const ProjectContents&) = delete;
+    ProjectContents& operator=(const ProjectContents&) = delete;
+
+    void setProject(const std::filesystem::path& root, ProjectEdits edits);
+    void track(UndoLog& log);
+    void save();
+    void watch(const std::filesystem::path& assets, const std::vector<std::string>& gameStages);
+    void addTo(stagekit::Mod& mod) const;
+    void addSceneParts(stagekit::Mod& mod) const;
+    void requireBuilt() const;
+    [[nodiscard]] bool ready() const;
+    [[nodiscard]] bool unsaved() const;
+
+    [[nodiscard]] ModelEditor& models() { return models_; }
+    [[nodiscard]] const ModelEditor& models() const { return models_; }
+    [[nodiscard]] SoundEditor& sounds() { return sounds_; }
+    [[nodiscard]] const SoundEditor& sounds() const { return sounds_; }
+    [[nodiscard]] TalkEditor& talks() { return talks_; }
+    [[nodiscard]] PartEditor& menu() { return menu_; }
+    [[nodiscard]] PartEditor& items() { return items_; }
+    [[nodiscard]] PartEditor& missions() { return missions_; }
+    [[nodiscard]] CutsceneEditor& cutscenes() { return cutscenes_; }
+    [[nodiscard]] OwnEffects& effects() { return effects_; }
+    [[nodiscard]] const OwnEffects& effects() const { return effects_; }
+    [[nodiscard]] Plugins& plugins() { return plugins_; }
+    [[nodiscard]] ItemShapes& itemShapes() { return shapes_; }
+
+private:
+    ModelEditor models_;
+    SoundEditor sounds_;
+    TalkEditor talks_;
+    PartEditor menu_{menuPart()};
+    PartEditor items_{itemsPart()};
+    PartEditor missions_{missionsPart()};
+    CutsceneEditor cutscenes_;
+    OwnEffects effects_;
+    Plugins plugins_{items_, sounds_};
+    ItemShapes shapes_;
+    struct TitledPart {
+        std::string title;
+        PartEditor* editor;
+    };
+    std::array<TitledPart, 6> parts_;
+};
+
+}  // namespace stageforge

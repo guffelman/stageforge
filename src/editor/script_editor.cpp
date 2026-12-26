@@ -21,11 +21,13 @@ void ScriptEditor::open(OpenScript script) {
 void ScriptEditor::close() {
     script_.reset();
     ++revision_;
+    ++edits_;
 }
 
 void ScriptEditor::edit(std::string text) {
     if (script_) {
         script_->text = std::move(text);
+        ++edits_;
     }
 }
 
@@ -59,6 +61,7 @@ void ScriptEditor::read() {
     script_->text = script_->saved;
     script_->changed = fileTime(script_->file);
     ++revision_;
+    ++edits_;
 }
 
 }  // namespace stageforge

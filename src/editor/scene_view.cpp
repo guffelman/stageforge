@@ -29,7 +29,10 @@ void SceneView::reset() {
     plants_ = {};
     pieceRoom_.reset();
     asset_ = false;
+    baked_ = false;
+    probes_ = {};
     hidden_.clear();
+    standIns_.clear();
     clearPoses();
     rooms_ = Rooms(scene_);
     setLayer(scene_.firstLayer());
@@ -99,7 +102,37 @@ const Lighting& SceneView::lighting() const {
         light_ = light;
         lighting_ = light ? Lighting(light->day) : Lighting(scene_, layer_.value_or(0));
     }
+    const stagekit::LiveLight live = light ? light->live() : stagekit::LiveLight{};
+    lighting_.setLamps(lamps(), {.actors = live.lamps, .ground = 1, .live = live});
     return lighting_;
+}
+
+std::vector<stagekit::Lamp> SceneView::lamps() const {
+    std::vector<stagekit::Lamp> out;
+    for (const Object& object : std::views::values(scene_.objects())) {
+        if (hidden_.contains(object.id)) {
+            continue;
+        }
+        if (object.lamp) {
+            out.push_back(lampOf(object));
+            continue;
+        }
+        std::ranges::copy(modelLamps(object), std::back_inserter(out));
+    }
+    return out;
+}
+
+std::vector<stagekit::Lamp> SceneView::modelLamps(const Object& object) const {
+    const auto placed = object.isModel() ? findModel(object) : std::nullopt;
+    if (!placed || !placed->model->custom) {
+        return {};
+    }
+    return lampsOf(*placed->model->custom, object);
+}
+
+bool SceneView::burns(const Object& object) const {
+    return std::ranges::any_of(modelLamps(object),
+                               [](const stagekit::Lamp& lamp) { return lamp.flame > 0; });
 }
 
 std::optional<unsigned> SceneView::roomOf(const Object& object) const {
@@ -152,7 +185,7 @@ std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
 
 std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object) const {
     if (object.isModel()) {
-        const auto found = models_.find(modelKey(object.model));
+        const auto found = models_.find(modelKey(object));
         if (found == models_.end()) {
             return std::nullopt;
         }
@@ -175,6 +208,11 @@ std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
 }
 
+const SceneView::StandIn* SceneView::standIn(ObjectId id) const {
+    const auto found = standIns_.find(id);
+    return found != standIns_.end() ? &found->second : nullptr;
+}
+
 const SceneView::Pose* SceneView::pose(ObjectId id) const {
     const auto found = poses_.find(id);
     const bool ready =
@@ -195,11 +233,16 @@ const PlantGroup& SceneView::plants(const Object& object) const {
     return plants_.get(object, lightRoom(object));
 }
 
+Vec3 SceneView::placeOf(const Object& object) const {
+    const Pose* const look = object.isCreature() ? pose(object.id) : nullptr;
+    return look != nullptr ? look->heard->models.front().origin : object.position;
+}
+
 SceneView::Box SceneView::boundingBox(const Object& object) const {
     if (const auto area = areaBox(object)) {
         return *area;
     }
-    if (object.isPathPoint()) {
+    if (object.isPathPoint() || object.isLamp()) {
         return {object.position, {kPointHalf, kPointHalf, kPointHalf}};
     }
     if (showsPlants(object)) {
@@ -215,7 +258,7 @@ SceneView::Box SceneView::boundingBox(const Object& object) const {
     const Vec3 scale = placed->scale;
     const Vec3 half = bounds.size() * 0.5F;
     const stagekit::Placement turn{{}, {0, yawDegrees(object), 0}, scale};
-    return {object.position + turn.matrix().direction(bounds.center()),
+    return {placeOf(object) + turn.matrix().direction(bounds.center()),
             {std::fmax(half.x * scale.x, kMinHalf), std::fmax(half.y * scale.y, kMinHalf),
              std::fmax(half.z * scale.z, kMinHalf)}};
 }

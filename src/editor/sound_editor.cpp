@@ -8,6 +8,7 @@
 #include "editor/asset_copy.hpp"
 #include "editor/project_files.hpp"
 #include "stagekit/utility/error.hpp"
+#include "utility/safe_path.hpp"
 
 namespace stageforge {
 namespace {
@@ -15,6 +16,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view kFolder = "sounds";
+constexpr std::string_view kUnnamed = "sound";
 
 }  // namespace
 
@@ -25,8 +27,8 @@ void SoundEditor::setProject(const fs::path& root, SoundEdits edits) {
     edits_ = std::move(edits);
     saved_ = edits_;
     close();
-    if (loader_.hasGame()) {
-        for (const auto& [name, edit] : edits_) {
+    for (const auto& [name, edit] : edits_) {
+        if (loader_.hasGame() || !isMusic(name)) {
             make(name);
         }
     }
@@ -64,9 +66,7 @@ void SoundEditor::close() {
 
 void SoundEditor::make(const std::string& name) {
     const std::optional<SoundEdit> edit = editFor(name);
-    loader_.askForProject("sounds of the game", [name, edit, root = root_](const GameWork& work) {
-        work.announce(makeSound(work.game.disc(), name, edit, root));
-    });
+    loader_.makeSound(name, edit, root_);
     watched_.erase(name);
     if (edit && !edit->source.empty()) {
         watched_[name] = fileTime(root_ / edit->source);
@@ -117,13 +117,31 @@ void SoundEditor::setEdit(const SoundEdit& edit) {
 
 void SoundEditor::load(const fs::path& from) {
     requireShown();
+    const SoundEdit before = current();
+    change(opened_,
+           {.source = keep(opened_, from), .volume = before.volume, .loops = before.loops});
+}
+
+void SoundEditor::add(const fs::path& from) {
+    const std::string plain = plainName(from.stem().string(), kUnnamed);
+    std::string name = std::format("{}{}", kOwnSounds, plain);
+    for (int next = 2; edits_.contains(name); ++next) {
+        name = std::format("{}{}_{}", kOwnSounds, plain, next);
+    }
+    change(name, {.source = keep(name, from)});
+    open(name);
+}
+
+void SoundEditor::adopt(const std::string& name, SoundEdit edit, const fs::path& from) {
+    edit.source = keep(name, from);
+    change(name, edit);
+}
+
+std::string SoundEditor::keep(const std::string& name, const fs::path& from) const {
     if (kindOfFile(from) != AssetKind::Sound) {
         stagekit::fail("{} is not a .wav, .mp3 or .flac file", from.filename().string());
     }
-    const std::string source =
-        copyIn(root_, std::format("{}/{}/{}", kFolder, opened_, from.stem().string()), from);
-    const SoundEdit before = current();
-    change(opened_, {.source = source, .volume = before.volume, .loops = before.loops});
+    return copyIn(root_, std::format("{}/{}/{}", kFolder, name, from.stem().string()), from);
 }
 
 void SoundEditor::useSource(const SoundCopied& copied) {
@@ -140,6 +158,9 @@ std::optional<fs::path> SoundEditor::exportSource() {
     SoundEdit edit = current();
     if (!edit.source.empty()) {
         return root_ / edit.source;
+    }
+    if (!isMusic(opened_)) {
+        stagekit::fail("load a sound file first");
     }
     edit.source = std::format("{}/{}.wav", kFolder, opened_);
     if (fs::exists(root_ / edit.source)) {
@@ -158,7 +179,31 @@ void SoundEditor::restore() {
     requireShown();
     edits_.erase(opened_);
     built_.erase(opened_);
+    if (opened_.starts_with(kOwnSounds)) {
+        close();
+        return;
+    }
     make(opened_);
+    ++revision_;
+}
+
+void SoundEditor::setEdits(SoundEdits edits) {
+    const SoundEdits before = std::exchange(edits_, std::move(edits));
+    std::erase_if(built_, [&](const auto& entry) {
+        const auto old = before.find(entry.first);
+        return old == before.end() || editFor(entry.first) != old->second;
+    });
+    std::erase_if(watched_, [&](const auto& entry) { return !edits_.contains(entry.first); });
+    for (const auto& [name, edit] : edits_) {
+        if (!built_.contains(name)) {
+            make(name);
+        }
+    }
+    if (opened_.starts_with(kOwnSounds) && !edits_.contains(opened_)) {
+        close();
+    } else if (isOpen()) {
+        make(opened_);
+    }
     ++revision_;
 }
 
@@ -176,14 +221,19 @@ void SoundEditor::requireBuilt() const {
     }
 }
 
-std::map<std::string, stagekit::Bytes> SoundEditor::files() const {
-    std::map<std::string, stagekit::Bytes> out;
+void SoundEditor::addTo(stagekit::Mod& mod) const {
     for (const auto& [name, data] : built_) {
-        if (data) {
-            out[musicPath(name).substr(1)] = *data;
+        if (!data) {
+            continue;
+        }
+        if (const auto number = gameSoundOf(name)) {
+            mod.gameSounds[*number] = *data;
+        } else if (isMusic(name)) {
+            mod.sounds[musicPath(name).substr(1)] = *data;
+        } else {
+            mod.ownSounds[name.substr(kOwnSounds.size())] = *data;
         }
     }
-    return out;
 }
 
 }  // namespace stageforge

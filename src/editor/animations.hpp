@@ -39,6 +39,7 @@ public:
     void makeDefault(const std::string& key);
     void restore(const std::string& key);
     void restoreDefault(const std::string& key);
+    void setSwaps(Swaps swaps);
     [[nodiscard]] std::optional<std::filesystem::path> edit(const std::string& key);
     void watch();
 

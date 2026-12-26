@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include "assets/sky_models.hpp"
@@ -22,6 +23,7 @@ public:
                                                         const std::string& name);
 
 private:
+    std::mutex mutex_;
     std::map<std::filesystem::path, std::shared_ptr<const CustomSky>> skies_;
 };
 

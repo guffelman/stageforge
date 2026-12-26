@@ -44,8 +44,10 @@ AddedModels buildAdded(const std::filesystem::path& folder, const std::vector<Ob
     for (const Object& object : objects) {
         try {
             const auto model = cache.load(folder, object);
-            placeModel(*model, object, twinOf(out, rooms.at(object.file).value_or(0), used));
-            out.models[modelKey(object.model)] = model;
+            if (!object.isCreature()) {
+                placeModel(*model, object, twinOf(out, rooms.at(object.file).value_or(0), used));
+            }
+            out.models[modelKey(object)] = model;
         } catch (const std::exception& error) {
             out.problems.push_back(object.name + ": " + error.what());
         }

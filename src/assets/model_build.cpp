@@ -66,7 +66,6 @@ void change(stagekit::Material& material, const MaterialEdit& edit) {
     setLook(material, look);
 }
 
-// Pictures the game keeps outside the model stay outside unless they were changed.
 void leaveOutside(Model& model, const Model& original, const Model& complete) {
     for (std::size_t index = 0; index < original.textures.size(); ++index) {
         if (model.textures.at(index) == complete.textures[index]) {

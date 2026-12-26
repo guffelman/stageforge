@@ -109,7 +109,7 @@ void LandTool::work(float seconds) {
     Object after = *object;
     after.land = std::make_shared<const Land>(std::move(land));
     document_.preview({after});
-    loader_.draftModel(document_.folder(), after);
+    loader_.draftModels(document_.folder(), {after});
 }
 
 std::vector<Instance> LandTool::instances() const {

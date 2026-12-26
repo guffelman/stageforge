@@ -1,15 +1,16 @@
 #include "assets/stage_file.hpp"
 
 #include <algorithm>
+#include <map>
 #include <nlohmann/json.hpp>
 
 #include "assets/land_file.hpp"
 #include "scene/light_json.hpp"
+#include "scene/saved_object.hpp"
 #include "stagekit/stage/stage.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "utility/json_numbers.hpp"
-#include "utility/safe_path.hpp"
 
 namespace stageforge {
 namespace {
@@ -20,6 +21,9 @@ namespace fs = std::filesystem;
 constexpr std::string_view kSettings = "models.json";
 constexpr std::string_view kAdded = "added_models.json";
 constexpr const char* kLight = "light";
+constexpr const char* kLamps = "lamps";
+constexpr const char* kSaveSlot = "saveSlot";
+constexpr const char* kInRoom = "inRoom";
 
 json readSettings(const fs::path& folder) {
     return json::parse(stagekit::readText(folder / kSettings));
@@ -29,33 +33,24 @@ void writeSettings(const fs::path& folder, const json& settings) {
     stagekit::replaceText(folder / kSettings, settings.dump(2) + "\n");
 }
 
-Object readModel(const fs::path& folder, const json& in) {
-    const json& file = in.is_string() ? in : in.at("file");
-    Object out;
-    out.tag = kModelList;
-    out.file = kRoomFile;
-    out.model = localPath(file.get<std::string>());
-    out.name = fs::path(out.model).stem().string();
-    if (in.is_object()) {
-        out.name = in.value("name", out.name);
-        out.position = readVec3(in.at("position"));
-        out.angle = readAngle(in.at("angle"));
-        out.scale = readVec3(in.at("scale"));
-        out.use = readUse(in.value("use", nameOf(ModelUse::Solid)));
+unsigned freeSaveSlot(const fs::path& folder) {
+    std::map<unsigned, int> uses;
+    for (const std::string& stage : customStages(folder.parent_path())) {
+        if (stage != folder.filename()) {
+            ++uses[saveSlot(folder.parent_path() / stage)];
+        }
     }
+    return *std::ranges::min_element(stagekit::kFreeSaveSlots, {},
+                                     [&](unsigned slot) { return uses[slot]; });
+}
+
+Object readOwnModel(const fs::path& folder, const json& in) {
+    Object out = readModel(in);
+    out.file = kRoomFile;
     if (fs::path(out.model).extension() == kLandExtension) {
         out.land = std::make_shared<const Land>(readLand(stagekit::safePath(folder, out.model)));
     }
     return out;
-}
-
-json toJson(const Object& object) {
-    return {{"file", object.model},
-            {"name", object.name},
-            {"use", nameOf(object.use)},
-            {"position", {object.position.x, object.position.y, object.position.z}},
-            {"angle", object.angle},
-            {"scale", {object.scale.x, object.scale.y, object.scale.z}}};
 }
 
 void writeLandOf(const fs::path& folder, const Object& object) {
@@ -87,11 +82,10 @@ void createStage(const fs::path& folder, const fs::path& paints, const StageLigh
         stagekit::fail("{} already exists", folder.string());
     }
     const std::string name = folder.filename().string();
-    // Refuses a name the game cannot load.
     (void)stagekit::Stage(name, name);
     fs::create_directories(folder / "models");
     fs::copy_file(paints, folder / kPaintsFile);
-    writeSettings(folder, {{"title", name}});
+    writeSettings(folder, {{"title", name}, {kSaveSlot, freeSaveSlot(folder)}});
     Object land = newLand();
     land.model = freeLandFile({}, {});
     writeOwnObjects(folder, {land, newLight(light)});
@@ -101,11 +95,19 @@ std::string stageTitle(const fs::path& folder) {
     return readSettings(folder).value("title", folder.filename().string());
 }
 
+unsigned saveSlot(const fs::path& folder) {
+    return readSettings(folder).value(kSaveSlot, stagekit::StageSettings{}.saveSlot);
+}
+
 std::vector<Object> readOwnObjects(const fs::path& folder) {
     const json settings = readSettings(folder);
     std::vector<Object> out;
     for (const json& model : settings.at("models")) {
-        out.push_back(readModel(folder, model));
+        out.push_back(readOwnModel(folder, model));
+    }
+    for (const json& lamp : settings.value(kLamps, json::array())) {
+        out.push_back(readLampObject(lamp));
+        out.back().file = kRoomFile;
     }
     if (settings.contains(kLight)) {
         out.push_back(newLight(readLight(settings.at(kLight))));
@@ -116,17 +118,42 @@ std::vector<Object> readOwnObjects(const fs::path& folder) {
 void writeOwnObjects(const fs::path& folder, const std::vector<Object>& objects) {
     json settings = readSettings(folder);
     json list = json::array();
+    json lamps = json::array();
     settings.erase(kLight);
+    if (!settings.contains(kSaveSlot)) {
+        settings[kSaveSlot] = freeSaveSlot(folder);
+    }
     for (const Object& object : objects) {
         if (object.light) {
             settings[kLight] = lightToJson(*object.light);
             continue;
         }
+        if (object.lamp) {
+            lamps.push_back(lampObjectToJson(object));
+            continue;
+        }
         writeLandOf(folder, object);
-        list.push_back(toJson(object));
+        list.push_back(modelToJson(object));
     }
     settings["models"] = std::move(list);
+    settings[kLamps] = std::move(lamps);
     writeSettings(folder, settings);
+}
+
+std::vector<Object> readCreatures(const fs::path& folder) {
+    json models = json::array();
+    if (isCustomStage(folder)) {
+        models = readSettings(folder).at("models");
+    } else if (fs::exists(folder / kAdded)) {
+        models = json::parse(stagekit::readText(folder / kAdded));
+    }
+    std::vector<Object> out;
+    for (const json& in : models) {
+        if (Object model = readModel(in); model.isCreature()) {
+            out.push_back(std::move(model));
+        }
+    }
+    return out;
 }
 
 std::vector<Object> readAddedModels(const fs::path& folder, const Scene& scene) {
@@ -135,12 +162,12 @@ std::vector<Object> readAddedModels(const fs::path& folder, const Scene& scene) 
         return out;
     }
     for (const json& in : json::parse(stagekit::readText(folder / kAdded))) {
-        const auto room = checkedNumber<unsigned>(in.at("room"));
+        const auto room = checkedNumber<unsigned>(in.at(kInRoom));
         const auto file = std::ranges::find(scene.files(), std::optional(room), &LayoutFile::room);
         if (file == scene.files().end()) {
             stagekit::fail("a model was added to room {}, which this stage does not have", room);
         }
-        Object& model = out.emplace_back(readModel(folder, in));
+        Object& model = out.emplace_back(readOwnModel(folder, in));
         model.file = static_cast<std::size_t>(file - scene.files().begin());
     }
     return out;
@@ -155,8 +182,8 @@ void writeAddedModels(const fs::path& folder, const std::vector<Object>& objects
     json list = json::array();
     for (const Object& object : objects) {
         writeLandOf(folder, object);
-        list.push_back(toJson(object));
-        list.back()["room"] = scene.files().at(object.file).room.value_or(0);
+        list.push_back(modelToJson(object));
+        list.back()[kInRoom] = scene.files().at(object.file).room.value_or(0);
     }
     stagekit::replaceText(folder / kAdded, list.dump(2) + "\n");
 }

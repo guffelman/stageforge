@@ -31,12 +31,14 @@ public:
     [[nodiscard]] const std::optional<OpenScript>& script() const { return script_; }
     [[nodiscard]] bool unsaved() const { return script_ && script_->text != script_->saved; }
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] unsigned edits() const { return edits_; }
 
 private:
     void read();
 
     std::optional<OpenScript> script_;
     unsigned revision_ = 0;
+    unsigned edits_ = 0;
 };
 
 }  // namespace stageforge

@@ -1,0 +1,153 @@
+#include "editor/plugins.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include <utility>
+
+#include "editor/plugin_items.hpp"
+#include "editor/plugin_sounds.hpp"
+#include "scene/scripts.hpp"
+#include "stagekit/framework/creatures.hpp"
+#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+#include "stagekit/utility/process.hpp"
+#include "utility/option_value.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+constexpr std::string_view kDownload = ".download";
+
+void checkPlugins(const json& held) {
+    for (const json& plugin : held) {
+        static_cast<void>(plugin.at("name").get<std::string>());
+        static_cast<void>(plugin.at("on").get<bool>());
+        for (const json& value : plugin.at("values")) {
+            static_cast<void>(readOptionValue(value));
+        }
+    }
+}
+
+stagekit::ScriptValues readValues(const json& in) {
+    stagekit::ScriptValues out;
+    for (const auto& [name, value] : in.items()) {
+        out[name] = readOptionValue(value);
+    }
+    return out;
+}
+
+fs::path clone(const std::string& address, const fs::path& target) {
+    fs::remove_all(target);
+    fs::create_directories(target.parent_path());
+    const int code =
+        stagekit::run({.program = "git",
+                       .arguments = {"clone", "--depth", "1", "--", address, target.string()},
+                       .folder = target.parent_path(),
+                       .output = {},
+                       .environment = {{"GIT_TERMINAL_PROMPT", "0"}}});
+    if (code != 0) {
+        stagekit::fail("git could not download {}", address);
+    }
+    return target;
+}
+
+}  // namespace
+
+const ProjectPart& pluginsPart() {
+    static const ProjectPart plugins{"plugins", json::array(), checkPlugins,
+                                     [](const json& held) { return held.empty(); }};
+    return plugins;
+}
+
+void Plugins::install(const fs::path& from) {
+    const stagekit::Plugin plugin = stagekit::readPlugin(from);
+    const fs::path folder = pluginFolder(root_, plugin.name);
+    if (!fs::exists(folder) || !fs::equivalent(from, folder)) {
+        fs::remove_all(folder);
+        fs::create_directories(folder.parent_path());
+        fs::copy(from, folder, fs::copy_options::recursive);
+        fs::remove_all(folder / ".git");
+    }
+    json held = part_.held();
+    const auto same = [&](const json& one) { return one.at("name") == plugin.name; };
+    if (std::ranges::none_of(held, same)) {
+        held.push_back({{"name", plugin.name}, {"on", true}, {"values", json::object()}});
+    }
+    part_.edit(std::move(held));
+    addPluginItems(folder, root_, items_);
+    addPluginSounds(folder, sounds_);
+}
+
+void Plugins::download(const std::string& address) {
+    if (download_.valid()) {
+        stagekit::fail("another plugin is still on its way");
+    }
+    download_ = std::async(std::launch::async, clone, address, pluginFolder(root_, kDownload));
+}
+
+void Plugins::watch() {
+    if (!download_.valid() ||
+        download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return;
+    }
+    const fs::path folder = download_.get();
+    install(folder);
+    fs::remove_all(folder);
+}
+
+void Plugins::remove(const std::string& name) {
+    json held = part_.held();
+    std::erase_if(held.get_ref<json::array_t&>(),
+                  [&](const json& one) { return one.at("name") == name; });
+    part_.edit(std::move(held));
+}
+
+void Plugins::addRigs(const std::string& plugin, stagekit::Mod& mod) const {
+    const fs::path folder = pluginFolder(root_, plugin);
+    if (!fs::is_directory(folder / kRigs)) {
+        return;
+    }
+    for (const auto& entry : fs::directory_iterator(folder / kRigs)) {
+        const std::string model = (fs::path(kRigs) / entry.path().filename()).generic_string();
+        const std::string name = std::format("{}/{}", plugin, entry.path().stem().string());
+        mod.rigs[name] = stagekit::creatureArchive(model);
+        mod.overrides.merge(rigs_.load(folder, model));
+    }
+}
+
+void Plugins::addTo(stagekit::Mod& mod) const {
+    for (const json& plugin : part_.held()) {
+        if (!plugin.at("on").get<bool>()) {
+            continue;
+        }
+        const auto name = plugin.at("name").get<std::string>();
+        const fs::path folder = pluginFolder(root_, name);
+        const fs::path script = scriptFile(folder, stagekit::kSystemScript);
+        if (fs::is_regular_file(script)) {
+            mod.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
+        }
+        for (const auto& [use, text] : readScripts(folder / kItemUses)) {
+            mod.itemUses[std::format("{}/{}", name, use)] = text;
+        }
+        addRigs(name, mod);
+    }
+}
+
+std::vector<InstalledPlugin> Plugins::list() const {
+    std::vector<InstalledPlugin> out;
+    for (const json& plugin : part_.held()) {
+        const auto name = plugin.at("name").get<std::string>();
+        try {
+            out.push_back({stagekit::readPlugin(pluginFolder(root_, name)), ""});
+        } catch (const stagekit::Error& error) {
+            out.push_back({{.name = name, .title = name}, error.what()});
+        }
+    }
+    return out;
+}
+
+}  // namespace stageforge

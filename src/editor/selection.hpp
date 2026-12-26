@@ -23,9 +23,7 @@ public:
 
     [[nodiscard]] const std::set<ObjectId>& ids() const { return ids_; }
     [[nodiscard]] std::optional<ObjectId> id() const { return last_; }
-    // The last one selected, or any other when undo took that one away.
     [[nodiscard]] const Object* object() const;
-    // All of them, starting with object().
     [[nodiscard]] std::vector<const Object*> objects() const;
     [[nodiscard]] const Object* only() const;
     [[nodiscard]] const ActorModel* model() const;

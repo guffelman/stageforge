@@ -9,6 +9,7 @@
 #include "assets/stage_file.hpp"
 #include "scene/game_stage.hpp"
 #include "scene/stage_edits.hpp"
+#include "stagekit/import/blender.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {
@@ -65,10 +66,33 @@ void Loader::buildAdded(const fs::path& folder, std::vector<Object> models, Room
         });
 }
 
-void Loader::draftModel(const fs::path& folder, const Object& object) {
-    queue_.setDraft([this, folder, object](unsigned request) {
-        queue_.send(request, ModelBuilt{cache_.models.load(folder, object)});
+void Loader::draftModels(const fs::path& folder, std::vector<Object> objects) {
+    queue_.setDraft([this, folder, objects = std::move(objects)](unsigned request) {
+        for (const Object& object : objects) {
+            queue_.send(request, ModelBuilt{cache_.models.load(folder, object)});
+        }
     });
+}
+
+void Loader::openOwnBlend(const fs::path& folder, Surroundings around) {
+    queue_.addQuery([this, folder, around = std::move(around)](unsigned request) {
+        const Object& object = around.center;
+        const std::string model = ownBlend(folder, object.model, cache_.models);
+        const fs::path file = folder / model;
+        attempt(request, "The room around it", [&] { showAround(folder, around, file); });
+        queue_.send(request, OwnBlendReady{object.id, model, file});
+    });
+}
+
+void Loader::showAround(const fs::path& folder, const Surroundings& around, const fs::path& blend) {
+    std::vector<stagekit::PlacedModel> models = modelsAround(folder, around, cache_.models);
+    if (game_ && around.room && !stage_.empty()) {
+        const stagekit::Matrix seen = around.center.placement().matrix().inverse();
+        for (auto& [name, model] : game_->room(stage_, *around.room).models) {
+            models.push_back({std::move(model), seen});
+        }
+    }
+    stagekit::showAround(blend, models);
 }
 
 void Loader::requestModels(const std::vector<Object>& objects) {
@@ -81,6 +105,28 @@ void Loader::requestModels(const std::vector<Object>& objects) {
             queue_.addModel([this, model](unsigned request) { loadModel(*model, request); });
         }
     }
+}
+
+void Loader::setOwnFiles(const fs::path& folder) {
+    if (hasGame_) {
+        ask("models of the mod", [folder](const GameWork& work) { work.game.setOwnFiles(folder); });
+    }
+}
+
+void Loader::requestBaked(const std::string& stage) {
+    ask("rooms with baked light", [stage](const GameWork& work) {
+        std::vector<stagekit::RoomAssets> rooms;
+        for (unsigned room = 0; work.game.hasRoom(stage, room); ++room) {
+            rooms.push_back(work.game.room(stage, room));
+        }
+        const std::string home = stagekit::roomArchive(stage, 0);
+        const stagekit::Bytes* probes =
+            rooms.empty() ? nullptr : work.game.archive(home).find(stagekit::kProbesFile);
+        if (probes != nullptr) {
+            work.send(ProbesRead{stagekit::ProbeGrid::read(*probes)});
+        }
+        work.send(bakedData(std::move(rooms)));
+    });
 }
 
 void Loader::requestFile(const std::string& key, const std::string& archive, std::size_t entry) {
@@ -107,6 +153,32 @@ void Loader::setEdits(const fs::path& root, const ModelEdits& edits) {
 void Loader::setPacks(std::vector<fs::path> folders) {
     packs_.set(std::move(folders));
     queue_.addQuery([](unsigned) {});
+}
+
+void Loader::makeLooks(std::string items, const fs::path& assets, unsigned made) {
+    queue_.addProjectWork([this, items = std::move(items), assets, made](unsigned request) {
+        LooksMade out{.request = made};
+        try {
+            out.looks = stagekit::itemLooks(items, assets);
+        } catch (const std::exception& error) {
+            out.problem = error.what();
+            queue_.send(request, LoadFailed{out.problem});
+        }
+        queue_.announce(std::move(out));
+    });
+}
+
+void Loader::makeSound(const std::string& name, const std::optional<SoundEdit>& edit,
+                       const fs::path& root) {
+    if (isMusic(name)) {
+        askForProject("sounds of the game", [name, edit, root](const GameWork& work) {
+            work.announce(makeMusic(work.game.disc(), name, edit, root));
+        });
+        return;
+    }
+    queue_.addProjectWork([this, name, edit, root](unsigned) {
+        queue_.announce(stageforge::makeSound(name, edit, root));
+    });
 }
 
 void Loader::copyPack(const fs::path& root, const fs::path& from) {
@@ -361,6 +433,11 @@ void Loader::listAssets() {
     }
 }
 
+void Loader::readEffects() {
+    queue_.announce(EffectsRead{std::make_shared<const stagekit::ParticleFiles>(
+        stagekit::readParticleFiles(game_->disc()))});
+}
+
 void Loader::openDisc(const fs::path& disc) {
     if (hasGame_) {
         try {
@@ -368,6 +445,7 @@ void Loader::openDisc(const fs::path& disc) {
             pieces_ = std::make_unique<PieceSource>(*game_);
             queue_.announce(StageList{stageNames(game_->disc())});
             queue_.announce(SoundList{musicOf(game_->disc())});
+            readEffects();
             return;
         } catch (const std::exception& error) {
             hasGame_ = false;

@@ -42,7 +42,8 @@ public:
 private:
     [[nodiscard]] std::optional<Gizmo> gizmo() const;
     void pick(const Pointer& pointer);
-    void preview(std::vector<Object> objects);
+    [[nodiscard]] std::vector<Object> grabbed() const;
+    void preview(std::vector<Object> objects, bool fits);
     void moveObjects(const Drag& drag, const Pointer& pointer);
 
     Document& document_;

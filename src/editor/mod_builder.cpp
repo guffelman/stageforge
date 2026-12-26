@@ -5,6 +5,7 @@
 #include <set>
 #include <utility>
 
+#include "assets/creature_files.hpp"
 #include "assets/stage_file.hpp"
 #include "editor/project.hpp"
 #include "scene/stage_edits.hpp"
@@ -18,14 +19,13 @@ namespace fs = std::filesystem;
 
 constexpr std::string_view kBuilt = "built";
 constexpr std::string_view kDraft = "built.new";
-constexpr std::string_view kStageModOverrides = "assets/overrides";
 
 std::optional<fs::path> builtFolder(const fs::path& stage) {
     if (fs::is_directory(stage / kBuilt)) {
         return stage / kBuilt;
     }
     if (fs::is_directory(stage / kModFolder)) {
-        return stage / kModFolder / kStageModOverrides;
+        return stage / kModFolder / stagekit::kModOverrides;
     }
     return std::nullopt;
 }
@@ -59,7 +59,7 @@ std::map<std::string, std::string> readScripts(const fs::path& stage,
     }
     std::map<std::string, std::string> out;
     for (const std::string& name : names) {
-        const fs::path file = scriptFile(stage, name);
+        const fs::path file = placedScript(stage, name);
         if (!fs::is_regular_file(file)) {
             stagekit::fail("the script {} is missing", file.string());
         }
@@ -68,12 +68,26 @@ std::map<std::string, std::string> readScripts(const fs::path& stage,
     return out;
 }
 
+void useLight(stagekit::StageMod& out, const fs::path& folder) {
+    const std::vector<Object> objects = readOwnObjects(folder);
+    const auto light = std::ranges::find_if(objects, &Object::isLight);
+    if (light != objects.end()) {
+        out.look = light->light->screen;
+        out.music = light->light->music;
+        out.lampShare = light->light->live().lamps;
+    }
+}
+
 stagekit::StageMod readStage(const fs::path& folder) {
     stagekit::StageMod out;
     out.stage = folder.filename().string();
     out.isNew = isCustomStage(folder);
     out.title = out.isNew ? stageTitle(folder) : out.stage;
     out.overrides = readBuilt(folder);
+    if (out.isNew) {
+        useLight(out, folder);
+    }
+    out.creatures = placedCreatures(readCreatures(folder));
     placeScripts(out, folder, readScriptPlaces(folder / kStageEditsFile));
     return out;
 }
@@ -109,6 +123,8 @@ std::vector<std::string> exportedStages(const fs::path& root) {
     return out;
 }
 
+bool isBuilt(const fs::path& stage) { return builtFolder(stage).has_value(); }
+
 void writeBuilt(const fs::path& stage, const std::map<std::string, stagekit::Bytes>& files) {
     const fs::path draft = stage / kDraft;
     fs::remove_all(draft);
@@ -137,9 +153,8 @@ stagekit::Mod readMod(const Project& project) {
         }
         out.stages.push_back(readStage(project.folder(stage)));
     }
-    for (const std::string& actor : scriptsIn(project.root())) {
-        out.actorScripts[actor] = stagekit::readText(scriptFile(project.root(), actor));
-    }
+    out.actorScripts = readScripts(project.root());
+    out.itemUses = readScripts(project.root() / kItemUses);
     refuseClashes(out.stages);
     return out;
 }

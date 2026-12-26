@@ -32,8 +32,10 @@ struct SoundCopied {
 
 [[nodiscard]] std::vector<std::string> musicOf(const stagekit::Disc& disc);
 [[nodiscard]] std::string musicPath(const std::string& name);
-[[nodiscard]] SoundMade makeSound(stagekit::Disc& disc, const std::string& name,
+[[nodiscard]] SoundMade makeMusic(stagekit::Disc& disc, const std::string& name,
                                   const std::optional<SoundEdit>& edit,
+                                  const std::filesystem::path& root);
+[[nodiscard]] SoundMade makeSound(const std::string& name, const std::optional<SoundEdit>& edit,
                                   const std::filesystem::path& root);
 void writeMusic(stagekit::Disc& disc, const std::string& name, const std::filesystem::path& target);
 

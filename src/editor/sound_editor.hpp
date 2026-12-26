@@ -7,6 +7,7 @@
 #include <string>
 
 #include "assets/loader.hpp"
+#include "stagekit/framework/mod.hpp"
 #include "utility/file_time.hpp"
 
 namespace stageforge {
@@ -26,8 +27,11 @@ public:
 
     void setEdit(const SoundEdit& edit);
     void load(const std::filesystem::path& from);
+    void add(const std::filesystem::path& from);
+    void adopt(const std::string& name, SoundEdit edit, const std::filesystem::path& from);
     [[nodiscard]] std::optional<std::filesystem::path> exportSource();
     void restore();
+    void setEdits(SoundEdits edits);
 
     [[nodiscard]] bool isOpen() const { return !opened_.empty(); }
     [[nodiscard]] const SoundMade* shown() const { return shown_ ? &*shown_ : nullptr; }
@@ -36,7 +40,7 @@ public:
     [[nodiscard]] bool unsaved() const { return saved_ != edits_; }
     [[nodiscard]] bool ready() const;
     void requireBuilt() const;
-    [[nodiscard]] std::map<std::string, stagekit::Bytes> files() const;
+    void addTo(stagekit::Mod& mod) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
 
 private:
@@ -44,6 +48,8 @@ private:
     void requireShown() const;
     void change(const std::string& name, const SoundEdit& edit);
     void make(const std::string& name);
+    [[nodiscard]] std::string keep(const std::string& name,
+                                   const std::filesystem::path& from) const;
 
     Loader& loader_;
     std::filesystem::path root_;

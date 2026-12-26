@@ -35,12 +35,14 @@ GameFile gameFile(const std::string& path) {
 
 void addClips(stagekit::GameData& game, const std::string& archive, std::size_t joints,
               std::vector<ClipInfo>& out) {
-    for (const auto& [folder, files] : game.archive(archive).folders()) {
+    const stagekit::Archive& held = game.archive(archive);
+    for (const auto& [folder, files] : held.folders()) {
         for (const auto& [name, data] : files) {
             const stagekit::Reader in(data);
             if (in.hasMagic(kClipMagic) && in.at<std::uint16_t>(kJointsAt) == joints) {
                 out.push_back({{archive, folder + "/" + name},
-                               stagekit::JointAnimation::read(data).playback});
+                               stagekit::JointAnimation::read(data).playback,
+                               held.entryOf(name)});
             }
         }
     }

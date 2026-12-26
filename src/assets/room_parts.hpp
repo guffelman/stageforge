@@ -12,7 +12,6 @@
 
 namespace stageforge {
 
-// What a room draws, split where its triangles do not touch.
 class RoomParts {
 public:
     RoomParts(const stagekit::RoomAssets& assets, const stagekit::Placement& place);

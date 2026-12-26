@@ -19,10 +19,8 @@ inline constexpr std::uint32_t kNoSwap = 0b11100100;
 inline constexpr std::size_t kCloudShadowMatrix = 1;
 inline constexpr std::uint8_t kDepthAlways = 7;
 inline constexpr std::uint32_t kNoMatrix = 0xFF;
-// The first texture coordinate as it is, with no matrix.
 inline constexpr std::uint32_t kPlainTexGen = 1U | 4U << 8 | kNoMatrix << 16;
 
-// The colors a material takes from the room, by the MAxx in the names of the game's materials.
 enum class Effect : std::uint32_t {
     None = 0,
     MA01 = 1,

@@ -42,7 +42,6 @@ constexpr TextureData kWaterGrass{0x7E80, 32, 32, kRgb5a3, {1, 0}, 0x800};
 constexpr TextureData kPetals{0x9060, 64, 64, kCmpr, {2, 2}, 0x800};
 constexpr TextureData kTallPetals{0xA0A0, 64, 128, kCmpr, {2, 2}, 0x1000};
 
-// The plants have no files, their models are data inside the grass actor's program.
 constexpr std::array<PlantModel, 4> kModels{{
     {0x8B00, 0xCB, 0x8680, 0x8A40, 0x8A4C, 0x8A60, kBlade, true},
     {0x8CC0, 0xD4, 0x8680, 0x8A40, 0x8A4C, 0x8A60, kWaterGrass, true},
