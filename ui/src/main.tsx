@@ -18,6 +18,7 @@ import "./settings.css";
 import "./guide.css";
 import "./sound.css";
 import "./talk.css";
+import "luauflow/editor.css";
 import "./workspace.css";
 
 createRoot().render(<App />);

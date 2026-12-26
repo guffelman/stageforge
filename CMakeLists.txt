@@ -45,13 +45,14 @@ endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag)
 target_link_libraries(stageforge PRIVATE
-    stageforge_core creact::creact creact::stratus creact::module_browser_layout
+    stageforge_core luauflow creact::creact creact::stratus creact::module_browser_layout
     creact::module_svg_raster SDL3::SDL3 stratus::stratus nlohmann_json::nlohmann_json
     $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa;-framework Metal>")
 if(WIN32)
     get_directory_property(_slang_files DIRECTORY "${stratus_SOURCE_DIR}" DEFINITION STRATUS_SLANG_RUNTIME)
     add_custom_command(TARGET stageforge POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} "$<TARGET_FILE_DIR:stageforge>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} "$<TARGET_FILE:luauflow>"
+            "$<TARGET_FILE_DIR:stageforge>"
         VERBATIM)
 endif()
 foreach(_shape block doorway paints stone_room water)

@@ -16,7 +16,7 @@ show up while you're playing.
 - Write dialog, cutscenes and side missions
 - Add items, and a menu for your mod
 - Change the light, sky, effects, shaders, textures, music and sounds
-- Script anything else in Luau, with a console, a profiler and tests that run in the game
+- Script anything else in Luau, as code or as a flow of cards, with a console, a profiler and tests that run in the game
 - Turn on movement, combat, hair, weather and lighting that come built in
 - Add plugins from a folder or a Git repo
 

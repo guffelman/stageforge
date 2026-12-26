@@ -1,6 +1,9 @@
 #include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
+#include <memory>
+
+#include "luauflow/api.h"
 #include "scene/shaders.hpp"
 #include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/option_json.hpp"
@@ -36,6 +39,12 @@ json scriptMessage(const ScriptEditor& editor) {
               {"stage", script->stage},
               {"name", script->name},
               {"text", script->text}}}};
+}
+
+json flowMessage(const std::string& text) {
+    const std::unique_ptr<const char, decltype(&luauflow_free)> answer(
+        luauflow_read(text.data(), text.size()), &luauflow_free);
+    return {{"type", "flow"}, {"text", text}, {"answer", json::parse(answer.get())}};
 }
 
 }  // namespace
@@ -86,6 +95,9 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.commands.add("editScript", [&](const json& in) {
         document.script().edit(in.at("text").get<std::string>());
+    });
+    ui.commands.add("askFlow", [&](const json& in) {
+        ui.feed.send(flowMessage(in.at("text").get<std::string>()));
     });
     ui.commands.add("saveScript", [&](const json&) {
         document.script().save();

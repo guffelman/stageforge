@@ -7,7 +7,9 @@ foreach(_table ${_game_tables})
     cmake_path(GET _table FILENAME _name)
     configure_file("${_table}" "${_ui}/game/${_name}" COPYONLY)
 endforeach()
-file(GLOB_RECURSE _ui_sources CONFIGURE_DEPENDS "${_ui}/src/*" "${_ui}/game/*.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/*.json")
+luauflow_use_interface("${_ui}")
+file(GLOB_RECURSE _ui_sources CONFIGURE_DEPENDS "${_ui}/src/*" "${luauflow_SOURCE_DIR}/ui/src/*"
+    "${luauflow_SOURCE_DIR}/plugins/*" "${_ui}/game/*.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/*.json")
 
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ui.stamp"

@@ -1,6 +1,7 @@
 import {useBridge, useBridgeEvent} from "@getcreact/creact";
 import {useCallback, useEffect, useSyncExternalStore} from "react";
 
+import type {RawAnswer} from "luauflow/editor";
 import {openPanel, setFinding} from "./layouts";
 import {addLines, type ShownLine} from "./log";
 import {addProfile} from "./profile";
@@ -71,6 +72,7 @@ interface Latest {
   profiles: Profile[];
   scriptProblems: {problems: ScriptProblem[]};
   scriptHints: {hints: ScriptHint[]};
+  flow: {text: string; answer: RawAnswer | null};
   files: ProjectFiles;
   folder: string;
   flags: {flags: GameFlags | null};
@@ -126,6 +128,7 @@ let latest: Latest = {
   profiles: [],
   scriptProblems: {problems: []},
   scriptHints: {hints: []},
+  flow: {text: "", answer: null},
   files: {folders: [], assets: [], scripts: [], shaders: [], packs: [], prefabs: []},
   folder: "game/stages",
   flags: {flags: null},

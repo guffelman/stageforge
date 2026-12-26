@@ -1,3 +1,5 @@
+import type {RawAnswer} from "luauflow/editor";
+
 export type Triple = [number, number, number];
 export type Tool = "move" | "turn" | "scale";
 
@@ -702,6 +704,7 @@ export type Event =
   | {type: "script"; script: OpenScript | null}
   | {type: "scriptProblems"; problems: ScriptProblem[]}
   | {type: "scriptHints"; hints: ScriptHint[]}
+  | {type: "flow"; text: string; answer: RawAnswer}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
@@ -827,6 +830,7 @@ export type Command =
   | ({type: "openScript"} & ScriptFile)
   | {type: "newUse"; name: string; from: string}
   | {type: "editScript"; text: string}
+  | {type: "askFlow"; text: string}
   | {type: "askHints"; line: number; column: number}
   | {type: "newShader"; title: string; text: string}
   | {type: "addPack"}
