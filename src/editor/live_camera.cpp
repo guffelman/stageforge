@@ -15,12 +15,6 @@ constexpr float kBehind = 600;
 constexpr float kAbove = 350;
 constexpr float kPitch = -0.3F;
 constexpr float kLookAhead = 1000;
-constexpr float kLensDegrees = 67.38F;
-
-void lookFrom(Camera& camera, const Vec3& eye, const Vec3& target) {
-    const Vec3 ahead = stagekit::normalized(target - eye);
-    camera.place(eye, std::atan2(-ahead.x, -ahead.z), std::asin(std::clamp(ahead.y, -1.0F, 1.0F)));
-}
 
 }  // namespace
 
@@ -53,8 +47,7 @@ void LiveCamera::update() {
     if (mode_ == CameraMode::Follow) {
         follow(*game.player, shift);
     } else if (game.camera) {
-        lookFrom(navigator_.camera(), shift.point(game.camera->eye),
-                 shift.point(game.camera->target));
+        navigator_.camera().aim(shift.point(game.camera->eye), shift.point(game.camera->target));
     }
 }
 
@@ -65,7 +58,7 @@ void LiveCamera::steer() {
         const stagekit::Matrix inside =
             navigator_.shift(static_cast<unsigned>(std::max(0, link_.game().room))).inverse();
         link_.aimCamera(
-            stagekit::CameraPose{inside.point(camera.eye()), inside.point(target), kLensDegrees});
+            stagekit::CameraPose{inside.point(camera.eye()), inside.point(target), camera.lens()});
     }
 }
 

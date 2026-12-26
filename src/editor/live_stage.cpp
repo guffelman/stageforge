@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 #include "scene/angles.hpp"
+#include "scene/exits.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -31,9 +33,10 @@ bool canKeep(const Object* object) {
 
 bool isLivePoint(const Object& object) { return object.path && object.tag == kRoomPointList; }
 
-std::map<ObjectId, Object> withoutActors(std::map<ObjectId, Object> objects) {
-    std::erase_if(objects, [](const auto& item) {
-        return isActor(item.second) || item.second.name == kPlayerName || isLivePoint(item.second);
+std::map<ObjectId, Object> withoutActors(std::map<ObjectId, Object> objects, const Scene& scene) {
+    std::erase_if(objects, [&](const auto& item) {
+        return (isActor(item.second) && !leadsNowhere(item.second, scene)) ||
+               item.second.name == kPlayerName || isLivePoint(item.second);
     });
     return objects;
 }
@@ -61,6 +64,8 @@ void LiveStage::update() {
     }
     actors_.update();
     actors_.show();
+    editor_.setFlags(game.flags);
+    editor_.showBaked(matchesGame());
     followPlayer();
     showPlayer();
     showLayer();
@@ -76,13 +81,13 @@ void LiveStage::begin() {
     active_ = true;
     visits_ = link_.visits();
     opening_.clear();
+    editor_.useModFiles();
     hour_ = -1;
     layer_ = -1;
     watched_ = 0;
     editor_.document().leaveGame();
     if (loadedStage_ != editor_.scene().stage()) {
-        loadedStage_ = editor_.scene().stage();
-        loaded_ = editor_.document().original().objects();
+        noteLoaded();
         player_ = 0;
     }
     points_.clear();
@@ -99,6 +104,8 @@ void LiveStage::begin() {
 void LiveStage::end() {
     if (std::exchange(active_, false)) {
         actors_.end();
+        editor_.setFlags(std::nullopt);
+        editor_.showBaked(false);
         editor_.document().leaveGame();
     }
     if (!link_.connected()) {
@@ -117,9 +124,11 @@ void LiveStage::openGameStage() {
 }
 
 void LiveStage::noteLoaded() {
-    loadedStage_ = editor_.scene().stage();
-    const Scene saved = editor_.document().savedScene();
-    loaded_ = saved.objects();
+    const Document& document = editor_.document();
+    loadedStage_ = document.scene().stage();
+    const bool hasMod = link_.hasMod(document.project().info().mod.id);
+    const Scene scene = hasMod ? document.savedScene() : document.original();
+    loaded_ = scene.objects();
 }
 
 void LiveStage::showLayer() {
@@ -228,15 +237,35 @@ void LiveStage::placePlayer() {
 }
 
 StartPoint LiveStage::startPoint() const {
+    const auto player = active_ && camera_.follows() ? playerPoint() : std::nullopt;
+    return player ? *player : editor_.startPoint();
+}
+
+std::optional<StartPoint> LiveStage::playerPoint() const {
     const stagekit::LiveGame& game = link_.game();
-    if (!active_ || !camera_.follows() || !game.player || game.room < 0) {
-        return editor_.startPoint();
+    if (!link_.connected() || !game.player || game.room < 0) {
+        return std::nullopt;
     }
-    return {.room = static_cast<unsigned>(game.room),
-            .layer = static_cast<unsigned>(std::max(0, game.layer)),
-            .position = game.player->position,
-            .facing = facingOf(game.player->angle),
-            .hour = game.hour};
+    return StartPoint{.room = static_cast<unsigned>(game.room),
+                      .layer = static_cast<unsigned>(std::max(0, game.layer)),
+                      .position = game.player->position,
+                      .facing = facingOf(game.player->angle),
+                      .hour = game.hour};
+}
+
+bool LiveStage::matchesGame() const {
+    const auto isBuilt = [](const Object& object) {
+        return object.isOwn() && !object.isCreature();
+    };
+    const auto& objects = editor_.scene().objects();
+    const auto isSame = [&](const auto& item) {
+        const auto found = loaded_.find(item.first);
+        return !isBuilt(item.second) || (found != loaded_.end() && found->second == item.second);
+    };
+    const auto count = [&](const auto& all) {
+        return std::ranges::count_if(all | std::views::values, isBuilt);
+    };
+    return std::ranges::all_of(objects, isSame) && count(objects) == count(loaded_);
 }
 
 bool LiveStage::canKeepPlace() const {
@@ -263,7 +292,8 @@ void LiveStage::keepPlace() {
 }
 
 bool LiveStage::needsReload() const {
-    return active_ && withoutActors(loaded_) != withoutActors(editor_.scene().objects());
+    return active_ && withoutActors(loaded_, editor_.scene()) !=
+                          withoutActors(editor_.scene().objects(), editor_.scene());
 }
 
 void LiveStage::reload() {

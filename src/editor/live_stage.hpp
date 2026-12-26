@@ -20,6 +20,7 @@ public:
     void update();
     void freeze(bool on);
     void placePlayer();
+    [[nodiscard]] std::optional<StartPoint> playerPoint() const;
     [[nodiscard]] StartPoint startPoint() const;
     void keepPlace();
     void noteLoaded();
@@ -39,6 +40,7 @@ private:
     void begin();
     void end();
     void openGameStage();
+    [[nodiscard]] bool matchesGame() const;
     void showLayer();
     void followPlayer();
     void hearPlayer(const stagekit::LivePlayer& player);

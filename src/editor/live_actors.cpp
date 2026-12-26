@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "scene/exits.hpp"
 #include "scene/plants.hpp"
 
 namespace stageforge {
@@ -14,7 +15,6 @@ using stagekit::Vec3;
 using namespace std::chrono_literals;
 
 constexpr float kSamePlace = 1;
-constexpr float kDrop = 200;
 constexpr int kSameTurn = 400;
 constexpr auto kSettling = 1s;
 constexpr auto kEcho = 250ms;
@@ -36,12 +36,6 @@ LiveActor toLive(const Object& object, int room) {
             .position = saved.position,
             .angle = saved.angle,
             .scale = object.scale};
-}
-
-bool startsAt(const LiveActor& actor, const Vec3& place) {
-    return std::fabs(actor.home.x - place.x) < kSamePlace &&
-           std::fabs(actor.home.z - place.z) < kSamePlace &&
-           std::fabs(actor.home.y - place.y) < kDrop;
 }
 
 bool sameKind(const Object& object, const LiveActor& actor) {
@@ -81,6 +75,7 @@ void LiveActors::begin(const std::map<ObjectId, Object>& loaded) {
             entries_[id].sent = object;
         }
     }
+    creatures_.begin(loaded_);
 }
 
 void LiveActors::end() {
@@ -119,6 +114,7 @@ void LiveActors::update() {
 }
 
 void LiveActors::show() const {
+    creatures_.show();
     const auto& poses = link_.game().poses;
     for (const auto& [id, entry] : entries_) {
         if (entry.state != State::Listed) {
@@ -132,7 +128,7 @@ void LiveActors::show() const {
 
 std::uint32_t LiveActors::liveId(ObjectId id) const {
     const auto entry = entries_.find(id);
-    return entry == entries_.end() ? 0 : entry->second.live.value_or(0);
+    return entry == entries_.end() ? creatures_.liveId(id) : entry->second.live.value_or(0);
 }
 
 bool LiveActors::isLoaded(const Object& object) const {
@@ -166,7 +162,7 @@ bool LiveActors::isElsewhere() const {
 LiveActors::Entry* LiveActors::findPlaced(const LiveActor& actor) {
     Entry* found = nullptr;
     for (auto& [id, entry] : entries_) {
-        if (!isExpected(entry) || !startsAt(actor, entry.sent.position)) {
+        if (!isExpected(entry) || !actor.startsAt(entry.sent.position)) {
             continue;
         }
         if (entry.sent.name == actor.name) {
@@ -224,7 +220,7 @@ void LiveActors::match() {
     }
     std::vector<const LiveActor*> unplaced;
     for (const auto& [id, actor] : actors_) {
-        if (known.contains(id) || isAsking(actor->name)) {
+        if (known.contains(id) || isAsking(actor->name) || creatures_.claim(*actor)) {
             continue;
         }
         if (Entry* placed = findPlaced(*actor)) {
@@ -254,7 +250,7 @@ void LiveActors::add(const LiveActor& actor) {
 
 void LiveActors::sendEdits() {
     for (const auto& [id, object] : editor_.scene().objects()) {
-        if (!isLoaded(object)) {
+        if (!isLoaded(object) || leadsNowhere(object, editor_.scene())) {
             continue;
         }
         const auto [place, isNew] = entries_.try_emplace(id);
@@ -264,6 +260,12 @@ void LiveActors::sendEdits() {
             send(id, entry, object);
         }
     }
+}
+
+bool LiveActors::changesWords(const Object& object) const {
+    const auto loaded = loaded_.find(object.id);
+    return loaded == loaded_.end() || loaded->second.angle[0] != object.angle[0] ||
+           loaded->second.angle[2] != object.angle[2];
 }
 
 void LiveActors::send(ObjectId id, Entry& entry, const Object& object) {
@@ -278,6 +280,7 @@ void LiveActors::send(ObjectId id, Entry& entry, const Object& object) {
     const auto room = editor_.view().roomOf(object);
     LiveActor actor = toLive(object, room ? static_cast<int>(*room) : link_.game().room);
     actor.id = entry.live.value_or(0);
+    actor.wordsSet = changesWords(object);
     if (onlyMoved) {
         link_.moveActor(actor, made);
     } else if (entry.live) {
@@ -374,7 +377,7 @@ void LiveActors::hideMissing() {
     for (const auto& [id, actor] : actors_) {
         rooms.insert(actor->room);
     }
-    std::set<ObjectId> missing;
+    std::set<ObjectId> missing = creatures_.hidden();
     for (const auto& [id, entry] : entries_) {
         const Object* object = editor_.scene().find(id);
         const bool absent = entry.state == State::Expected || entry.state == State::Gone;

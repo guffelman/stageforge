@@ -46,7 +46,6 @@ private:
     State state_ = State::Stopped;
     unsigned revision_ = 0;
     std::unique_ptr<stagekit::Process> process_;
-    // Uses process_ until it is done, so it has to be destroyed first.
     std::future<void> stopping_;
 };
 

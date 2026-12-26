@@ -6,7 +6,10 @@
 
 namespace stageforge {
 
-void startGame(Editor& editor, Playtest& playtest, LiveStage& live);
-void moveGame(Editor& editor, Playtest& playtest, LiveStage& live);
+void startGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartPoint& start);
+void moveGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartPoint& start);
+void testObject(Editor& editor, Playtest& playtest, LiveStage& live, const Object& object,
+                std::vector<stagekit::StageBit> bits);
+void restartHere(Editor& editor, Playtest& playtest, LiveStage& live);
 
 }  // namespace stageforge

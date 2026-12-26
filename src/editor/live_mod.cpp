@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "editor/start_game.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -12,9 +14,25 @@ constexpr auto kSettled = 300ms;
 }  // namespace
 
 void LiveMod::update() {
+    const OtherMods& others = playtest_.otherMods();
+    if (playing() && others.restartsGame() && others.changed() && live_.playerPoint()) {
+        restartHere(editor_, playtest_, live_);
+        return;
+    }
     Document& document = editor_.document();
-    Seen now{document.animations().revision(), document.models().revision(),
-             document.sounds().revision(), document.files().revision(), document.scriptPlaces()};
+    Seen now{document.animations().revision(),
+             document.models().revision(),
+             document.sounds().revision(),
+             document.talks().revision(),
+             document.menu().revision(),
+             document.items().revision(),
+             document.missions().revision(),
+             document.effects().revision(),
+             document.cutscenes().part().revision(),
+             document.itemShapes().revision(),
+             document.files().revision(),
+             document.plugins().part().revision(),
+             document.scriptPlaces()};
     if (now != seen_) {
         seen_ = std::move(now);
         changed_ = Clock::now();

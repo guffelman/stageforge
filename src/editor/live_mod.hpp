@@ -24,7 +24,15 @@ private:
         unsigned animations = 0;
         unsigned models = 0;
         unsigned sounds = 0;
+        unsigned talks = 0;
+        unsigned menu = 0;
+        unsigned items = 0;
+        unsigned missions = 0;
+        unsigned effects = 0;
+        unsigned cutscenes = 0;
+        unsigned itemShapes = 0;
         unsigned files = 0;
+        unsigned plugins = 0;
         std::vector<stagekit::ScriptPlace> scripts;
         bool operator==(const Seen&) const = default;
     };

@@ -30,11 +30,22 @@ stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
             .angle = headingOf(from.facing),
             .camera = {.eye = from.position + up * kEyeHeight - from.facing * kEyeDistance,
                        .target = from.position + up * kLookHeight},
-            .hour = from.hour};
+            .hour = from.hour,
+            .memory = {},
+            .bits = from.bits};
 }
 
 ModFiles filesOf(const stagekit::Mod& mod) {
-    ModFiles out{mod.overrides, mod.sounds, {mod.actorScripts, {}, mod.shaders}};
+    ModFiles out{
+        .overrides = mod.overrides,
+        .sounds = mod.sounds,
+        .gameSounds = mod.gameSounds,
+        .ownSounds = mod.ownSounds,
+        .scripts = {mod.actorScripts, mod.modules, {}, mod.shaders, mod.itemUses, mod.systems},
+        .menu = mod.menu,
+        .items = mod.items,
+        .missions = mod.missions,
+        .itemPictures = mod.itemPictures};
     for (const stagekit::StageMod& stage : mod.stages) {
         for (const auto& [path, data] : stage.overrides) {
             out.overrides.insert_or_assign(path, data);
@@ -57,6 +68,11 @@ fs::path defaultProgram(const stagekit::IFramework& framework) {
         }
     }
     return {};
+}
+
+void writeSettings(const fs::path& folder, const json& settings) {
+    fs::create_directories(folder);
+    stagekit::replaceText(folder / kSettings, settings.dump(2) + "\n");
 }
 
 }  // namespace
@@ -112,6 +128,42 @@ void Playtest::setFramework(const std::string& id) {
     write();
 }
 
+void Playtest::addMod(const fs::path& folder) {
+    static_cast<void>(framework_->readMod(folder));
+    otherMods_.add(fs::absolute(folder).lexically_normal());
+    write();
+}
+
+void Playtest::removeMod(const fs::path& folder) {
+    otherMods_.remove(folder);
+    write();
+}
+
+void Playtest::setModOn(const fs::path& folder, bool on) {
+    otherMods_.setOn(folder, on);
+    write();
+}
+
+stagekit::GameOptions Playtest::modOptions(const fs::path& folder) const {
+    return framework_->readModOptions(home(), folder);
+}
+
+void Playtest::setModOption(const fs::path& folder, const std::string& id,
+                            const stagekit::OptionValue& value) {
+    framework_->setModOption(home(), folder, id, value);
+    otherMods_.noteOptions();
+}
+
+void Playtest::resetModOptions(const fs::path& folder) {
+    framework_->resetModOptions(home(), folder);
+    otherMods_.noteOptions();
+}
+
+void Playtest::setRestartOnChange(bool on) {
+    otherMods_.setRestartsGame(on);
+    write();
+}
+
 void Playtest::setProgram(const fs::path& chosen) {
     programs_[framework_->id()] = framework_->findProgram(chosen).string();
     paths_.program.clear();
@@ -121,10 +173,16 @@ void Playtest::setProgram(const fs::path& chosen) {
 
 void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoint& from,
                      const fs::path& program) {
+    launch(std::move(mod), toPlace(stage, from), program);
+}
+
+void Playtest::launch(stagekit::Mod mod, stagekit::StartPlace place, const fs::path& program) {
     held_ = filesOf(mod);
     packs_ = mod.texturePacks;
+    otherMods_.noteLoaded(*framework_);
     game_.start(*framework_, {.mod = std::move(mod),
-                              .start = toPlace(stage, from),
+                              .otherMods = otherMods_.inUse(),
+                              .start = std::move(place),
                               .program = program,
                               .disc = paths_.disc,
                               .home = home(),
@@ -140,9 +198,35 @@ void Playtest::move(const std::string& stage, const StartPoint& to) {
     link_.go(toPlace(stage, to));
 }
 
+void Playtest::requireConnected(std::string_view what) const {
+    if (!link_.connected()) {
+        stagekit::fail("{}, press Play first", what);
+    }
+}
+
+void Playtest::restart(stagekit::Mod mod, const StartPoint& from) {
+    if (std::exchange(restarting_, true)) {
+        return;
+    }
+    stagekit::StartPlace place = toPlace(link_.game().stage, from);
+    link_.readMemory([this, mod = std::move(mod), place = std::move(place)](
+                         bool failed, const std::string& answer) mutable {
+        restarting_ = false;
+        if (failed) {
+            game_.addProblem("The game was not restarted, it did not hand over its memory");
+            return;
+        }
+        place.memory = answer;
+        launch(std::move(mod), std::move(place), program());
+    });
+}
+
 void Playtest::update() {
     game_.update();
     link_.update();
+    if (game_.state() == GameProcess::State::Playing) {
+        otherMods_.watch(*framework_);
+    }
     if (std::exchange(wasConnected_, link_.connected()) && !wasConnected_) {
         readOptions();
     }
@@ -218,6 +302,7 @@ bool Playtest::holds(const stagekit::Mod& mod) const {
 }
 
 void Playtest::read(const fs::path& file) {
+    otherMods_.set({}, false);
     if (!fs::is_regular_file(file)) {
         return;
     }
@@ -228,14 +313,24 @@ void Playtest::read(const fs::path& file) {
     if (found != frameworks_.end()) {
         framework_ = found->get();
     }
+    std::vector<OtherMod> mods;
+    for (const auto& [key, on] : {std::pair("mods", true), std::pair("modsOff", false)}) {
+        for (const auto& folder : in.value(key, std::vector<std::string>())) {
+            mods.push_back({folder, on});
+        }
+    }
+    otherMods_.set(std::move(mods), in.value("restartOnChange", false));
 }
 
 void Playtest::write() const {
-    const json out{{"framework", framework_->id()}, {"programs", programs_}};
-    for (const fs::path& folder : {paths_.data, project_}) {
-        fs::create_directories(folder);
-        stagekit::replaceText(folder / kSettings, out.dump(2) + "\n");
+    json out{{"framework", framework_->id()}, {"programs", programs_}};
+    writeSettings(paths_.data, out);
+    out["mods"] = out["modsOff"] = json::array();
+    for (const auto& [folder, on] : otherMods_.list()) {
+        out[on ? "mods" : "modsOff"].push_back(folder.string());
     }
+    out["restartOnChange"] = otherMods_.restartsGame();
+    writeSettings(project_, out);
 }
 
 }  // namespace stageforge

@@ -8,8 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "editor/editor.hpp"
-#include "stagekit/link/game_link.hpp"
+#include "editor/live_creatures.hpp"
 
 namespace stageforge {
 
@@ -17,7 +16,8 @@ namespace stageforge {
 
 class LiveActors {
 public:
-    LiveActors(Editor& editor, stagekit::GameLink& link) : editor_(editor), link_(link) {}
+    LiveActors(Editor& editor, stagekit::GameLink& link)
+        : editor_(editor), link_(link), creatures_(editor, link) {}
 
     void begin(const std::map<ObjectId, Object>& loaded);
     void end();
@@ -53,6 +53,7 @@ private:
     void add(const stagekit::LiveActor& actor);
     static void find(Entry& entry, const stagekit::LiveActor& actor);
     void sendEdits();
+    [[nodiscard]] bool changesWords(const Object& object) const;
     void send(ObjectId id, Entry& entry, const Object& object);
     void answer(ObjectId id, std::optional<LiveId> live);
     void sendRemovals();
@@ -62,6 +63,7 @@ private:
 
     Editor& editor_;
     stagekit::GameLink& link_;
+    LiveCreatures creatures_;
     std::map<ObjectId, Object> loaded_;
     std::map<ObjectId, Entry> entries_;
     std::map<LiveId, const stagekit::LiveActor*> actors_;
