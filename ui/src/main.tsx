@@ -11,9 +11,12 @@ import "./console.css";
 import "./inspector.css";
 import "./menu.css";
 import "./play.css";
+import "./profile.css";
 import "./dialog.css";
 import "./script.css";
 import "./settings.css";
+import "./guide.css";
 import "./sound.css";
+import "./talk.css";
 
 createRoot().render(<App />);

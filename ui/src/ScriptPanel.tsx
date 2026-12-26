@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 
 import CodeField, {type Caret} from "./CodeField";
+import {endOf} from "./choices";
 import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
 import type {ShownLine} from "./log";
@@ -11,17 +12,18 @@ import Reference from "./Reference";
 import {firstBodyEnd, insertEntry} from "./scriptApi";
 import type {ScriptFile, ShaderFile} from "./protocol";
 import {useLatest} from "./store";
+import TestResults from "./TestResults";
+import {placedProblem, useTests, type Placed} from "./tests";
 
 const HEAD = 36;
 const PROBLEM = 26;
+const TESTS = 30;
 const REFERENCE = 360;
 
 function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number) {
   const place = `.${stage === "" ? "actors" : stage}.${name}`;
   const found = lines.find(({id, level, text}) => id > after && level === "error" && text.includes(place));
-  if (found === undefined) return null;
-  const at = /"?\]:(\d+): (.*)$/.exec(found.text);
-  return {line: at === null ? null : Number(at[1]), text: at?.[2] ?? found.text};
+  return found === undefined ? null : placedProblem(found.text);
 }
 
 function shaderProblem(shaders: ShaderFile[], name: string) {
@@ -29,6 +31,8 @@ function shaderProblem(shaders: ShaderFile[], name: string) {
   const [, line, text] = /^(\d+): (.*)$/.exec(problem) ?? [];
   return problem === "" ? null : {line: line === undefined ? null : Number(line), text: text ?? problem};
 }
+
+const problemText = ({line, text}: Placed) => (line === null ? text : `Line ${line}: ${text}`);
 
 function asWritten(shown: string, saved: string) {
   if (shown === withSpaces(saved)) return saved;
@@ -42,6 +46,9 @@ export default function ScriptPanel({height, send}: PanelProps) {
   const log = useLatest("log");
   const {connected} = useLatest("live");
   const {actors} = useLatest("actors");
+  const {problems} = useLatest("scriptProblems");
+  const {hints} = useLatest("scriptHints");
+  const {names: tests, results, failures} = useTests(script);
   const [text, setText] = useState("");
   const [after, setAfter] = useState(0);
   const [showsReference, setShowsReference] = useState(true);
@@ -65,8 +72,12 @@ export default function ScriptPanel({height, send}: PanelProps) {
     setText(next);
     send({type: "editScript", text: asWritten(next, script.text)});
   };
+  const ask = (next: string, at: number) => send({type: "askHints", ...endOf(asWritten(next.slice(0, at), script.text))});
+  const all: Placed[] = [...(problem === null ? [] : [problem]), ...failures, ...problems];
+  const lines = new Set(all.map(({line}) => line));
+  const [shown] = all;
   const saved = unsaved ? "Save" : "Saved";
-  const room = height - HEAD - (problem === null ? 0 : PROBLEM);
+  const room = height - HEAD - PROBLEM - (results.length > 0 ? TESTS : 0);
 
   return (
     <div className="column">
@@ -79,6 +90,12 @@ export default function ScriptPanel({height, send}: PanelProps) {
           <Icon name="save" size={12} color={unsaved ? COLORS.white : COLORS.text} />
           <span>{connected ? "Apply to the game" : saved}</span>
         </button>
+        {tests.length > 0 && (
+          <button className="action" disabled={unsaved} onClick={() => send({type: "runTests", script: script.name, names: tests})}>
+            <Icon name="play" size={12} />
+            <span>Run tests</span>
+          </button>
+        )}
         <button className={showsReference ? "action on" : "action"} onClick={() => setShowsReference(!showsReference)}>
           <Icon name="search" size={12} />
           <span>Reference</span>
@@ -94,7 +111,7 @@ export default function ScriptPanel({height, send}: PanelProps) {
       </div>
       <div className="script-body" style={{height: room}}>
         <div className="grow">
-          <CodeField text={text} problemLine={problem?.line ?? null} height={room} caret={caret} onChange={change} />
+          <CodeField text={text} problemLine={problem?.line ?? null} problemLines={lines} hints={hints} height={room} caret={caret} onChange={change} onAsk={ask} />
         </div>
         {showsReference && (
           <div className="script-reference" style={{width: REFERENCE}}>
@@ -112,11 +129,11 @@ export default function ScriptPanel({height, send}: PanelProps) {
           </div>
         )}
       </div>
-      {problem !== null && (
-        <div className="script-problem" style={{height: PROBLEM}}>
-          {problem.line === null ? problem.text : `Line ${problem.line}: ${problem.text}`}
-        </div>
-      )}
+      {results.length > 0 && <TestResults results={results} height={TESTS} />}
+      <div className={shown === undefined ? "script-problem none" : "script-problem"} style={{height: PROBLEM}}>
+        {shown === undefined ? "No problems found" : problemText(shown)}
+        {all.length > 1 && <span className="quiet">{`and ${all.length - 1} more`}</span>}
+      </div>
     </div>
   );
 }

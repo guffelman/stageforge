@@ -1,0 +1,11 @@
+[
+{"title": "Tall grass", "plant": {"ready": "grass"}, "grounds": ["Grass"], "spacing": 330, "most": 65},
+{"title": "White flowers", "plant": {"ready": "white_flowers"}, "grounds": ["Grass"], "spacing": 400, "most": 60},
+{"title": "Pink flowers", "plant": {"ready": "pink_flowers"}, "grounds": ["Grass"], "spacing": 400, "most": 60},
+{"title": "Leafy trees", "plant": {"piece": "Leafy tree"}, "grounds": ["Grass", "Dirt"], "spacing": 1300, "most": 30},
+{"title": "Forest trees", "plant": {"piece": "Forest tree"}, "grounds": ["Grass", "Dirt"], "spacing": 1300, "most": 30},
+{"title": "Fir trees", "plant": {"piece": "Fir tree"}, "grounds": ["Grass", "Dirt", "Snow"], "spacing": 1100, "most": 30},
+{"title": "Dead trees", "plant": {"piece": "Dead tree"}, "grounds": ["Dirt", "Sand", "Rock"], "spacing": 1500, "most": 20},
+{"title": "Bushes", "plant": {"piece": "Bushes"}, "grounds": ["Grass"], "spacing": 900, "most": 40},
+{"title": "Boulders", "plant": {"piece": "Flat boulder"}, "grounds": ["Grass", "Dirt", "Rock", "Sand", "Snow"], "spacing": 1700, "most": 24}
+]

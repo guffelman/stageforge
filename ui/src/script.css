@@ -19,6 +19,71 @@
   border-top: 1px solid var(--error);
 }
 
+.script-problem.none {
+  color: var(--quiet);
+  background: transparent;
+  border-top: 1px solid var(--divide);
+}
+
+.script-problem .quiet {
+  margin-left: 8px;
+}
+
+.test-results {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-top: 1px solid var(--divide);
+}
+
+.test-result {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.test-result.waiting {
+  color: var(--quiet);
+}
+
+.test-result.failed {
+  color: var(--error);
+}
+
+.code-hints {
+  position: absolute;
+  z-index: 5;
+  min-width: 260px;
+  background: var(--raised);
+  border: 1px solid var(--ring);
+  border-radius: var(--corner);
+}
+
+.code-hint {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.code-hint.marked {
+  background: var(--accent);
+}
+
+.code-hint-name {
+  color: var(--strong);
+}
+
+.code-hint-detail {
+  color: var(--quiet);
+}
+
 .code-box {
   overflow: auto;
   background: var(--field);
@@ -92,4 +157,33 @@
 .reference .line-name {
   flex-shrink: 0;
   max-width: 290px;
+}
+
+.test-page {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.test-details {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  border-left: 1px solid var(--gap);
+}
+
+.test-details .failure {
+  color: var(--error);
+}
+
+.test-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.test-said {
+  white-space: pre-wrap;
 }

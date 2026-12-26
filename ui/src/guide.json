@@ -1,0 +1,290 @@
+[
+  {
+    "title": "First steps",
+    "icon": "project",
+    "place": "custom/stages",
+    "text": "A project holds everything that goes into one mod.",
+    "steps": [
+      "Pick New Stage in the File menu, or open a stage of the game from Assets.",
+      "Fly with W A S D while you hold the right mouse button.",
+      "Drag something from Assets into the view to place it.",
+      "Press Play. The game starts where you are looking and follows most changes while it runs.",
+      "Save writes the mod. Export Mod in the Project menu makes one file to share."
+    ]
+  },
+  {
+    "title": "Move and arrange",
+    "icon": "move",
+    "place": "game/basics",
+    "text": "Click something to select it, or drag a box around several things.",
+    "steps": [
+      "1, 2 and 3 switch between moving, turning and scaling.",
+      "G drops the selection to the ground.",
+      "F takes you to the selected object.",
+      "The Inspector on the right holds every setting of the object.",
+      "Undo takes back changes in every editor, not only in the view."
+    ]
+  },
+  {
+    "title": "Rooms and dungeons",
+    "icon": "door",
+    "place": "game/ready",
+    "text": "Build a dungeon from rooms, doors and ready pieces.",
+    "steps": [
+      "Add a Room from the Add menu and change its size in the Inspector.",
+      "Drag a door onto a wall. The wall opens and the door knows both rooms.",
+      "Drag in pieces such as switches, gates, chests and enemies.",
+      "Select a gate and connect it to what should open it."
+    ]
+  },
+  {
+    "title": "Land and nature",
+    "icon": "stage",
+    "place": "custom/shapes",
+    "text": "Shape hills, paint grounds and let plants grow.",
+    "steps": [
+      "Drag Land into the view, then press L to shape and paint it.",
+      "Use [ and ] to change the size of the brush.",
+      "The landscape generator makes hills, a valley or an island in one go.",
+      "Press K and draw a line on the ground where nothing should pass."
+    ]
+  },
+  {
+    "title": "Models from Blender",
+    "icon": "piece",
+    "place": "custom",
+    "text": "Use .blend, .glb and .gltf files as scenery, or in place of a model of the game.",
+    "steps": [
+      "Drop the file into the window, or pick Model from a File in the Add menu.",
+      "Textures, painted colors, tints, glow and transparency come along. Patterns such as noise are turned into pictures.",
+      "Normal, roughness, metal and occlusion maps are painted into the color picture. They need the same UV map as the color.",
+      "Noon sun shows colors about twice as bright as Blender does. Keep them at half brightness or darker, as the game does.",
+      "Shape keys are used as they are set in the file. They do not move in the game.",
+      "Edit in Blender opens the model. Each save in Blender shows up here.",
+      "To replace a model of the game, open it from Assets and choose your file.",
+      "For characters, keep the skeleton of the original so its animations still fit.",
+      "Name simpler copies of a creature with _lod1 and _lod2 at the end. The game shows them when it is far away."
+    ]
+  },
+  {
+    "title": "Animations",
+    "icon": "motion",
+    "place": "game/actors",
+    "text": "Swap an animation of the game for one of your own.",
+    "steps": [
+      "Select a character and pick an animation in the Inspector.",
+      "Edit in Blender opens it with the right skeleton, or replace it with a .fbx, .bvh, .glb or .blend file.",
+      "A file with another skeleton is fitted to the character."
+    ]
+  },
+  {
+    "title": "Creatures and bosses",
+    "icon": "person",
+    "place": "custom/shapes",
+    "text": "Bring your own people, enemies and moving objects to life.",
+    "steps": [
+      "Make a model with bones in Blender and give each move an action: idle, walk, run, attack, hurt, die, talk.",
+      "Place it, and choose Creature or moving object under Used as.",
+      "Give it a script, your own or one from a plugin.",
+      "Set its health, reach, speed and message in the Inspector. Link its events, such as beaten, to doors and gates.",
+      "For a mind of your own, start from stagekit_creature.",
+      "Give him a voice by naming your own sounds in the voice table of his script, one list for each move. A pause keeps him from talking over himself.",
+      "Turn on solid for a creature that Link should not walk through, such as a statue.",
+      "A model without bones works too: a hook, a lever or anything else that a script should move."
+    ]
+  },
+  {
+    "title": "Pictures and texture packs",
+    "icon": "picture",
+    "place": "packs",
+    "text": "Change single pictures of a model, or many at once with a pack.",
+    "steps": [
+      "Open a model from Assets to see its pictures.",
+      "Replace one with a .png, .jpg, .tga or .bmp file.",
+      "Add a whole texture pack under Texture packs. The first pack in the list wins."
+    ]
+  },
+  {
+    "title": "Shaders",
+    "icon": "light",
+    "place": "shaders",
+    "text": "Change how every pixel of the world is colored.",
+    "steps": [
+      "Start with one that is ready to use, or make a new one.",
+      "The reference beside the code lists every value and function.",
+      "A mistake shows up on its line, and the view keeps the last one that worked."
+    ]
+  },
+  {
+    "title": "Light, lamps and water",
+    "icon": "light",
+    "place": "game/basics",
+    "text": "Set the mood of a stage and light it up.",
+    "steps": [
+      "Pick Light, sky and music in the scene list to change sun, shade, fog and sky for each time of day, and to choose the music.",
+      "Drag a lamp into the view, or bring point and spot lights along in a Blender file.",
+      "Use as many lamps as you like. The game lights the ones nearest to Link.",
+      "Baked shadows darken corners and let lamps light the walls around them. Good for dungeons and houses.",
+      "The Screen sliders add glow, haze, warmth and more in the game. All of them show only where the Post-Processing mod is installed.",
+      "Link swims where water is more than 140 deep, and wades where it is not.",
+      "Keep the edge at most 35 above the water, or Link cannot climb out."
+    ]
+  },
+  {
+    "title": "Effects",
+    "icon": "weather",
+    "place": "effects",
+    "text": "Place fire, smoke, water and sparkles, or make your own.",
+    "steps": [
+      "Drag an effect from Assets into the view.",
+      "Make your own in the Effects tab from one of the game: color, picture, size and speed.",
+      "One stage has room for 283 KB of effects. You are told when it is full."
+    ]
+  },
+  {
+    "title": "Music and sounds",
+    "icon": "sound",
+    "place": "game/sounds",
+    "text": "Replace music and sound effects, or add sounds of your own.",
+    "steps": [
+      "Open music or a sound effect from Assets, then replace it with a .wav, .mp3 or .flac file.",
+      "Cut it, change its volume and add fades in the Sound tab.",
+      "Sound effects of the game can only be heard while the game runs. Use Listen in the game.",
+      "Play your own with a script, or with Play a sound in a menu, an item or a mission.",
+      "In a script, play one by its name with stagekit_sounds."
+    ]
+  },
+  {
+    "title": "Dialog",
+    "icon": "talk",
+    "place": "talks",
+    "text": "Write conversations with questions, checks and rewards.",
+    "steps": [
+      "Make a conversation and add steps to it.",
+      "Give it to a character or a sign in the Inspector.",
+      "A step can ask something, check a story flag or an item, or hand something over."
+    ]
+  },
+  {
+    "title": "Cutscenes",
+    "icon": "scene",
+    "place": "cutscenes",
+    "text": "Make a scene from shots of the camera.",
+    "steps": [
+      "Fly to where the camera should stand and take a shot.",
+      "Give a shot a second view and the camera glides there.",
+      "Add text, let Link walk, and fade in or out.",
+      "Choose who else acts, where they go and which animation they play.",
+      "Start it with a Cutscene spot, on arrival, from a menu, an item or a script.",
+      "Players skip it with Start, pressed twice. Flags, switches and the next stage still happen."
+    ]
+  },
+  {
+    "title": "Side missions",
+    "icon": "check",
+    "place": "missions",
+    "text": "Give the player something to do, step by step.",
+    "steps": [
+      "Make a mission and add its steps.",
+      "Each step can have a reward.",
+      "Start it from a conversation, an item, a menu button or a script.",
+      "Players find it in the menu of your mod."
+    ]
+  },
+  {
+    "title": "Items",
+    "icon": "item",
+    "place": "items",
+    "text": "Make items with a look, a name and a use of their own.",
+    "steps": [
+      "Make an item and choose its model and picture.",
+      "Pick what it does when it is found and when it is used: eat, throw, swing, ride, give or hold.",
+      "Write your own use as a script, or take one from a plugin, such as the whip.",
+      "Put it into a chest or on the ground."
+    ]
+  },
+  {
+    "title": "Menu of your mod",
+    "icon": "switch",
+    "place": "menu",
+    "text": "Let players change settings of your mod in the game.",
+    "steps": [
+      "Add switches, choices, numbers and buttons.",
+      "Read what the player chose with self:setting(\"name\") in a script."
+    ]
+  },
+  {
+    "title": "Scripts",
+    "icon": "script",
+    "place": "script",
+    "text": "Write what the ready parts cannot do.",
+    "steps": [
+      "Select an object and add a script to it, or script every actor of a kind.",
+      "The reference beside the code holds examples, functions and names. Click one to insert it.",
+      "Values in Script.properties show up in the Inspector.",
+      "Scripts of a plugin share code through its scripts/shared folder: require(\"PLUGIN/shared/NAME\").",
+      "Functions that start with test_ run in the game with one click.",
+      "The Profiler shows how long each script takes."
+    ]
+  },
+  {
+    "title": "Plugins",
+    "icon": "add",
+    "place": "plugins",
+    "text": "Add systems and behaviors that others made, or make your own.",
+    "steps": [
+      "Add a plugin from a folder or from the address of its Git repository.",
+      "Some work everywhere right away, such as grass that bends. Change their values in the Plugins tab.",
+      "Others are behaviors. Select an actor and give it one, such as Float, Follow or Wobble.",
+      "A plugin is a folder with a plugin.json and scripts. The script named system runs in every stage, all others are behaviors.",
+      "Models go in its models folder, uses of items in uses/scripts, and models with bones for ropes and tools in rigs.",
+      "A plugin can also bring tools that build for you, such as the dungeon generator. They sit in the Plugins tab, with a Make button.",
+      "Put an items.json and an assets folder next to plugin.json, and the plugin adds its items to your project.",
+      "Scripts in scripts/shared are libraries. Any script can load one with require(\"plugin/shared/name\").",
+      "A sounds.json and a sounds folder add its sounds the same way.",
+      "Your own scripts can use stagekit_motion for springs, wind, water and ground."
+    ]
+  },
+  {
+    "title": "Try it in the game",
+    "icon": "play",
+    "place": "settings",
+    "text": "The editor and the running game stay connected.",
+    "steps": [
+      "Play from Here starts right where you look. Start from a Save uses one of your saves.",
+      "Move, add and change things while you play.",
+      "Freeze the game to arrange things in peace.",
+      "Change story flags, items and rupees while the game runs.",
+      "The Console shows what the game says and runs single lines of code."
+    ]
+  },
+  {
+    "title": "Test your mod",
+    "icon": "check",
+    "place": "tests",
+    "text": "Let scripts play the game for you and tell you what broke.",
+    "steps": [
+      "Pick New test in the Tests tab. It makes a script with one test that already works.",
+      "Or press Play, then Record, and play. Stop recording writes a test that repeats what you did and checks that Link ends in the same place.",
+      "A test is a function whose name starts with test. It can walk, press buttons, fight, change stages and check what happened.",
+      "Put stage, room, spawn, hour or hearts in starts, and every test in the script begins there. Any stage works, from your mod or from the game.",
+      "Press Play, then Run all, or run one test or one script on its own.",
+      "A test that fails shows the line and what it expected. If the game stops, the test that was running fails.",
+      "wander presses random buttons for a while, which finds crashes that nobody thought of.",
+      "A plugin can bring its own tests in its tests folder.",
+      "The command stagekit run does the same without the editor. It takes pictures and starts the game again after a crash.",
+      "Add --shots and --saved to stagekit run, and it compares each picture with the one it saved the first time. A test fails when too much of the picture changed."
+    ]
+  },
+  {
+    "title": "Before you share it",
+    "icon": "warning",
+    "place": "problems",
+    "text": "Check the mod, then make one file of it.",
+    "steps": [
+      "The Problems tab lists what is missing or leads nowhere. Click one to go there.",
+      "Give the mod a name, a version and a picture in the project details.",
+      "Pick Export Mod in the Project menu. You are warned about other mods that change the same things."
+    ]
+  }
+]

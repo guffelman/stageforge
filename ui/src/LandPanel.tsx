@@ -1,4 +1,5 @@
 import {COLORS} from "./Icon";
+import {PlantSection, ShapeSection} from "./Landscape";
 import type {LandBrush, Paint, Send} from "./protocol";
 import Row from "./Row";
 import Section from "./Section";
@@ -64,7 +65,9 @@ export default function LandPanel({brush, send}: {brush: LandBrush; send: Send})
   return (
     <div className="inspector">
       <Subject icon="stage" color={COLORS.stage} title="Shape the land" />
+      {brush.placed && <ShapeSection send={send} />}
       {brush.placed && <BrushSettings brush={brush} send={send} />}
+      {brush.placed && <PlantSection send={send} />}
       <Section title="Land">
         <span className="quiet">
           {brush.placed ? "Another piece is put beside the last one" : "This stage has no land yet"}

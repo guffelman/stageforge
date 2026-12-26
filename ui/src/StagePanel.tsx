@@ -1,5 +1,6 @@
 import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
+import LiveScripts from "./LiveScripts";
 import {stageTitle} from "./names";
 import type {Send} from "./protocol";
 import Section from "./Section";
@@ -30,6 +31,7 @@ export default function StagePanel({send}: {send: Send}) {
           </button>
         </div>
       </Section>
+      <LiveScripts send={send} />
       <Empty icon="move" text="Click something in the stage to edit it" />
     </div>
   );

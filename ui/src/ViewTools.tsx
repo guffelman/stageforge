@@ -49,6 +49,14 @@ export default function ViewTools({send}: {send: Send}) {
           <div className="view-group">
             {canShape &&
               button({icon: "stage", title: "Shape the land", keys: "L", on: mode === "land", onClick: turnMode("land")})}
+            {canShape &&
+              button({
+                icon: "barrier",
+                title: "Paint an invisible barrier",
+                keys: "K",
+                on: mode === "barrier",
+                onClick: turnMode("barrier"),
+              })}
             {canPick &&
               button({
                 icon: "piece",

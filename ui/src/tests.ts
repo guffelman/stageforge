@@ -1,0 +1,61 @@
+import type {ScriptFile, SuiteTest, TestState} from "./protocol";
+import {useLatest} from "./store";
+
+export interface TestResult {
+  name: string;
+  state: TestState;
+}
+
+export interface Placed {
+  line: number | null;
+  text: string;
+}
+
+export function placedProblem(text: string): Placed {
+  const [, line, problem] = /"?\]:(\d+): (.*)$/.exec(text) ?? [];
+  return line === undefined || problem === undefined ? {line: null, text} : {line: Number(line), text: problem};
+}
+
+const stateOf = (problem: string | undefined) => {
+  if (problem === undefined) return "waiting";
+  return problem === "" ? "passed" : "failed";
+};
+
+export function useTests(script: ScriptFile | null) {
+  const {scripts} = useLatest("files");
+  const {run} = useLatest("tests");
+  const {stage} = useLatest("live");
+  const own = script === null ? undefined : scripts.find((one) => one.stage === script.stage && one.name === script.name);
+  const names = own?.tests ?? [];
+  const isHere = own !== undefined && (own.stage === "" || own.stage === stage);
+  const found = new Map(isHere && run?.script === own.name ? run.results.map(({name, problem}) => [name, problem]) : []);
+  const isRunning = isHere && run !== null && run.script === own.name && !run.done;
+  const results: TestResult[] = found.size > 0 || isRunning ? names.map((name) => ({name, state: stateOf(found.get(name))})) : [];
+  const failures = [...found].flatMap(([name, problem]) => {
+    if (problem === "") return [];
+    const placed = placedProblem(problem);
+    return [{...placed, text: `${name}: ${placed.text}`}];
+  });
+  return {names, results, failures};
+}
+
+const isTestFolder = (stage: string) => stage === "tests" || stage.endsWith("/tests");
+
+export function useSuite(): SuiteTest[] {
+  const {scripts} = useLatest("files");
+  const {tests} = useLatest("suite");
+  const known = new Map(tests.map((test) => [`${test.file} ${test.name}`, test]));
+  return scripts
+    .filter(({stage}) => isTestFolder(stage))
+    .flatMap(({stage, name: script, tests: names}) =>
+      names.map((name) => {
+        const file = `${stage}/${script}`;
+        return known.get(`${file} ${name}`) ?? {file, name, state: "waiting", problem: "", said: "", seconds: 0};
+      }),
+    );
+}
+
+export function scriptOf(file: string) {
+  const split = file.lastIndexOf("/");
+  return {stage: file.slice(0, split), name: file.slice(split + 1)};
+}

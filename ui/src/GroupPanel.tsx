@@ -1,4 +1,5 @@
 import {COLORS} from "./Icon";
+import KeepPrefab from "./KeepPrefab";
 import KindDot from "./KindDot";
 import {KIND_NAMES, KINDS} from "./kinds";
 import type {ListedObject, Send} from "./protocol";
@@ -29,6 +30,7 @@ export default function GroupPanel({objects, send}: Props) {
             </div>
           ))}
       </Section>
+      <KeepPrefab send={send} />
     </div>
   );
 }

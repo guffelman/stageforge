@@ -2,9 +2,11 @@ import {useEffect, useState} from "react";
 
 import {ASSETS, BOTTOM_TABS, tabOf} from "./bottomTabs";
 import Confirm from "./Confirm";
+import CutscenePreview from "./CutscenePreview";
 import Dock, {TAB_HEIGHT} from "./Dock";
 import {PLAYER} from "./groups";
 import {useLayout} from "./layout";
+import {useLinkPicking} from "./linking";
 import LinkPanel from "./LinkPanel";
 import LiveBar from "./LiveBar";
 import MenuBar from "./MenuBar";
@@ -83,6 +85,7 @@ function BottomDock({width, height, send}: {width: number; height: number; send:
 export default function App() {
   useEditorMessages();
   const send = useSend();
+  useLinkPicking(send);
   const {menus} = useLatest("menus");
   const {model} = useLatest("model");
   const {active: loading} = useLatest("loading");
@@ -99,6 +102,7 @@ export default function App() {
         <div className="view">
           {model === null && <ViewTools send={send} />}
           <LiveBar send={send} />
+          <CutscenePreview send={send} />
           <SelectBox width={view.width} height={view.height} />
           {loading && <span className="view-note">Loading rooms...</span>}
         </div>

@@ -1,5 +1,6 @@
 import {useMemo} from "react";
 
+import BarrierPanel from "./BarrierPanel";
 import GroupPanel from "./GroupPanel";
 import Inspector from "./Inspector";
 import LandPanel from "./LandPanel";
@@ -11,13 +12,14 @@ import {useLatest} from "./store";
 
 export default function SidePanel({send}: {send: Send}) {
   const {stage, objects} = useLatest("scene");
-  const {mode, land, pickedParts, selected, selectedIds, dayPart} = useLatest("state");
+  const {barrier, mode, land, pickedParts, selected, selectedIds, dayPart} = useLatest("state");
   const {names: stages} = useLatest("stages");
   const group = useMemo(() => {
     const ids = new Set(selectedIds);
     return objects.filter(({id}) => ids.has(id));
   }, [objects, selectedIds]);
 
+  if (mode === "barrier") return <BarrierPanel {...barrier} send={send} />;
   if (mode === "land") return <LandPanel brush={land} send={send} />;
   if (mode === "pieces") return <PiecePanel stage={stage} parts={pickedParts} send={send} />;
   if (group.length > 1) return <GroupPanel objects={group} send={send} />;
