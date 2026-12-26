@@ -42,6 +42,7 @@ IPointerTool& Editor::pointerTool() {
         case Mode::Pieces: return pieceTool_;
         case Mode::Land: return landTool_;
         case Mode::Barrier: return barrierTool_;
+        case Mode::Point: return pointTool_;
         case Mode::Edit: break;
     }
     return handles_;

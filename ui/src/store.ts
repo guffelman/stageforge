@@ -1,11 +1,13 @@
 import {useBridge, useBridgeEvent} from "@getcreact/creact";
 import {useCallback, useEffect, useSyncExternalStore} from "react";
 
-import type {RawAnswer} from "luauflow/editor";
+import type {Example, RawAnswer} from "luauflow/editor";
 import {openPanel, setFinding} from "./layouts";
 import {addLines, type ShownLine} from "./log";
+import type {Pointing} from "./pointing";
 import {addProfile} from "./profile";
 import type {
+  Triple,
   Actor,
   Arrival,
   CastMember,
@@ -14,6 +16,9 @@ import type {
   Cutscene,
   EditorState,
   Event,
+  FileChanges,
+  FlowRun,
+  KeptVersion,
   GameFile,
   GameFlags,
   ListedObject,
@@ -55,6 +60,11 @@ import type {
 } from "./protocol";
 import {panelOf, SEARCH} from "./workspaces";
 
+interface Offer {
+  script: string;
+  example: Example;
+}
+
 interface Picking {
   owner: number;
   name: string;
@@ -73,6 +83,8 @@ interface Latest {
   scriptProblems: {problems: ScriptProblem[]};
   scriptHints: {hints: ScriptHint[]};
   flow: {text: string; answer: RawAnswer | null};
+  flowRun: {text: string; run: FlowRun | null};
+  versions: {versions: KeptVersion[]; now: FileChanges};
   files: ProjectFiles;
   folder: string;
   flags: {flags: GameFlags | null};
@@ -86,7 +98,11 @@ interface Latest {
   model: {model: ModelDetails | null; changed: string[]};
   models: {files: GameFile[]};
   options: {groups: OptionGroup[]};
+  showsFlow: boolean;
   picking: Picking | null;
+  pointing: Pointing | null;
+  offer: Offer | null;
+  worldPointed: {point: Triple | null; object: number | null};
   pieces: {pieces: Piece[]};
   places: Record<string, string>;
   play: Play;
@@ -129,6 +145,8 @@ let latest: Latest = {
   scriptProblems: {problems: []},
   scriptHints: {hints: []},
   flow: {text: "", answer: null},
+  flowRun: {text: "", run: null},
+  versions: {versions: [], now: {added: [], changed: [], removed: []}},
   files: {folders: [], assets: [], scripts: [], shaders: [], packs: [], prefabs: []},
   folder: "game/stages",
   flags: {flags: null},
@@ -142,7 +160,11 @@ let latest: Latest = {
   model: {model: null, changed: []},
   models: {files: []},
   options: {groups: []},
+  showsFlow: false,
   picking: null,
+  pointing: null,
+  offer: null,
+  worldPointed: {point: null, object: null},
   pieces: {pieces: []},
   places: {},
   play: {state: "stopped", framework: "", frameworks: [], program: "", problems: []},
@@ -214,6 +236,10 @@ export const showSaves = (savesShown: boolean) => update({savesShown});
 export const closeQuestion = () => update({question: null});
 export const closeRecent = () => update({recent: {projects: null, first: false}});
 export const usePlace = (panel: string) => useLatest("places")[panel] ?? panel;
+export const setShowsFlow = (showsFlow: boolean) => update({showsFlow});
+export const forgetPointed = () => update({worldPointed: {point: null, object: null}});
+export const offerFlow = (offer: Offer | null) => update({offer});
+export const setPointing = (pointing: Pointing | null) => update({pointing});
 export const setPicking = (picking: Picking | null) => update({picking});
 export const clearMessage = () => update({message: null});
 

@@ -22,6 +22,7 @@
 #include "editor/piece_shelf.hpp"
 #include "editor/piece_tool.hpp"
 #include "editor/plugin_tools.hpp"
+#include "editor/point_tool.hpp"
 #include "editor/project_views.hpp"
 #include "editor/scene_painter.hpp"
 #include "editor/scene_view.hpp"
@@ -32,8 +33,9 @@
 
 namespace stageforge {
 
-enum class Mode { Edit, Pieces, Land, Barrier };
-inline constexpr std::array<std::string_view, 4> kModeNames{"edit", "pieces", "land", "barrier"};
+enum class Mode { Edit, Pieces, Land, Barrier, Point };
+inline constexpr std::array<std::string_view, 5> kModeNames{"edit", "pieces", "land", "barrier",
+                                                            "point"};
 [[nodiscard]] inline Mode readMode(std::string_view name) {
     return stagekit::fromName<Mode>(kModeNames, "mode", name);
 }
@@ -83,6 +85,7 @@ public:
     [[nodiscard]] PieceTool& pieceTool() { return pieceTool_; }
     [[nodiscard]] LandTool& landTool() { return landTool_; }
     [[nodiscard]] BarrierTool& barrierTool() { return barrierTool_; }
+    [[nodiscard]] const PointTool& pointTool() const { return pointTool_; }
     [[nodiscard]] Landscaper& landscaper() { return landscaper_; }
     [[nodiscard]] PluginTools& pluginTools() { return pluginTools_; }
     [[nodiscard]] PieceShelf& shelf() { return shelf_; }
@@ -124,6 +127,7 @@ private:
     PieceTool pieceTool_;
     LandTool landTool_;
     BarrierTool barrierTool_{document_, view_, picker_};
+    PointTool pointTool_{document_.scene(), view_, picker_};
     Landscaper landscaper_{loader_, document_, shelf_};
     PluginTools pluginTools_{document_, selection_};
     Catalogue catalogue_;

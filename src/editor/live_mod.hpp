@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <filesystem>
 #include <vector>
 
 #include "editor/editor.hpp"
@@ -34,6 +35,7 @@ private:
         unsigned files = 0;
         unsigned plugins = 0;
         std::vector<stagekit::ScriptPlace> scripts;
+        std::filesystem::path watched;
         bool operator==(const Seen&) const = default;
     };
 

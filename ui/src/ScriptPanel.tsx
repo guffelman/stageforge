@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {type Role, SCRIPTS} from "luauflow/courage";
-import {FlowEditor, packOf, useFlowHost, useSimple} from "luauflow/editor";
+import {type Aim, FlowEditor, packOf, useFlowHost, useSimple} from "luauflow/editor";
 
 import CodeField, {type Caret} from "./CodeField";
 import {endOf} from "./choices";
@@ -12,8 +12,12 @@ import {fileTitle, scriptTitle} from "./names";
 import type {PanelProps} from "./panel";
 import Reference from "./Reference";
 import {firstBodyEnd, insertEntry} from "./scriptApi";
+import {POINT_AT, startPointing} from "./pointing";
+import {draftOf, keepDraft} from "./scriptDraft";
+import {useFlowRun} from "./useFlowRun";
+import {useOwnNames} from "./useOwnNames";
 import type {ScriptFile, ShaderFile} from "./protocol";
-import {useLatest} from "./store";
+import {offerFlow, setPointing, setShowsFlow, useLatest} from "./store";
 import TestResults from "./TestResults";
 import {placedProblem, useTests, type Placed} from "./tests";
 
@@ -56,9 +60,12 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const {problems} = useLatest("scriptProblems");
   const {hints} = useLatest("scriptHints");
   const {names: tests, results, failures} = useTests(script);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => draftOf(script));
   const [after, setAfter] = useState(0);
-  const [showsFlow, setShowsFlow] = useState(false);
+  const showsFlow = useLatest("showsFlow");
+  const pointing = useLatest("pointing");
+  const offer = useLatest("offer");
+  const own = useOwnNames();
   const [isSimple, setIsSimple] = useSimple();
   const [showsReference, setShowsReference] = useState(true);
   const flow = useLatest("flow");
@@ -70,7 +77,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
     if (flow.answer !== null) receive(flow.text, flow.answer);
   }, [flow]);
   const caret = useRef<Caret>({at: 0, moved: false});
-  useEffect(() => setText(withSpaces(script?.text ?? "")), [script]);
+  useEffect(() => setText(draftOf(script)), [script]);
   useEffect(() => {
     caret.current = {at: firstBodyEnd(withSpaces(script?.text ?? "")), moved: false};
   }, [script?.stage, script?.name]);
@@ -81,17 +88,27 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
     if (script === null) return null;
     return script.shader ? shaderProblem(shaders, script.name) : problemOf(log, script, after);
   }, [log, shaders, script, after]);
+  const isFlow = showsFlow && script !== null && !script.shader;
+  const run = useFlowRun(isFlow ? script : null, script === null ? "" : asWritten(text, script.text), send);
   if (script === null) {
     return <Empty icon="script" text="Open a script from Assets, or select an actor and give it one" height={height} />;
   }
 
-  const isFlow = showsFlow && !script.shader;
   const change = (next: string) => {
     setText(next);
+    keepDraft(script, next);
     send({type: "editScript", text: asWritten(next, script.text)});
   };
   const ask = (next: string, at: number) => send({type: "askHints", ...endOf(asWritten(next.slice(0, at), script.text))});
   const all: Placed[] = [...(problem === null ? [] : [problem]), ...failures, ...problems];
+  const place = `${script.stage}/${script.name}`;
+  const world = {
+    kinds: POINT_AT,
+    pointed: pointing?.script === place ? pointing.pointed : null,
+    onPoint: (aim: Aim) => startPointing(aim, place, send),
+    onTaken: () => setPointing(null),
+  };
+  const offered = offer?.script === place ? offer.example : undefined;
   const lines = new Set(all.map(({line}) => line));
   const [shown] = all;
   const saved = unsaved ? "Save" : "Saved";
@@ -152,7 +169,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
       <div className="script-body" style={{height: room}}>
         {isFlow && (
           <FlowEditor
-            name={`${script.stage}/${script.name}`}
+            name={place}
             who={roleOf(script)}
             textOf={() => asWritten(text, script.text)}
             pack={packOf(SCRIPTS[roleOf(script)])}
@@ -162,6 +179,11 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
             width={width}
             height={room}
             onChange={([edited]) => edited !== undefined && change(withSpaces(edited.text))}
+            run={run}
+            world={world}
+            own={own}
+            offered={offered}
+            onOffered={() => offerFlow(null)}
             onEditSaved={() => setShowsFlow(true)}
           />
         )}

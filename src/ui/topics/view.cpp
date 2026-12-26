@@ -33,6 +33,15 @@ json toJson(const LandTool& tool) {
             {"largest", Brush::kMaxRadius}};
 }
 
+json pointedMessage(const PointTool& tool) {
+    json out{{"type", "worldPointed"}, {"point", nullptr}, {"object", nullptr}};
+    if (const auto& pointed = tool.pointed()) {
+        out["point"] = {pointed->point.x, pointed->point.y, pointed->point.z};
+        out["object"] = stagekit::orNull(pointed->object);
+    }
+    return out;
+}
+
 json stateMessage(Editor& editor) {
     const Object* object = editor.selection().only();
     return {{"type", "state"},
@@ -96,6 +105,8 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
     ui.commands.add(
         "tab", [&](const json& in) { editor.views().setTab(in.at("tab").get<std::string>()); });
     ui.feed.watch([&] { return stateMessage(editor); });
+    ui.feed.watch([&] { return editor.pointTool().revision(); },
+                  [&] { return pointedMessage(editor.pointTool()); });
 }
 
 }  // namespace stageforge

@@ -293,3 +293,123 @@
   flex: 1;
   pointer-events: none;
 }
+
+.versions-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+
+.version-keep {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  background: var(--raised);
+  border-radius: 6px;
+}
+
+.version.automatic {
+  background: transparent;
+}
+
+.version-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.version-about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.version-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 23px;
+}
+
+.version-told {
+  width: 62px;
+  flex-shrink: 0;
+}
+
+.people-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+
+.people-head {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.people-place {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 7px;
+}
+
+.people-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.person-tile {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 220px;
+  height: 44px;
+  padding: 0 12px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.person-tile:hover {
+  background: var(--control);
+  border-color: var(--ring);
+}
+
+.person-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.people-panel > .quiet {
+  flex-shrink: 0;
+}
+
+.people-head .search {
+  flex: 1;
+  max-width: 320px;
+}

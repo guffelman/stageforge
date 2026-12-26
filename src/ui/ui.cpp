@@ -69,6 +69,8 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addSaves(ports_, playtest.saves());
     addOptions(ports_, playtest);
     addLive(ports_, playtest, live);
+    addFlowRun(ports_, editor_, playtest);
+    addVersions(ports_, editor_, playtest, session_);
     addTests(ports_, editor_, playtest);
     feed_.watch([this] { return shortcutsMessage(menus_); });
     if (menuBar_ == nullptr) {
