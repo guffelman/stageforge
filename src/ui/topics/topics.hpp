@@ -5,9 +5,9 @@
 
 #include "editor/editor.hpp"
 #include "editor/live_stage.hpp"
-#include "editor/script_check.hpp"
 #include "platform/sound_player.hpp"
 #include "play/playtest.hpp"
+#include "project/script_check.hpp"
 #include "render/frame.hpp"
 #include "render/frame_pace.hpp"
 #include "ui/commands.hpp"

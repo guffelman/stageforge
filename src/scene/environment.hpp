@@ -6,9 +6,9 @@
 #include <set>
 #include <vector>
 
+#include "courage/stage/daylight.hpp"
 #include "scene/level.hpp"
 #include "scene/wind.hpp"
-#include "stagekit/stage/daylight.hpp"
 #include "utility/float4.hpp"
 
 namespace stageforge {

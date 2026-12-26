@@ -5,8 +5,9 @@
 #include <string_view>
 #include <utility>
 
+#include "courage/level/saved_object.hpp"
+#include "project/prefab_files.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/saved_object.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/json_numbers.hpp"
@@ -17,9 +18,6 @@ namespace {
 
 using nlohmann::json;
 namespace fs = std::filesystem;
-
-constexpr std::string_view kPrefabs = "prefabs";
-constexpr std::string_view kPrefabFile = "prefab.json";
 
 json linksToJson(const Object& object, const std::vector<Object>& objects) {
     json out = json::array();
@@ -41,27 +39,6 @@ std::vector<ScriptLink> readLinks(const json& in, const std::vector<Object>& obj
 }
 
 }  // namespace
-
-fs::path prefabFolder(const fs::path& root, const std::string& name) {
-    if (name.empty()) {
-        stagekit::fail("a prefab needs a name");
-    }
-    return stagekit::safePath(root / kPrefabs, name);
-}
-
-std::vector<std::string> prefabsIn(const fs::path& root) {
-    std::vector<std::string> out;
-    if (!fs::is_directory(root / kPrefabs)) {
-        return out;
-    }
-    for (const auto& entry : fs::directory_iterator(root / kPrefabs)) {
-        if (fs::exists(entry.path() / kPrefabFile)) {
-            out.push_back(entry.path().filename().string());
-        }
-    }
-    std::ranges::sort(out);
-    return out;
-}
 
 void writePrefab(const fs::path& root, const std::string& title, ObjectGroup group) {
     if (group.objects.empty()) {

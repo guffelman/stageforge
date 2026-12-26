@@ -7,15 +7,17 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/level/creature_files.hpp"
 #include "editor/cutscene_editor.hpp"
 #include "editor/item_shapes.hpp"
+#include "editor/mod_parts.hpp"
 #include "editor/model_editor.hpp"
 #include "editor/own_effects.hpp"
-#include "editor/part_editor.hpp"
-#include "editor/plugins.hpp"
 #include "editor/sound_editor.hpp"
 #include "editor/talk_editor.hpp"
-#include "editor/undo_log.hpp"
+#include "project/part_editor.hpp"
+#include "project/plugins.hpp"
+#include "project/undo_log.hpp"
 #include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
@@ -35,7 +37,7 @@ public:
     ProjectContents(const ProjectContents&) = delete;
     ProjectContents& operator=(const ProjectContents&) = delete;
 
-    void setProject(const std::filesystem::path& root, ProjectEdits edits);
+    void setProject(const stagekit::Extensions& extensions, ProjectEdits edits);
     void track(UndoLog& log);
     void save();
     void watch(const std::filesystem::path& assets, const std::vector<std::string>& gameStages);
@@ -68,7 +70,8 @@ private:
     PartEditor missions_{missionsPart()};
     CutsceneEditor cutscenes_;
     OwnEffects effects_;
-    Plugins plugins_{items_, sounds_};
+    Plugins plugins_;
+    mutable level::CreatureCache rigs_;
     ItemShapes shapes_;
     struct TitledPart {
         std::string title;

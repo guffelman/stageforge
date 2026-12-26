@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "courage/stage/surface_kinds.hpp"
 #include "stagekit/import/blender.hpp"
 #include "stagekit/utility/error.hpp"
 
@@ -47,7 +48,7 @@ bool start(const std::vector<std::string>& command) {
 }  // namespace
 
 void openBlender(const std::filesystem::path& file) {
-    if (!start(stagekit::liveBlender(file))) {
+    if (!start(stagekit::liveBlender(file, stagekit::surfaceTitles()))) {
         stagekit::fail("Blender did not start, open {} yourself", file.string());
     }
 }

@@ -2,7 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "stagekit/game/game_options.hpp"
+#include "courage/port/game_options.hpp"
 
 namespace stageforge {
 

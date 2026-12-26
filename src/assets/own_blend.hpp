@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "courage/level/custom_model.hpp"
 #include "scene/level.hpp"
 #include "stagekit/export/character.hpp"
-#include "stagekit/level/custom_model.hpp"
 
 namespace stageforge {
 

@@ -2,11 +2,12 @@
 
 #include <filesystem>
 #include <nlohmann/json_fwd.hpp>
+#include <string>
 
 #include "editor/editor.hpp"
 #include "editor/live_mod.hpp"
-#include "editor/recent_projects.hpp"
 #include "play/playtest.hpp"
+#include "project/recent_projects.hpp"
 #include "scene/level.hpp"
 #include "ui/ui_feed.hpp"
 
@@ -18,6 +19,7 @@ public:
             RecentProjects& recent)
         : editor_(editor), playtest_(playtest), liveMod_(liveMod), feed_(feed), recent_(recent) {}
 
+    void useGame(const std::string& id);
     void createProject(const std::filesystem::path& path);
     void openProject(const std::filesystem::path& path);
     void copyProject(const std::filesystem::path& path);
@@ -39,6 +41,7 @@ public:
 
 private:
     void use(level::Project project);
+    void noteRecent();
 
     Editor& editor_;
     Playtest& playtest_;

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "courage/level/project.hpp"
 #include "editor/barrier_tool.hpp"
 #include "editor/cast_preview.hpp"
 #include "editor/catalogue.hpp"
@@ -23,12 +24,11 @@
 #include "editor/piece_tool.hpp"
 #include "editor/plugin_tools.hpp"
 #include "editor/point_tool.hpp"
-#include "editor/project_views.hpp"
 #include "editor/scene_painter.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
+#include "project/project_views.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/project.hpp"
 #include "stagekit/utility/names.hpp"
 
 namespace stageforge {
@@ -45,8 +45,9 @@ inline constexpr std::array<std::string_view, 5> kModeNames{"edit", "pieces", "l
 
 class Editor {
 public:
-    Editor(Loader& loader, const ActorModels& actorModels, level::Project projects,
-           PiecePaths pieces, std::filesystem::path previews, Animations::Play play);
+    Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IFramework& game,
+           level::Project projects, PiecePaths pieces, std::filesystem::path previews,
+           Animations::Play play);
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 

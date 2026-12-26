@@ -16,11 +16,11 @@ include(cmake/deps/dependencies.cmake)
 include(cmake/modules/shaders.cmake)
 
 file(GLOB_RECURSE _core_sources CONFIGURE_DEPENDS
-    src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/scene/*.cpp
+    src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/project/*.cpp src/scene/*.cpp
     src/utility/*.cpp)
 add_library(stageforge_core STATIC ${_core_sources})
 target_include_directories(stageforge_core PUBLIC src)
-target_link_libraries(stageforge_core PUBLIC stagekit::stagekit
+target_link_libraries(stageforge_core PUBLIC stagekit::games
     PRIVATE luauflow nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
@@ -59,12 +59,12 @@ endif()
 foreach(_shape block doorway paints stone_room water)
     configure_file(data/shapes/${_shape}.glb "${CMAKE_CURRENT_BINARY_DIR}/data/shapes/${_shape}.glb" COPYONLY)
 endforeach()
-configure_file("${stagekit_SOURCE_DIR}/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
+configure_file("${stagekit_SOURCE_DIR}/games/courage_reborn/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
-configure_file("${stagekit_SOURCE_DIR}/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+configure_file("${stagekit_SOURCE_DIR}/games/courage_reborn/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
 file(COPY "${moviekit_SOURCE_DIR}/" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/plugins/moviekit"
      PATTERN ".git" EXCLUDE)
-file(COPY "${stagekit_SOURCE_DIR}/features" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+file(COPY "${stagekit_SOURCE_DIR}/games/courage_reborn/features" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 set(STAGEFORGE_SAVE_DATABASE "${CMAKE_CURRENT_SOURCE_DIR}/.cache/save-database" CACHE PATH
     "Clone of Linifadomra/Save-Database whose saves Play offers")
 if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")

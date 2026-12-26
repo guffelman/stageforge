@@ -16,14 +16,14 @@
 #include "assets/sky_models.hpp"
 #include "assets/sound_build.hpp"
 #include "assets/stage_preview.hpp"
+#include "courage/level/exits.hpp"
+#include "courage/level/stage_light.hpp"
+#include "courage/mod/item_looks.hpp"
+#include "courage/stage/effects.hpp"
+#include "courage/stage/talk.hpp"
+#include "project/texture_packs.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
-#include "scene/texture_packs.hpp"
-#include "stagekit/framework/item_looks.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/stage_light.hpp"
-#include "stagekit/stage/effects.hpp"
-#include "stagekit/stage/talk.hpp"
 
 namespace stageforge {
 

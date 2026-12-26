@@ -5,7 +5,8 @@
 #include <limits>
 #include <numbers>
 
-#include "stagekit/stage/daylight.hpp"
+#include "courage/stage/daylight.hpp"
+#include "stagekit/framework/start_place.hpp"
 
 namespace stageforge {
 namespace {

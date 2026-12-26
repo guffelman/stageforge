@@ -4,8 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "courage/stage/noise.hpp"
 #include "scene/level.hpp"
-#include "stagekit/stage/noise.hpp"
 
 namespace stageforge {
 namespace {

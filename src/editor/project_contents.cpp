@@ -4,7 +4,10 @@
 #include <ranges>
 #include <utility>
 
-#include "stagekit/framework/mod_effects.hpp"
+#include "courage/mod/mod_effects.hpp"
+#include "editor/plugin_items.hpp"
+#include "editor/plugin_rigs.hpp"
+#include "editor/plugin_sounds.hpp"
 
 namespace stageforge {
 namespace {
@@ -35,6 +38,10 @@ ProjectContents::ProjectContents(Loader& loader, std::filesystem::path previews)
       sounds_(loader),
       talks_(loader),
       cutscenes_(loader),
+      plugins_([this](const std::filesystem::path& folder) {
+          addPluginItems(folder, plugins_.extensions().root(), items_);
+          addPluginSounds(folder, sounds_);
+      }),
       shapes_(loader),
       parts_{{{"the menu", &menu_},
               {"an item", &items_},
@@ -43,11 +50,12 @@ ProjectContents::ProjectContents(Loader& loader, std::filesystem::path previews)
               {"an effect", &effects_.part()},
               {"a plugin", &plugins_.part()}}} {}
 
-void ProjectContents::setProject(const std::filesystem::path& root, ProjectEdits edits) {
+void ProjectContents::setProject(const stagekit::Extensions& extensions, ProjectEdits edits) {
+    const std::filesystem::path& root = extensions.root();
     models_.setProject(root, std::move(edits.models));
     sounds_.setProject(root, std::move(edits.sounds));
     talks_.setProject(root, std::move(edits.talks));
-    plugins_.setRoot(root);
+    plugins_.setProject(extensions);
     for (const TitledPart& part : parts_) {
         part.editor->setProject(root, std::move(edits.parts.at(part.editor->name())));
     }
@@ -97,6 +105,9 @@ void ProjectContents::addTo(stagekit::Mod& mod) const {
     mod.overrides.merge(talks_.files());
     sounds_.addTo(mod);
     plugins_.addTo(mod);
+    for (const std::string& name : plugins_.namesOn()) {
+        addPluginRigs(plugins_.extensions().folder(name), name, rigs_, mod);
+    }
     mod.menu = menu_.file();
     mod.items = items_.file();
     mod.missions = missions_.file();

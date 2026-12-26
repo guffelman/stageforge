@@ -121,7 +121,7 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
     ui.commands.add("runCode",
                     [&](const json& in) { playtest.runCode(in.at("code").get<std::string>()); });
     ui.commands.add("framework",
-                    [&](const json& in) { playtest.setFramework(in.at("id").get<std::string>()); });
+                    [&](const json& in) { session.useGame(in.at("id").get<std::string>()); });
     ui.feed.watch([&] { return playtest.revision(); }, [&] { return playMessage(playtest); });
     ui.feed.always([&playtest, &ui, shown = std::size_t{0}]() mutable {
         const std::vector<std::string>& problems = playtest.game().problems();

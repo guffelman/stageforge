@@ -6,8 +6,8 @@
 #include "assets/model_preview.hpp"
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
-#include "stagekit/level/added_models.hpp"
-#include "stagekit/level/custom_stage.hpp"
+#include "courage/level/added_models.hpp"
+#include "courage/level/custom_stage.hpp"
 
 namespace stageforge {
 

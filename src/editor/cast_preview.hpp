@@ -5,9 +5,9 @@
 #include <string>
 
 #include "assets/actor_models.hpp"
+#include "courage/stage/cutscene.hpp"
 #include "editor/animations.hpp"
 #include "editor/scene_view.hpp"
-#include "stagekit/stage/cutscene.hpp"
 
 namespace stageforge {
 

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "stagekit/level/scene.hpp"
-#include "stagekit/level/swaps.hpp"
+#include "courage/level/scene.hpp"
+#include "courage/level/swaps.hpp"
 
 namespace stageforge {
 

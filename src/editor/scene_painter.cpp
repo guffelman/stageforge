@@ -10,14 +10,14 @@
 #include <utility>
 
 #include "assets/piece_source.hpp"
+#include "courage/game/actor_settings.hpp"
+#include "courage/game/scenery_actors.hpp"
+#include "courage/level/angles.hpp"
+#include "courage/level/exits.hpp"
+#include "courage/level/stage_light.hpp"
 #include "editor/gizmo.hpp"
 #include "scene/level.hpp"
 #include "scene/object_kind.hpp"
-#include "stagekit/game/actor_settings.hpp"
-#include "stagekit/game/scenery_actors.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/stage_light.hpp"
 
 namespace stageforge {
 namespace {

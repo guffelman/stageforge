@@ -31,7 +31,7 @@ FetchContent_Declare(creact_stratus
 
 FetchContent_Declare(stagekit
     GIT_REPOSITORY https://git.gert.me/guffelman/stagekit.git
-    GIT_TAG c6e27a9f30faf354ac04402fe303d813ad62b0e1)
+    GIT_TAG 575809ef04186e6cdd235b2f9308d4656a4e8a08)
 
 FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git
@@ -39,7 +39,7 @@ FetchContent_Declare(moviekit
 
 FetchContent_Declare(luauflow
     GIT_REPOSITORY https://git.gert.me/guffelman/luauflow.git
-    GIT_TAG 4e91395f0db6d7178e268c64e29a7bc67ec83eef)
+    GIT_TAG f253464efd40ec583db68cb8fcd5956423a9cf85)
 
 FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit luauflow)
 

@@ -7,7 +7,7 @@
 
 #include "assets/loader.hpp"
 #include "scene/level.hpp"
-#include "stagekit/utility/file_time.hpp"
+#include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
 

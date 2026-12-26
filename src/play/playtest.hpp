@@ -13,6 +13,7 @@
 #include "play/save_library.hpp"
 #include "play/start_point.hpp"
 #include "stagekit/framework/framework.hpp"
+#include "stagekit/link/game_link.hpp"
 
 namespace stageforge {
 

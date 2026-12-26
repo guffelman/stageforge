@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "assets/material.hpp"
+#include "courage/game/game_data.hpp"
 #include "stagekit/formats/collision.hpp"
 #include "stagekit/formats/image.hpp"
 #include "stagekit/formats/texture_pack.hpp"
-#include "stagekit/game/game_data.hpp"
 
 namespace stageforge {
 

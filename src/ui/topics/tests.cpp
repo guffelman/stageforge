@@ -1,6 +1,6 @@
-#include "editor/project_tests.hpp"
+#include "project/project_tests.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/scripts.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {
@@ -39,17 +39,17 @@ void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest) {
         playtest.requireConnected("tests run in the game");
         document.script().save();
         document.files().scan();
-        const std::filesystem::path& root = document.files().root();
         playtest.link().runSuite(pickTests(document.files(), in.at("file").get<std::string>(),
                                            in.at("name").get<std::string>()),
-                                 level::moduleReader(root));
+                                 document.files().extensions().reader());
     });
     ui.commands.add("stopSuite", [&](const json&) { playtest.link().stopSuite(); });
     const auto open = [&](const std::string& name) {
-        ui.commands.perform({{"type", "openScript"}, {"stage", level::kTests}, {"name", name}});
+        ui.commands.perform({{"type", "openScript"}, {"stage", stagekit::kTests}, {"name", name}});
     };
     ui.commands.add("newTest", [&document, open](const json& in) {
-        open(createTest(document.files().root(), in.at("title").get<std::string>()));
+        open(createTest(document.files().root(), in.at("title").get<std::string>(),
+                        document.files().game().templates().test));
     });
     ui.commands.add("recordTest", [&](const json& in) {
         playtest.requireConnected("play is recorded in the game");

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "editor/asset_copy.hpp"
-#include "editor/project_files.hpp"
+#include "project/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/project_paths.hpp"
 

@@ -4,9 +4,9 @@
 #include <memory>
 
 #include "luauflow/api.h"
-#include "scene/shaders.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/utility/option_json.hpp"
+#include "project/shaders.hpp"
+#include "stagekit/framework/option_json.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "ui/open_file.hpp"
 
 namespace stageforge {
@@ -83,7 +83,7 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
         const auto stage = in.at("stage").get<std::string>();
         openScript(
             ui, document, stage,
-            level::scriptFile(document.files().stage(stage), in.at("name").get<std::string>()));
+            stagekit::scriptFile(document.files().stage(stage), in.at("name").get<std::string>()));
     });
     ui.commands.add("stageScript", [&](const json& in) {
         openScript(ui, document, document.scene().stage(),
@@ -98,7 +98,7 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.commands.add("newUse", [&](const json& in) {
         openScript(
-            ui, document, std::string(level::kItemUses),
+            ui, document, std::string(stagekit::kItemUses),
             document.itemUse(in.at("name").get<std::string>(), in.at("from").get<std::string>()));
     });
     ui.commands.add("editScript", [&](const json& in) {

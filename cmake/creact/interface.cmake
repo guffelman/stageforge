@@ -2,7 +2,7 @@ find_program(STAGEFORGE_BUN bun REQUIRED)
 
 set(_ui "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 set(_ui_out "$<TARGET_FILE_DIR:stageforge>/ui")
-file(GLOB _game_tables CONFIGURE_DEPENDS "${stagekit_SOURCE_DIR}/data/*.json")
+file(GLOB _game_tables CONFIGURE_DEPENDS "${stagekit_SOURCE_DIR}/games/courage_reborn/data/*.json")
 foreach(_table ${_game_tables})
     cmake_path(GET _table FILENAME _name)
     configure_file("${_table}" "${_ui}/game/${_name}" COPYONLY)

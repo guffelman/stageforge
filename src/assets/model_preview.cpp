@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "stagekit/stage/flames.hpp"
+#include "courage/stage/flames.hpp"
 
 namespace stageforge {
 namespace {

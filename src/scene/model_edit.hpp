@@ -6,9 +6,9 @@
 #include <string>
 #include <string_view>
 
+#include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
 #include "stagekit/formats/material_look.hpp"
-#include "stagekit/level/swaps.hpp"
 
 namespace stageforge {
 

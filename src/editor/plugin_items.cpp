@@ -5,8 +5,8 @@
 #include <string>
 #include <utility>
 
-#include "editor/project_files.hpp"
-#include "stagekit/framework/mod_items.hpp"
+#include "courage/mod/mod_items.hpp"
+#include "project/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 

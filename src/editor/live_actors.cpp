@@ -4,9 +4,9 @@
 #include <cmath>
 #include <utility>
 
+#include "courage/level/exits.hpp"
 #include "scene/level.hpp"
 #include "scene/plants.hpp"
-#include "stagekit/level/exits.hpp"
 
 namespace stageforge {
 namespace {

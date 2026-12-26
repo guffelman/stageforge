@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "assets/loader.hpp"
-#include "stagekit/stage/talk.hpp"
+#include "courage/stage/talk.hpp"
 
 namespace stageforge {
 

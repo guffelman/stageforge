@@ -4,10 +4,10 @@
 #include <format>
 #include <set>
 
+#include "courage/level/piece_file.hpp"
+#include "courage/stage/barrier.hpp"
 #include "editor/gizmo.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/piece_file.hpp"
-#include "stagekit/stage/barrier.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {

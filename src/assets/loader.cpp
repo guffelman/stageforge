@@ -6,12 +6,12 @@
 
 #include "assets/model_list.hpp"
 #include "assets/plant_models.hpp"
+#include "courage/import/convert.hpp"
+#include "courage/level/game_stage.hpp"
+#include "courage/level/stage_edits.hpp"
+#include "courage/level/stage_file.hpp"
 #include "scene/level.hpp"
 #include "stagekit/import/blender.hpp"
-#include "stagekit/import/convert.hpp"
-#include "stagekit/level/game_stage.hpp"
-#include "stagekit/level/stage_edits.hpp"
-#include "stagekit/level/stage_file.hpp"
 #include "stagekit/utility/files.hpp"
 
 namespace stageforge {

@@ -2,10 +2,10 @@
 
 #include <algorithm>
 
+#include "courage/level/stage_edits.hpp"
+#include "courage/level/stage_file.hpp"
+#include "courage/level/stage_files.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/stage_edits.hpp"
-#include "stagekit/level/stage_file.hpp"
-#include "stagekit/level/stage_files.hpp"
 
 namespace stageforge {
 

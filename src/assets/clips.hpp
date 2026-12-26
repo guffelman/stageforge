@@ -4,8 +4,8 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/swaps.hpp"
 
 namespace stageforge {
 

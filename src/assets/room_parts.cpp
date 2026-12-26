@@ -5,7 +5,7 @@
 #include <cmath>
 #include <utility>
 
-#include "stagekit/stage/stage.hpp"
+#include "courage/stage/stage.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

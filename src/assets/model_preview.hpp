@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
-#include "stagekit/level/custom_model.hpp"
+#include "courage/level/custom_model.hpp"
 
 namespace stageforge {
 

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "editor/project_part.hpp"
+#include "project/project_part.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {

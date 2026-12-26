@@ -4,8 +4,8 @@
 #include <utility>
 #include <vector>
 
+#include "courage/stage/baked_light.hpp"
 #include "scene/environment.hpp"
-#include "stagekit/stage/baked_light.hpp"
 
 namespace stageforge {
 

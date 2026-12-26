@@ -5,9 +5,9 @@
 #include <ranges>
 #include <utility>
 
+#include "courage/level/exits.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
+#include "stagekit/utility/angles.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
@@ -236,7 +236,7 @@ void LiveStage::placePlayer() {
         stagekit::fail("the game is somewhere else");
     }
     const StartPoint start = editor_.startPoint();
-    link_.placePlayer(start.position, level::headingOf(start.facing));
+    link_.placePlayer(start.position, stagekit::headingOf(start.facing));
 }
 
 StartPoint LiveStage::startPoint() const {
@@ -252,7 +252,7 @@ std::optional<StartPoint> LiveStage::playerPoint() const {
     return StartPoint{.room = static_cast<unsigned>(game.room),
                       .layer = static_cast<unsigned>(std::max(0, game.layer)),
                       .position = game.player->position,
-                      .facing = level::facingOf(game.player->angle),
+                      .facing = stagekit::facingOf(game.player->angle),
                       .hour = game.hour};
 }
 

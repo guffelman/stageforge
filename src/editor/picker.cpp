@@ -3,10 +3,10 @@
 #include <algorithm>
 #include <array>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/exits.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
 
 namespace stageforge {
 namespace {

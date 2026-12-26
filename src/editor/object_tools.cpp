@@ -4,18 +4,18 @@
 #include <cmath>
 #include <utility>
 
+#include "courage/level/angles.hpp"
+#include "courage/level/exits.hpp"
+#include "courage/level/layout_patch.hpp"
+#include "courage/stage/effects.hpp"
+#include "courage/stage/ready_pieces.hpp"
 #include "editor/prefab.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
 #include "scene/weather.hpp"
-#include "stagekit/level/angles.hpp"
-#include "stagekit/level/exits.hpp"
-#include "stagekit/level/layout_patch.hpp"
-#include "stagekit/level/scripts.hpp"
-#include "stagekit/stage/effects.hpp"
-#include "stagekit/stage/ready_pieces.hpp"
+#include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
@@ -79,7 +79,7 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
     const std::size_t file = document_.roomFile(room);
     const stagekit::Matrix inside = view_.rooms().shift(room).inverse();
     if (doorSize(first)) {
-        turnTo(level::headingOf(camera_.forward() * -1.0F), objects);
+        turnTo(stagekit::headingOf(camera_.forward() * -1.0F), objects);
     }
     for (Object& object : objects) {
         object.position = object.position + shift;
@@ -129,7 +129,7 @@ void ObjectTools::addPiece(const PieceMade& piece) {
         object.model = modelPath(made.model);
         object.file = document_.roomFile(std::nullopt);
         object.position = spot.position;
-        object.angle[1] = level::toAngle(spot.degrees.y);
+        object.angle[1] = stagekit::toAngle(spot.degrees.y);
         object.scale = spot.scale;
     }
     document_.insert(std::move(planted));
@@ -219,7 +219,7 @@ void ObjectTools::setLight(StageLight light) {
 }
 
 Object ObjectTools::facingView(Object object) const {
-    object.angle[1] = level::headingOf(camera_.forward());
+    object.angle[1] = stagekit::headingOf(camera_.forward());
     return object;
 }
 
@@ -416,9 +416,9 @@ std::filesystem::path ObjectTools::newScript(std::string_view text) {
     if (object == nullptr || !object->takesScript()) {
         stagekit::fail("select an actor or a creature to give a script to");
     }
-    const std::string name = level::createScript(document_.folder(), object->name, text);
+    const std::string name = stagekit::createScript(document_.folder(), object->name, text);
     setScript(name);
-    return level::scriptFile(document_.folder(), name);
+    return stagekit::scriptFile(document_.folder(), name);
 }
 
 }  // namespace stageforge
