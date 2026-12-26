@@ -8,6 +8,7 @@ import type {PanelProps} from "./panel";
 import type {OpenSound, Send, SoundEdit} from "./protocol";
 import Slider from "./Slider";
 import {useLatest} from "./store";
+import {gameSoundOf, isMusic, isOwnSound, soundKey} from "./soundEffects";
 import Waveform, {type Marker} from "./Waveform";
 
 const HEAD = 36;
@@ -114,10 +115,12 @@ function Editor({sound, width, height, send}: PanelProps & {sound: OpenSound}) {
             onChange={(value, preview) => change({fadeOut: value}, preview)}
           />
         )}
-        <div className="value">
-          <span className="quiet">Repeats</span>
-          <OnOff on={loops} onChange={(on) => change({loops: on}, false)} />
-        </div>
+        {isMusic(sound.name) && (
+          <div className="value">
+            <span className="quiet">Repeats</span>
+            <OnOff on={loops} onChange={(on) => change({loops: on}, false)} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -137,29 +140,49 @@ function Listen({sound: {from, to}, send}: {sound: OpenSound; send: Send}) {
   );
 }
 
+function InGame({number, send}: {number: number; send: Send}) {
+  const {connected} = useLatest("live");
+  if (!connected) return null;
+  return (
+    <button className="action" onClick={() => send({type: "playInGame", number})}>
+      <Icon name="play" size={12} />
+      <span>Listen in the game</span>
+    </button>
+  );
+}
+
+function noteOf({name, source}: OpenSound) {
+  if (isOwnSound(name)) return `self:playSound("${soundKey(name)}") in a script`;
+  return source === "" ? (gameSoundOf(name)?.code ?? name) : source;
+}
+
 export default function SoundPanel({width, height, send}: PanelProps) {
   const {sound} = useLatest("sound");
   if (sound === null) {
-    return <Empty icon="sound" text="Open a piece of music from Assets, Game, Music" height={height} />;
+    return <Empty icon="sound" text="Open music or a sound effect from Assets, or add a sound of your own" height={height} />;
   }
   const {name, source, changed, problem} = sound;
+  const effect = gameSoundOf(name);
+  const isSilent = source === "" && !isMusic(name);
+  const missing = problem === "" && isSilent ? "Only the game can play this sound. Replace it with a file of your own" : problem;
   const room = height - HEAD;
   return (
     <div className="column">
       <div className="script-head" style={{height: HEAD}}>
         <Icon name="sound" color={COLORS.area} />
-        <span className="strong">{soundTitle(name)}</span>
-        <span className="quiet">{source === "" ? name : source}</span>
+        <span className="strong">{effect?.title ?? soundTitle(isMusic(name) ? name : soundKey(name))}</span>
+        <span className="quiet">{noteOf(sound)}</span>
         <div className="grow" />
-        {problem === "" && <Listen sound={sound} send={send} />}
+        {effect !== undefined && <InGame number={effect.number} send={send} />}
+        {missing === "" && <Listen sound={sound} send={send} />}
         <button className="action" onClick={() => send({type: "loadSound"})}>Replace</button>
-        <button className="action" onClick={() => send({type: "exportSound"})}>Edit as .wav</button>
-        {changed && <button className="action" onClick={() => send({type: "restoreSound"})}>Use original</button>}
+        {!isSilent && <button className="action" onClick={() => send({type: "exportSound"})}>Edit as .wav</button>}
+        {changed && <button className="action" onClick={() => send({type: "restoreSound"})}>{isOwnSound(name) ? "Remove" : "Use original"}</button>}
       </div>
-      {problem === "" ? (
+      {missing === "" ? (
         <Editor sound={sound} width={width} height={room} send={send} />
       ) : (
-        <Empty icon="warning" text={problem} height={room} />
+        <Empty icon={problem === "" ? "sound" : "warning"} text={missing} height={room} />
       )}
     </div>
   );
