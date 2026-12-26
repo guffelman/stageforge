@@ -17,7 +17,7 @@ show up while you're playing.
 - Add items, and a menu for your mod
 - Change the light, sky, effects, shaders, textures, music and sounds
 - Script anything else in Luau, with a console, a profiler and tests that run in the game
-- Turn on movement, combat, weather and lighting that come built in
+- Turn on movement, combat, hair, weather and lighting that come built in
 - Add plugins from a folder or a Git repo
 
 ## Status
