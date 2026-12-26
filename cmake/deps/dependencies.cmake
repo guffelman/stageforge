@@ -37,7 +37,11 @@ FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git
     GIT_TAG 069504e5913677d68f658a0e9fb35623901066ac)
 
-FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit)
+FetchContent_Declare(luauflow
+    GIT_REPOSITORY https://git.gert.me/guffelman/luauflow.git
+    GIT_TAG 08395efdf69b4c7d0714e92c89296190474d058e)
+
+FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit luauflow)
 
 get_target_property(_yoga_options yogacore COMPILE_OPTIONS)
 list(TRANSFORM _yoga_options REPLACE "-fno-rtti" "-frtti")

@@ -93,13 +93,6 @@
   display: none;
 }
 
-.middle {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  pointer-events: none;
-}
-
 .dock {
   box-sizing: border-box;
   display: flex;

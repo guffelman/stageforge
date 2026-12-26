@@ -1,119 +1,79 @@
 import {useEffect, useState} from "react";
 
-import {ASSETS, BOTTOM_TABS, tabOf} from "./bottomTabs";
 import Confirm from "./Confirm";
-import CutscenePreview from "./CutscenePreview";
 import Dock, {TAB_HEIGHT} from "./Dock";
+import Finder from "./Finder";
 import {PLAYER} from "./groups";
-import {useLayout} from "./layout";
+import {openPanel, revealPanel, turnDrawer, useLayouts} from "./layouts";
 import {useLinkPicking} from "./linking";
-import LinkPanel from "./LinkPanel";
-import LiveBar from "./LiveBar";
 import MenuBar from "./MenuBar";
-import ModelPanel from "./ModelPanel";
-import type {Send} from "./protocol";
+import {PANELS} from "./panels";
+import Rail from "./Rail";
 import RecentProjects from "./RecentProjects";
-import SceneTree from "./SceneTree";
-import SelectBox from "./SelectBox";
-import SidePanel from "./SidePanel";
-import Splitter from "./Splitter";
 import StatusBar from "./StatusBar";
-import {keepFolder, useEditorMessages, useGoTo, useLatest, useSend} from "./store";
+import {useEditorMessages, useLatest, useSend} from "./store";
 import Toolbar from "./Toolbar";
-import ViewTools from "./ViewTools";
+import Workspace from "./Workspace";
+import {DRAWER} from "./workspaces";
 
-const SCENE_TABS = [{key: "scene", title: "Scene", icon: "scene" as const}];
-type SideTab = "inspector" | "link";
-const INSPECTOR_TAB = {key: "inspector" as const, title: "Inspector", icon: "inspector" as const};
-const LINK_TAB = {key: "link" as const, title: "Link", icon: "person" as const};
-const MODEL_TABS = [{key: "inspector" as const, title: "Model", icon: "actor" as const}];
+const MENU_BAR = 26;
+const TOOLBAR = 44;
+const STATUS = 26;
+const RAIL = 60;
+const DRAWER_HEIGHT = 220;
 
-function SideDock({width, send}: {width: number; send: Send}) {
-  const {model} = useLatest("model");
-  const {selected} = useLatest("state");
-  const {status} = useLatest("player");
-  const {connected} = useLatest("live");
-  const [side, setSide] = useState<SideTab>("inspector");
-  const selectedId = selected?.id;
-  const selectedPlayer = selected?.name === PLAYER;
+function useWindowSize() {
+  const [size, setSize] = useState({width: window.innerWidth, height: window.innerHeight});
   useEffect(() => {
-    if (selectedId !== undefined) setSide(selectedPlayer ? "link" : "inspector");
-  }, [selectedId, selectedPlayer]);
-
-  if (model !== null) {
-    return (
-      <Dock tabs={MODEL_TABS} style={{width}}>
-        <ModelPanel key={`${model.archive}/${model.file}`} model={model} send={send} />
-      </Dock>
-    );
-  }
-  const player = connected ? status : null;
-  return (
-    <Dock
-      tabs={player === null ? [INSPECTOR_TAB] : [INSPECTOR_TAB, LINK_TAB]}
-      active={player === null ? "inspector" : side}
-      onPick={setSide}
-      style={{width}}
-    >
-      {player !== null && side === "link" ? <LinkPanel status={player} send={send} /> : <SidePanel send={send} />}
-    </Dock>
-  );
+    const resized = () => setSize({width: window.innerWidth, height: window.innerHeight});
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
+  return size;
 }
 
-function BottomDock({width, height, send}: {width: number; height: number; send: Send}) {
-  const place = useLatest("place");
-  const goTo = useGoTo();
-  const {key: tab, Panel} = tabOf(place);
-  const folder = useLatest("folder");
-  const {scriptUnsaved} = useLatest("state");
+function useFollowSelection() {
+  const {selected} = useLatest("state");
+  const {connected} = useLatest("live");
+  const id = selected?.id;
+  const panel = selected?.name === PLAYER && connected ? "link" : "inspector";
   useEffect(() => {
-    if (tab === ASSETS.key && place !== ASSETS.key) keepFolder(place);
-  }, [tab, place]);
-  return (
-    <Dock
-      tabs={BOTTOM_TABS}
-      active={tab}
-      marked={scriptUnsaved ? "script" : undefined}
-      onPick={(next) => goTo(next === ASSETS.key ? folder : next)}
-      style={{height}}
-    >
-      <Panel width={width} height={height - TAB_HEIGHT} send={send} />
-    </Dock>
-  );
+    if (id !== undefined) revealPanel(panel);
+  }, [id, panel]);
+  const {model} = useLatest("model");
+  const isModelOpen = model !== null;
+  useEffect(() => {
+    if (isModelOpen) openPanel("inspector");
+  }, [isModelOpen]);
 }
 
 export default function App() {
   useEditorMessages();
   const send = useSend();
   useLinkPicking(send);
+  useFollowSelection();
   const {menus} = useLatest("menus");
-  const {model} = useLatest("model");
-  const {active: loading} = useLatest("loading");
-  const {width, left, right, bottom, view, ...layout} = useLayout(send, menus.length > 0);
+  const {drawer, finding} = useLayouts();
+  const {width, height} = useWindowSize();
+  const top = TOOLBAR + (menus.length > 0 ? MENU_BAR : 0);
+  const low = drawer === null ? undefined : PANELS.get(drawer);
+  const whole = {x: RAIL, y: top, width: width - RAIL, height: height - top - STATUS - (low === undefined ? 0 : DRAWER_HEIGHT)};
   return (
     <div className="app">
       {menus.length > 0 && <MenuBar send={send} />}
       <Toolbar send={send} />
-      <div className="middle">
-        <Dock tabs={SCENE_TABS} style={{width: left}}>
-          <SceneTree width={left} height={view.height - TAB_HEIGHT} send={send} />
+      <Rail top={top} bottom={STATUS} />
+      <div className="filler" />
+      <Workspace whole={whole} send={send} />
+      {low !== undefined && (
+        <Dock tabs={DRAWER.flatMap((key) => PANELS.get(key) ?? [])} active={low.key} onPick={turnDrawer} style={{height: DRAWER_HEIGHT, marginLeft: RAIL}}>
+          <low.Panel width={width - RAIL} height={DRAWER_HEIGHT - TAB_HEIGHT} send={send} />
         </Dock>
-        <Splitter axis="x" size={left} direction={1} onResize={layout.setLeft} />
-        <div className="view">
-          {model === null && <ViewTools send={send} />}
-          <LiveBar send={send} />
-          <CutscenePreview send={send} />
-          <SelectBox width={view.width} height={view.height} />
-          {loading && <span className="view-note">Loading rooms...</span>}
-        </div>
-        <Splitter axis="x" size={right} direction={-1} onResize={layout.setRight} />
-        <SideDock width={right} send={send} />
-      </div>
-      <Splitter axis="y" size={bottom} direction={-1} onResize={layout.setBottom} />
-      <BottomDock width={width} height={bottom} send={send} />
+      )}
       <StatusBar />
       <RecentProjects send={send} />
       <Confirm send={send} />
+      {finding && <Finder send={send} />}
     </div>
   );
 }

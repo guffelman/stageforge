@@ -10,7 +10,7 @@ import type {Cutscene, Send} from "./protocol";
 import Row from "./Row";
 import ShotCard from "./ShotCard";
 import {swapped} from "./StepCard";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 import TextField from "./TextField";
 
 const HEAD = 36;
@@ -105,7 +105,7 @@ function Editor({scene, height, onChange, onRemove, send}: EditorProps) {
 
 export default function CutscenePanel({height, send}: PanelProps) {
   const {cutscenes} = useLatest("cutscenes");
-  const place = useLatest("place");
+  const place = usePlace("cutscenes");
   const goTo = useGoTo();
   const at = Math.max(0, cutscenes.findIndex(({number}) => cutscenePlace(number) === place));
   const shown = cutscenes[at];

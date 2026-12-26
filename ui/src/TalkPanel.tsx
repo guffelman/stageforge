@@ -5,7 +5,7 @@ import PageList from "./PageList";
 import type {PanelProps} from "./panel";
 import type {Send, Talk} from "./protocol";
 import Segments from "./Segments";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 import {newTalk, saysTalk, talkPlace, WINDOWS} from "./talks";
 import TalkSteps from "./TalkSteps";
 import TextField from "./TextField";
@@ -47,7 +47,7 @@ function Editor({talk, height, send}: {talk: Talk; height: number; send: Send}) 
 
 export default function TalkPanel({height, send}: PanelProps) {
   const {talks, problem} = useLatest("talks");
-  const place = useLatest("place");
+  const place = usePlace("talks");
   const goTo = useGoTo();
   const shown = talks.find(({number}) => talkPlace(number) === place) ?? talks[0];
   const create = (name: string) => {

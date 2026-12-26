@@ -1,3 +1,5 @@
+import type {RawAnswer} from "luauflow/editor";
+
 export type Triple = [number, number, number];
 export type Tool = "move" | "turn" | "scale";
 
@@ -85,6 +87,7 @@ export interface ListedObject {
   ownEffect: string;
   placed: boolean;
   live: boolean;
+  change: "" | "added" | "changed";
   arrival: number | null;
   path: {path: number; point: number; count: number; closed: boolean} | null;
   exit: Exit | null;
@@ -669,6 +672,7 @@ export interface Shortcut {
 }
 
 export type Event =
+  | {type: "place"; tab: string}
   | {type: "show"; tab: string}
   | {type: "showSaves"}
   | ({type: "confirm"} & Question)
@@ -693,13 +697,14 @@ export type Event =
   | {type: "cast"; members: CastMember[]}
   | ({type: "preview"} & Preview)
   | {type: "heard"; at: number | null}
-  | {type: "scene"; stage: string; objects: ListedObject[]}
+  | {type: "scene"; stage: string; objects: ListedObject[]; removed: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
   | ({type: "files"} & ProjectFiles)
   | {type: "script"; script: OpenScript | null}
   | {type: "scriptProblems"; problems: ScriptProblem[]}
   | {type: "scriptHints"; hints: ScriptHint[]}
+  | {type: "flow"; text: string; answer: RawAnswer}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
@@ -738,6 +743,7 @@ export type LeaveCommand =
 export type Command =
   | {type: "selectAll" | "copy" | "paste" | "frame" | "deselect"}
   | {type: "show"; tab: string}
+  | {type: "putBack"; ids: number[]}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
   | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addLamp" | "addWeather" | "clearPiece"}
@@ -824,6 +830,7 @@ export type Command =
   | ({type: "openScript"} & ScriptFile)
   | {type: "newUse"; name: string; from: string}
   | {type: "editScript"; text: string}
+  | {type: "askFlow"; text: string}
   | {type: "askHints"; line: number; column: number}
   | {type: "newShader"; title: string; text: string}
   | {type: "addPack"}

@@ -16,7 +16,7 @@ show up while you're playing.
 - Write dialog, cutscenes and side missions
 - Add items, and a menu for your mod
 - Change the light, sky, effects, shaders, textures, music and sounds
-- Script anything else in Luau, with a console, a profiler and tests that run in the game
+- Script anything else in Luau, as code or as a flow of cards, with a console, a profiler and tests that run in the game
 - Turn on movement, combat, hair, weather and lighting that come built in
 - Add plugins from a folder or a Git repo
 
@@ -48,17 +48,22 @@ cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_STAGEKIT=/path/to/stagekit
 
 ## Getting started
 
-1. Pick **New Stage** from the File menu, or open one of the game's stages from Assets.
+1. Click the stage name at the top to open one of the game's stages, or start a new one.
 2. Hold the right mouse button and use WASD to fly around.
 3. Drag things in from Assets.
 4. Press **Play**.
 5. When you're done, **Export Mod** in the Project menu makes one file you can share.
 
-The Guide tab (F1) covers everything else.
+The icons on the left switch between workspaces for your mod, stages, story, items and code. Drag the tabs to rearrange
+them, and save it as your own layout. The **Changes** tab shows what you changed in one of the game's stages and can put
+it back.
+
+The Guide (F1) covers everything else.
 
 | Key | |
 | --- | --- |
 | `1` `2` `3` | move, turn, scale |
+| `Cmd+K` / `Ctrl+K` | find anything |
 | `F` | go to the selected object |
 | `G` | drop it to the ground |
 | `L` | shape land |

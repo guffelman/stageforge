@@ -414,6 +414,20 @@ void Document::edit(const std::vector<Object>& after) {
     finishPreview();
 }
 
+void Document::putBack(const std::vector<ObjectId>& ids) {
+    finishPreview();
+    Change change;
+    for (const ObjectId id : ids) {
+        if (const Object* now = scene_.find(id)) {
+            change.before.push_back(*now);
+        }
+        if (const Object* before = original_.find(id)) {
+            change.after.push_back(*before);
+        }
+    }
+    apply(std::move(change));
+}
+
 void Document::connect(ObjectId target, const std::vector<ObjectId>& sources) {
     finishPreview();
     if (const Object* object = scene_.find(target)) {

@@ -24,6 +24,17 @@ ObjectKind shownKind(const Object& object, const Editor& editor) {
     return onGround ? ObjectKind::Exit : kind;
 }
 
+std::string_view changeOf(const Object& object, const Document& document) {
+    if (document.isCustom() || object.onlyInGame) {
+        return "";
+    }
+    const Object* before = document.original().find(object.id);
+    if (before == nullptr) {
+        return "added";
+    }
+    return *before == object ? "" : "changed";
+}
+
 json pathToJson(const level::PathSpot& spot) {
     return {{"path", spot.path},
             {"point", spot.point},
@@ -61,6 +72,7 @@ json listItem(const Object& object, const Editor& editor) {
             {"script", object.script},
             {"ownEffect", ownEffectOf(object, editor.document())},
             {"live", object.onlyInGame},
+            {"change", changeOf(object, editor.document())},
             {"placed", editor.view().hasPlace(object)},
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
             {"path", object.path ? pathToJson(*object.path) : json(nullptr)},

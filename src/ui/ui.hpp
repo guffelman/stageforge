@@ -21,7 +21,7 @@ public:
     Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
        LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
-       const std::filesystem::path& shaders);
+       const std::filesystem::path& shaders, const std::filesystem::path& storage);
 
     void onDispatch(std::string_view text) override { commands_.run(text); }
     void onQuery(std::string name, std::string payload,
@@ -44,7 +44,8 @@ public:
 
 private:
     void addTopics(Playtest& playtest, LiveStage& live, FramePace& pace);
-    void openHost(stratus::Device& device, const std::filesystem::path& interface);
+    void openHost(stratus::Device& device, const std::filesystem::path& interface,
+                  const std::filesystem::path& storage);
     void setTyping(bool active, const SDL_Rect& area);
     void run(const MenuItem& item);
 

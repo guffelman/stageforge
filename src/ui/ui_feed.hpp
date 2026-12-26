@@ -36,6 +36,7 @@ public:
     void send(const nlohmann::json& event) { push_(toText(event)); }
     void say(const std::string& message, bool failed = false);
     void show(std::string_view tab);
+    void place(std::string_view tab);
     void setLoading(bool active);
     void confirm(const nlohmann::json& command, std::string_view reason);
 

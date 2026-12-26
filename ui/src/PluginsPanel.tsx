@@ -8,7 +8,7 @@ import type {PanelProps} from "./panel";
 import {behaviorKey, behaviorsOf, pluginPlace, systemOf} from "./plugins";
 import PropertyRows from "./PropertyRows";
 import type {OptionValue, Plugin, PluginAbout, PluginTool, Send} from "./protocol";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 
 interface PageProps {
   plugin: Plugin;
@@ -105,7 +105,7 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
 
 export default function PluginsPanel({height, send}: PanelProps) {
   const {plugins, about} = useLatest("plugins");
-  const place = useLatest("place");
+  const place = usePlace("plugins");
   const goTo = useGoTo();
   const at = Math.max(0, plugins.findIndex(({name}) => pluginPlace(name) === place));
   const shown = plugins[at];

@@ -1,4 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from "react";
+import {type Role, SCRIPTS} from "luauflow/courage";
+import {FlowEditor, packOf, useFlowHost, useSimple} from "luauflow/editor";
 
 import CodeField, {type Caret} from "./CodeField";
 import {endOf} from "./choices";
@@ -39,7 +41,12 @@ function asWritten(shown: string, saved: string) {
   return usesTabs(saved) ? withTabs(shown) : shown;
 }
 
-export default function ScriptPanel({height, send}: PanelProps) {
+function roleOf({stage, name}: ScriptFile): Role {
+  if (stage === "uses") return "use";
+  return name === "stage" ? "stage" : "actor";
+}
+
+export default function ScriptPanel({width, height, send}: PanelProps) {
   const {script} = useLatest("script");
   const {shaders} = useLatest("files");
   const {scriptUnsaved: unsaved} = useLatest("state");
@@ -51,7 +58,17 @@ export default function ScriptPanel({height, send}: PanelProps) {
   const {names: tests, results, failures} = useTests(script);
   const [text, setText] = useState("");
   const [after, setAfter] = useState(0);
+  const [showsFlow, setShowsFlow] = useState(false);
+  const [isSimple, setIsSimple] = useSimple();
   const [showsReference, setShowsReference] = useState(true);
+  const flow = useLatest("flow");
+  const {host, receive, save} = useFlowHost(
+    (asked) => send({type: "askFlow", text: asked}),
+    () => send({type: "saveScript"}),
+  );
+  useEffect(() => {
+    if (flow.answer !== null) receive(flow.text, flow.answer);
+  }, [flow]);
   const caret = useRef<Caret>({at: 0, moved: false});
   useEffect(() => setText(withSpaces(script?.text ?? "")), [script]);
   useEffect(() => {
@@ -68,6 +85,7 @@ export default function ScriptPanel({height, send}: PanelProps) {
     return <Empty icon="script" text="Open a script from Assets, or select an actor and give it one" height={height} />;
   }
 
+  const isFlow = showsFlow && !script.shader;
   const change = (next: string) => {
     setText(next);
     send({type: "editScript", text: asWritten(next, script.text)});
@@ -85,8 +103,28 @@ export default function ScriptPanel({height, send}: PanelProps) {
         <Icon name="script" color={COLORS.area} />
         <span className="strong">{script.shader ? fileTitle(script.name) : scriptTitle(script)}</span>
         <span className="quiet">{`${script.name}.${script.shader ? "hlsl" : "luau"}`}</span>
+        {!script.shader && (
+          <div className="flow-switch">
+            <button className={showsFlow ? "action" : "action on"} onClick={() => setShowsFlow(false)}>
+              Code
+            </button>
+            <button className={showsFlow ? "action on" : "action"} onClick={() => setShowsFlow(true)}>
+              Flow
+            </button>
+          </div>
+        )}
+        {isFlow && (
+          <div className="flow-switch">
+            <button className={isSimple ? "action on" : "action"} onClick={() => setIsSimple(true)}>
+              Simple
+            </button>
+            <button className={isSimple ? "action" : "action on"} onClick={() => setIsSimple(false)}>
+              Everything
+            </button>
+          </div>
+        )}
         <div className="grow" />
-        <button className={unsaved ? "action primary" : "action"} onClick={() => send({type: "saveScript"})}>
+        <button className={unsaved ? "action primary" : "action"} onClick={save}>
           <Icon name="save" size={12} color={unsaved ? COLORS.white : COLORS.text} />
           <span>{connected ? "Apply to the game" : saved}</span>
         </button>
@@ -96,10 +134,12 @@ export default function ScriptPanel({height, send}: PanelProps) {
             <span>Run tests</span>
           </button>
         )}
-        <button className={showsReference ? "action on" : "action"} onClick={() => setShowsReference(!showsReference)}>
-          <Icon name="search" size={12} />
-          <span>Reference</span>
-        </button>
+        {!isFlow && (
+          <button className={showsReference ? "action on" : "action"} onClick={() => setShowsReference(!showsReference)}>
+            <Icon name="search" size={12} />
+            <span>Reference</span>
+          </button>
+        )}
         <button className="action" onClick={() => send({type: "openScriptOutside"})}>
           <Icon name="open" size={12} />
           <span>Open in my editor</span>
@@ -110,10 +150,27 @@ export default function ScriptPanel({height, send}: PanelProps) {
         </button>
       </div>
       <div className="script-body" style={{height: room}}>
-        <div className="grow">
-          <CodeField text={text} problemLine={problem?.line ?? null} problemLines={lines} hints={hints} height={room} caret={caret} onChange={change} onAsk={ask} />
-        </div>
-        {showsReference && (
+        {isFlow && (
+          <FlowEditor
+            name={`${script.stage}/${script.name}`}
+            who={roleOf(script)}
+            textOf={() => asWritten(text, script.text)}
+            pack={packOf(SCRIPTS[roleOf(script)])}
+            plugin="courage"
+            simple={isSimple}
+            host={host}
+            width={width}
+            height={room}
+            onChange={([edited]) => edited !== undefined && change(withSpaces(edited.text))}
+            onEditSaved={() => setShowsFlow(true)}
+          />
+        )}
+        {!isFlow && (
+          <div className="grow">
+            <CodeField text={text} problemLine={problem?.line ?? null} problemLines={lines} hints={hints} height={room} caret={caret} onChange={change} onAsk={ask} />
+          </div>
+        )}
+        {showsReference && !isFlow && (
           <div className="script-reference" style={{width: REFERENCE}}>
             <Reference
               key={String(script.shader)}

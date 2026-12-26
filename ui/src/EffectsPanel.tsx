@@ -9,7 +9,7 @@ import type {PanelProps} from "./panel";
 import type {OwnEffect, Send} from "./protocol";
 import Row from "./Row";
 import Slider from "./Slider";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 import TextField from "./TextField";
 
 const HEAD = 36;
@@ -108,7 +108,7 @@ function Editor({effect, height, onChange, onRemove, send}: EditorProps) {
 
 export default function EffectsPanel({height, send}: PanelProps) {
   const {effects} = useLatest("effects");
-  const place = useLatest("place");
+  const place = usePlace("effects");
   const goTo = useGoTo();
   const at = Math.max(0, effects.findIndex(({number}) => effectPlace(number) === place));
   const shown = effects[at];

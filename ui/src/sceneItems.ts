@@ -86,6 +86,7 @@ export function sceneItems({stage, objects, models, scripts}: SceneSources): Sce
 export const sceneText = ({title, code, series}: SceneItem) => `${title} ${code} ${series}`;
 
 export const SCENE_CHOICES: Choice<SceneItem>[] = [
+  {key: "yours", title: "Added or changed by you", color: COLORS.chest, test: ({object}) => object !== undefined && object.change !== ""},
   {key: "scripted", title: "With a script", color: COLORS.white, test: ({scripted}) => scripted},
   {key: "live", title: "Only in the game", color: COLORS.path, test: ({object}) => object?.live === true},
   ...GROUP_KEYS.map((key) => ({key, title: GROUPS[key].title, color: GROUPS[key].color, test: ({group}: SceneItem) => group === key})),

@@ -5,3 +5,4 @@ ui/dist/
 /stages/
 __pycache__/
 ui/game/
+ui/luauflow.json

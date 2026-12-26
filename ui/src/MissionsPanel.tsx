@@ -7,7 +7,7 @@ import PageList from "./PageList";
 import type {PanelProps} from "./panel";
 import type {Mission, Send} from "./protocol";
 import Row from "./Row";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 import TextField from "./TextField";
 
 const HEAD = 36;
@@ -55,7 +55,7 @@ function Editor({mission: {name, key, steps}, height, onChange, onRemove, send}:
 export default function MissionsPanel({height, send}: PanelProps) {
   const {missions} = useLatest("missions");
   const {stage} = useLatest("scene");
-  const place = useLatest("place");
+  const place = usePlace("missions");
   const goTo = useGoTo();
   const at = Math.max(0, missions.findIndex(({number}) => missionPlace(number) === place));
   const shown = missions[at];

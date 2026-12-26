@@ -56,6 +56,7 @@ public:
     std::vector<ObjectId> exchange(std::vector<Object> before, std::vector<Object> objects);
     void remove(const std::vector<const Object*>& objects);
     void edit(const std::vector<Object>& after);
+    void putBack(const std::vector<ObjectId>& ids);
     void connect(ObjectId target, const std::vector<ObjectId>& sources);
     void preview(const std::vector<Object>& after);
     void finishPreview();

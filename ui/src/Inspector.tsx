@@ -38,6 +38,13 @@ function Head({object, edit, send}: {object: SceneObject; edit: (change: Edit) =
         <Row label="Name">
           <TextField value={name} onCommit={(next) => edit({name: next})} />
         </Row>
+        {object.change === "changed" && (
+          <Row label="From the game">
+            <button className="link" onClick={() => send({type: "putBack", ids: [object.id]})}>
+              Put it back as it was
+            </button>
+          </Row>
+        )}
         {isOwnModel(object) && (
           <Row label="Shape">
             <button className="link" onClick={() => send({type: "editInBlender", id: object.id})}>

@@ -42,6 +42,8 @@ void UiFeed::say(const std::string& message, bool failed) {
 
 void UiFeed::show(std::string_view tab) { send({{"type", "show"}, {"tab", tab}}); }
 
+void UiFeed::place(std::string_view tab) { send({{"type", "place"}, {"tab", tab}}); }
+
 void UiFeed::setLoading(bool active) { send({{"type", "loading"}, {"active", active}}); }
 
 void UiFeed::confirm(const json& command, std::string_view reason) {
