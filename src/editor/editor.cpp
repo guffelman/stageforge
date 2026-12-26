@@ -25,6 +25,7 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, Project projects,
       view_(document_.scene(), actorModels),
       picker_(document_.scene(), view_),
       painter_(document_.scene(), view_),
+      connections_(document_),
       selection_(document_.scene(), actorModels),
       navigator_(document_.scene(), view_, picker_, selection_),
       handles_(document_, view_, picker_, selection_, navigator_.camera()),
@@ -39,6 +40,7 @@ IPointerTool& Editor::pointerTool() {
     switch (mode_) {
         case Mode::Pieces: return pieceTool_;
         case Mode::Land: return landTool_;
+        case Mode::Barrier: return barrierTool_;
         case Mode::Edit: break;
     }
     return handles_;
@@ -79,6 +81,7 @@ StageView Editor::stageView() const {
 }
 
 void Editor::keepView() {
+    preview_.stop();
     if (document_.isOpen()) {
         views_.keep(scene().stage(), stageView());
     }
@@ -146,6 +149,7 @@ void Editor::playClip(const GameFile& clip) {
 }
 
 void Editor::openModel(const GameFile& file) {
+    preview_.stop();
     setMode(Mode::Edit);
     if (!view_.showsAsset()) {
         beforeModel_ = navigator_.stageView();

@@ -6,15 +6,22 @@
 #include <string_view>
 #include <utility>
 
+#include "editor/barrier_tool.hpp"
+#include "editor/cast_preview.hpp"
 #include "editor/catalogue.hpp"
+#include "editor/connections.hpp"
+#include "editor/cutscene_preview.hpp"
 #include "editor/document.hpp"
+#include "editor/effect_player.hpp"
 #include "editor/handles.hpp"
 #include "editor/land_tool.hpp"
+#include "editor/landscaper.hpp"
 #include "editor/navigator.hpp"
 #include "editor/object_tools.hpp"
 #include "editor/picker.hpp"
 #include "editor/piece_shelf.hpp"
 #include "editor/piece_tool.hpp"
+#include "editor/plugin_tools.hpp"
 #include "editor/project.hpp"
 #include "editor/project_views.hpp"
 #include "editor/scene_painter.hpp"
@@ -24,8 +31,8 @@
 
 namespace stageforge {
 
-enum class Mode { Edit, Pieces, Land };
-inline constexpr std::array<std::string_view, 3> kModeNames{"edit", "pieces", "land"};
+enum class Mode { Edit, Pieces, Land, Barrier };
+inline constexpr std::array<std::string_view, 4> kModeNames{"edit", "pieces", "land", "barrier"};
 [[nodiscard]] inline Mode readMode(std::string_view name) {
     return fromName<Mode>(kModeNames, "mode", name);
 }
@@ -67,11 +74,16 @@ public:
     [[nodiscard]] Document& document() { return document_; }
     [[nodiscard]] const Document& document() const { return document_; }
     [[nodiscard]] Navigator& navigator() { return navigator_; }
+    [[nodiscard]] CutscenePreview& preview() { return preview_; }
+    [[nodiscard]] EffectPlayer& effects() { return effects_; }
     [[nodiscard]] Selection& selection() { return selection_; }
     [[nodiscard]] Handles& handles() { return handles_; }
     [[nodiscard]] ObjectTools& tools() { return tools_; }
     [[nodiscard]] PieceTool& pieceTool() { return pieceTool_; }
     [[nodiscard]] LandTool& landTool() { return landTool_; }
+    [[nodiscard]] BarrierTool& barrierTool() { return barrierTool_; }
+    [[nodiscard]] Landscaper& landscaper() { return landscaper_; }
+    [[nodiscard]] PluginTools& pluginTools() { return pluginTools_; }
     [[nodiscard]] PieceShelf& shelf() { return shelf_; }
     [[nodiscard]] const Catalogue& catalogue() const { return catalogue_; }
     [[nodiscard]] Mode mode() const { return mode_; }
@@ -83,6 +95,7 @@ public:
         return actorModels_.find(object);
     }
     [[nodiscard]] const ScenePainter& painter() const { return painter_; }
+    [[nodiscard]] const std::vector<SwitchLink>& connections() { return connections_.links(); }
 
 private:
     [[nodiscard]] StageView stageView() const;
@@ -98,13 +111,20 @@ private:
     SceneView view_;
     Picker picker_;
     ScenePainter painter_;
+    Connections connections_;
     Selection selection_;
     Navigator navigator_;
+    CastPreview cast_{document_.scene(), view_, actorModels_, document_.animations()};
+    CutscenePreview preview_{navigator_, cast_};
+    EffectPlayer effects_{document_.scene(), view_, document_.effects()};
     Handles handles_;
     ObjectTools tools_;
     PieceShelf shelf_;
     PieceTool pieceTool_;
     LandTool landTool_;
+    BarrierTool barrierTool_{document_, view_, picker_};
+    Landscaper landscaper_{loader_, document_, shelf_};
+    PluginTools pluginTools_{document_, selection_};
     Catalogue catalogue_;
     Mode mode_ = Mode::Edit;
     std::optional<Arrival> arriving_;

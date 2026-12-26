@@ -1,0 +1,121 @@
+#include "editor/plugin_tools.hpp"
+
+#include <algorithm>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <tuple>
+#include <utility>
+
+#include "editor/asset_copy.hpp"
+#include "scene/light_json.hpp"
+#include "scene/room_plan.hpp"
+#include "scene/saved_object.hpp"
+#include "scene/scripts.hpp"
+#include "scene/stage_light.hpp"
+#include "stagekit/framework/tool_script.hpp"
+#include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+
+namespace stageforge {
+namespace {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+constexpr std::string_view kModels = "models";
+
+json sceneToJson(const Scene& scene) {
+    json objects = json::array();
+    for (const auto& [id, object] : scene.objects()) {
+        if (object.isFixed() || object.isPathPoint() || object.onlyInGame) {
+            continue;
+        }
+        Object shown = object;
+        if (shown.plan) {
+            shown.plan->doorways = doorwaysOf(object, scene);
+        }
+        json& out = objects.emplace_back(savedObject(shown));
+        out["id"] = id;
+    }
+    return {{"stage", scene.stage()}, {"objects", std::move(objects)}};
+}
+
+json pluginNames(const std::vector<InstalledPlugin>& plugins) {
+    json out = json::array();
+    for (const InstalledPlugin& plugin : plugins) {
+        out.push_back(plugin.about.name);
+    }
+    return out;
+}
+
+std::vector<Object> removedObjects(const json& answer, const Scene& scene) {
+    std::vector<Object> out;
+    for (const json& id : answer.value("removed", json::array())) {
+        if (const Object* object = scene.find(id.get<ObjectId>())) {
+            out.push_back(*object);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<PluginTool> PluginTools::list() const {
+    std::vector<PluginTool> out;
+    for (const InstalledPlugin& plugin : document_.plugins().list()) {
+        const fs::path root = document_.project().root();
+        const fs::path folder = pluginFolder(root, plugin.about.name) / kTools;
+        if (!fs::is_directory(folder)) {
+            continue;
+        }
+        for (const auto& entry : fs::directory_iterator(folder)) {
+            if (entry.path().extension() == ".luau") {
+                const auto info = stagekit::readScriptInfo(stagekit::readText(entry.path()));
+                out.push_back({plugin.about.name, entry.path().stem().string(), info.properties});
+            }
+        }
+    }
+    std::ranges::sort(out, {},
+                      [](const PluginTool& tool) { return std::tie(tool.plugin, tool.name); });
+    return out;
+}
+
+Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
+    Object out = readSavedObject(in);
+    out.file = document_.fileOf(0);
+    const fs::path file = out.model;
+    if (out.isModel() && !file.has_parent_path()) {
+        const std::string plugin = in.value("from", tool);
+        const fs::path folder = pluginFolder(document_.project().root(), plugin);
+        const std::string name = fs::path(kModels) / (plugin + "_" + file.stem().string());
+        out.model =
+            copyIn(document_.folder(), name, stagekit::safePath(folder / kModels, file.string()));
+    }
+    return out;
+}
+
+void PluginTools::run(const std::string& plugin, const std::string& tool, const json& values) {
+    document_.requireCustom("a tool of a plugin");
+    const Scene& scene = document_.scene();
+    const fs::path folder = pluginFolder(document_.project().root(), plugin);
+    const fs::path script = stagekit::safePath(folder / kTools, tool + ".luau");
+    json shown = sceneToJson(scene);
+    shown["plugins"] = pluginNames(document_.plugins().list());
+    shown["items"] = document_.items().held();
+    const json arguments = json::array({values, std::move(shown)});
+    const json answer = json::parse(stagekit::runTool(script, arguments.dump()));
+
+    std::vector<Object> objects;
+    for (const json& object : answer.at("objects")) {
+        objects.push_back(readAnswer(object, plugin));
+    }
+    std::vector<Object> removed = removedObjects(answer, scene);
+    if (const Object* light = findLight(scene); light != nullptr && answer.contains("light")) {
+        removed.push_back(*light);
+        objects.push_back(newLight(readLight(answer.at("light"))));
+    }
+    selection_.clear();
+    document_.exchange(removed, std::move(objects));
+}
+
+}  // namespace stageforge
