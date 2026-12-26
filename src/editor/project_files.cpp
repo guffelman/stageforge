@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "editor/prefab.hpp"
 #include "scene/scripts.hpp"
 #include "scene/shaders.hpp"
 #include "stagekit/import/scene.hpp"
@@ -17,7 +18,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::string_view kAssets = "assets";
 constexpr auto kExtensions = std::to_array<std::pair<std::string_view, AssetKind>>({
     {".glb", AssetKind::Model},
     {".gltf", AssetKind::Model},
@@ -102,7 +102,9 @@ void ProjectFiles::scan() {
     findAssets(now);
     findScripts(now);
     findShaders(now);
+    findPluginFiles(now);
     now.packs = packsIn(root_);
+    now.prefabs = prefabsIn(root_);
     if (now != found_) {
         found_ = std::move(now);
         ++revision_;
@@ -115,6 +117,9 @@ void ProjectFiles::findAssets(Found& out) const {
     }
     for (const auto& entry : fs::recursive_directory_iterator(assets())) {
         const std::string path = entry.path().lexically_relative(assets()).generic_string();
+        if (entry.path().filename().string().starts_with('.')) {
+            continue;
+        }
         if (entry.is_directory()) {
             out.folders.push_back(path);
         } else if (const auto kind = kindOfFile(entry.path())) {
@@ -130,9 +135,8 @@ void ProjectFiles::findScripts(Found& out) const {
         return;
     }
     const auto add = [&](const std::string& stage) {
-        const fs::path folder = root_ / stage;
-        for (const std::string& name : scriptsIn(folder)) {
-            out.scripts.push_back({stage, name, fileTime(scriptFile(folder, name))});
+        for (const std::string& name : scriptsIn(root_ / stage)) {
+            out.scripts.push_back(readScript(stage, name));
         }
     };
     add("");
@@ -141,8 +145,28 @@ void ProjectFiles::findScripts(Found& out) const {
             add(entry.path().filename().string());
         }
     }
+    if (fs::is_directory(root_ / kPlugins)) {
+        for (const auto& entry : fs::directory_iterator(root_ / kPlugins)) {
+            const fs::path plugin = entry.path().lexically_relative(root_);
+            add(plugin.generic_string());
+            add((plugin / kItemUses).generic_string());
+            add((plugin / kTests).generic_string());
+        }
+    }
     std::ranges::sort(out.scripts, {},
                       [](const ScriptFile& script) { return std::tie(script.stage, script.name); });
+}
+
+ScriptFile ProjectFiles::readScript(const std::string& stage, const std::string& name) const {
+    const fs::path file = scriptFile(root_ / stage, name);
+    const FileTime changed = fileTime(file);
+    const auto before = std::ranges::find_if(found_.scripts, [&](const ScriptFile& script) {
+        return script.stage == stage && script.name == name && script.changed == changed;
+    });
+    if (before != found_.scripts.end()) {
+        return *before;
+    }
+    return {stage, name, changed, stagekit::readScriptInfo(stagekit::readText(file))};
 }
 
 void ProjectFiles::findShaders(Found& out) const {
@@ -156,6 +180,25 @@ void ProjectFiles::findShaders(Found& out) const {
         }
         const std::string text = stagekit::readText(shader.file);
         out.shaders.push_back({shader.name, shader.on, changed, text, shaderCheck_(text)});
+    }
+}
+
+void ProjectFiles::findPluginFiles(Found& out) const {
+    if (!fs::is_directory(root_ / kPlugins)) {
+        return;
+    }
+    for (const auto& plugin : fs::directory_iterator(root_ / kPlugins)) {
+        for (const fs::path& folder :
+             {plugin.path(), plugin.path() / kTools, plugin.path() / kRigs}) {
+            if (!fs::is_directory(folder)) {
+                continue;
+            }
+            for (const auto& entry : fs::directory_iterator(folder)) {
+                if (entry.is_regular_file()) {
+                    out.pluginFiles[entry.path()] = fileTime(entry.path());
+                }
+            }
+        }
     }
 }
 
@@ -177,6 +220,14 @@ std::map<std::string, std::string> ProjectFiles::workingShaders() const {
 
 void ProjectFiles::addPack(const PackEntry& pack) {
     stageforge::addPack(root_, pack);
+    scan();
+}
+
+void ProjectFiles::removePrefab(const std::string& name) {
+    if (std::ranges::find(found_.prefabs, name) == found_.prefabs.end()) {
+        stagekit::fail("there is no prefab called {}", name);
+    }
+    fs::remove_all(prefabFolder(root_, name));
     scan();
 }
 
