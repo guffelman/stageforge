@@ -133,7 +133,9 @@ Menu toolsMenu(Editor& editor) {
 
 Menu viewMenu(Editor& editor, const FramePace& pace) {
     Menu out{"View",
-             {{"Go to Selected", message("frame"), Shortcut{SDLK_F},
+             {{"Find Anything", showTab("search"), Shortcut{SDLK_K, true}},
+              {},
+              {"Go to Selected", message("frame"), Shortcut{SDLK_F},
                [&] { return editor.selection().object() != nullptr; }},
               {},
               {"Show What Is Solid", message("solids"), Shortcut{SDLK_B}, nullptr,

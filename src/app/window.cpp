@@ -93,7 +93,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         program / "ui",
         std::map<std::string, std::filesystem::path>{{kPiecePictures, data / "pieces"},
                                                      {kAssetPictures, data / "pictures"}},
-        data / "shaders");
+        data / "shaders", data / "interface");
     input_ = std::make_unique<ViewInput>(window_, *editor_);
     ui_->session().tellProblems();
     if (options_.asksProject()) {

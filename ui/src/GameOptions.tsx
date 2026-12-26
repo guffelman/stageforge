@@ -12,7 +12,7 @@ import Search from "./Search";
 import Segments from "./Segments";
 import {gamePages, modPages, PROJECT_PAGE, SETTINGS} from "./settingsPages";
 import type {OwnedOption, SettingsPage} from "./settingsPages";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 
 const BAR_HEIGHT = 36;
 const MOD_HEADER_HEIGHT = 48;
@@ -83,7 +83,7 @@ export default function GameOptions({height, send}: PanelProps) {
   const {mods} = useLatest("otherMods");
   const {framework, frameworks} = useLatest("play");
   const {connected} = useLatest("live");
-  const place = useLatest("place");
+  const place = usePlace("settings");
   const goTo = useGoTo();
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<Source>("all");

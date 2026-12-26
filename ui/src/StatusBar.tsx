@@ -2,12 +2,13 @@ import {useEffect, useMemo} from "react";
 
 import Connection, {type ConnectionState} from "./Connection";
 import Icon, {COLORS} from "./Icon";
+import {turnDrawer} from "./layouts";
 import {isModProblem, problemCount} from "./log";
 import {roomTitle} from "./names";
 import {PROBLEMS} from "./ProblemsPanel";
 import type {Play} from "./protocol";
 import {inVersion} from "./sceneItems";
-import {clearMessage, useGoTo, useLatest} from "./store";
+import {clearMessage, useLatest} from "./store";
 import {useProblems} from "./useProblems";
 
 const MESSAGE_TIME = 5000;
@@ -33,13 +34,20 @@ function Hints() {
   ));
 }
 
+function DrawerLink({panel, count, place, quiet}: {panel: string; count: number; place: string; quiet: string}) {
+  return (
+    <span className={count > 0 ? "status-part status-link" : "status-part status-open"} onClick={() => turnDrawer(panel)}>
+      {count > 0 ? `${problemCount(count)} in the ${place}` : quiet}
+    </span>
+  );
+}
+
 export default function StatusBar() {
   const message = useLatest("message");
   const {state} = useLatest("play");
   const {stage, objects} = useLatest("scene");
   const {layer, room, selectedIds} = useLatest("state");
   const log = useLatest("log");
-  const goTo = useGoTo();
   const found = useProblems().length;
   const count = useMemo(() => inVersion(objects, layer).length, [objects, layer]);
   const problems = useMemo(() => log.filter(isModProblem).length, [log]);
@@ -68,12 +76,8 @@ export default function StatusBar() {
           {`${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}`}
         </span>
       )}
-      {found > 0 && (
-        <span className="status-part status-link" onClick={() => goTo(PROBLEMS)}>{`${problemCount(found)} in the project`}</span>
-      )}
-      {problems > 0 && (
-        <span className="status-part status-link" onClick={() => goTo("console")}>{`${problemCount(problems)} in the console`}</span>
-      )}
+      <DrawerLink panel={PROBLEMS} count={found} place="project" quiet="No problems" />
+      <DrawerLink panel="console" count={problems} place="console" quiet="Console" />
       <Connection {...GAME[state]} />
     </div>
   );

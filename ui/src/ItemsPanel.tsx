@@ -9,7 +9,7 @@ import PageList from "./PageList";
 import type {PanelProps} from "./panel";
 import type {ModItem, Send} from "./protocol";
 import Row from "./Row";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 import TalkText from "./TalkText";
 import TextField from "./TextField";
 
@@ -99,7 +99,7 @@ function Editor({item, height, onChange, onRemove, send}: EditorProps) {
 
 export default function ItemsPanel({height, send}: PanelProps) {
   const {items} = useLatest("items");
-  const place = useLatest("place");
+  const place = usePlace("items");
   const goTo = useGoTo();
   const at = Math.max(0, items.findIndex(({number}) => itemPlace(number) === place));
   const shown = items[at];

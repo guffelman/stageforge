@@ -5,11 +5,36 @@
     "place": "custom/stages",
     "text": "A project holds everything that goes into one mod.",
     "steps": [
-      "Pick New Stage in the File menu, or open a stage of the game from Assets.",
+      "Click the name of the stage at the top to open one of the game or start a new one.",
       "Fly with W A S D while you hold the right mouse button.",
       "Drag something from Assets into the view to place it.",
       "Press Play. The game starts where you are looking and follows most changes while it runs.",
       "Save writes the mod. Export Mod in the Project menu makes one file to share."
+    ]
+  },
+  {
+    "title": "Find your way around",
+    "icon": "search",
+    "place": "overview",
+    "text": "The icons on the left switch between workspaces. Each one keeps the panels for one kind of work.",
+    "steps": [
+      "Mod shows everything in your project. World is for stages, Story for dialog, cutscenes and missions, Content for items, effects and sounds, Code for scripts.",
+      "Search finds any stage, object, conversation, item, script or panel by its name.",
+      "Drag a tab to move its panel. Close it with the cross, and add another one with the plus.",
+      "Layout at the bottom left saves how you arranged things under a name. Standard is always there to go back to.",
+      "Problems and Console open from the bar at the bottom."
+    ]
+  },
+  {
+    "title": "Change a place of the game",
+    "icon": "game",
+    "place": "changes",
+    "text": "Every stage of the game can be changed. Your mod keeps only what is different.",
+    "steps": [
+      "Click the name of the stage at the top and search for the place.",
+      "What you add or change is marked in the Scene list. The filter there can show only those.",
+      "The Changes tab lists everything you changed, added and removed.",
+      "Put back returns one thing to how it is in the game, or everything at once. Undo works on it too."
     ]
   },
   {
@@ -282,7 +307,7 @@
     "place": "problems",
     "text": "Check the mod, then make one file of it.",
     "steps": [
-      "The Problems tab lists what is missing or leads nowhere. Click one to go there.",
+      "Problems in the bar at the bottom lists what is missing or leads nowhere. Click one to go there.",
       "Give the mod a name, a version and a picture in the project details.",
       "Pick Export Mod in the Project menu. You are warned about other mods that change the same things."
     ]

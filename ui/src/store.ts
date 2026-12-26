@@ -1,6 +1,7 @@
 import {useBridge, useBridgeEvent} from "@getcreact/creact";
 import {useCallback, useEffect, useSyncExternalStore} from "react";
 
+import {openPanel, setFinding} from "./layouts";
 import {addLines, type ShownLine} from "./log";
 import {addProfile} from "./profile";
 import type {
@@ -51,6 +52,7 @@ import type {
   TestRun,
   Water,
 } from "./protocol";
+import {panelOf, SEARCH} from "./workspaces";
 
 interface Picking {
   owner: number;
@@ -84,7 +86,7 @@ interface Latest {
   options: {groups: OptionGroup[]};
   picking: Picking | null;
   pieces: {pieces: Piece[]};
-  place: string;
+  places: Record<string, string>;
   play: Play;
   player: {status: PlayerStatus | null};
   project: Project;
@@ -93,7 +95,7 @@ interface Latest {
   saves: Saves;
   otherMods: OtherMods;
   savesShown: boolean;
-  scene: {stage: string; objects: ListedObject[]};
+  scene: {stage: string; objects: ListedObject[]; removed: ListedObject[]};
   script: {script: OpenScript | null};
   sound: {sound: OpenSound | null; changed: string[]};
   sounds: {names: string[]};
@@ -139,7 +141,7 @@ let latest: Latest = {
   options: {groups: []},
   picking: null,
   pieces: {pieces: []},
-  place: "game/stages",
+  places: {},
   play: {state: "stopped", framework: "", frameworks: [], program: "", problems: []},
   player: {status: null},
   project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
@@ -150,7 +152,7 @@ let latest: Latest = {
   waters: {waters: []},
   otherMods: {mods: [], changed: false, restartsGame: false},
   savesShown: false,
-  scene: {stage: "", objects: []},
+  scene: {stage: "", objects: [], removed: []},
   script: {script: null},
   sound: {sound: null, changed: []},
   sounds: {names: []},
@@ -208,7 +210,7 @@ export const clearLog = () => update({log: []});
 export const showSaves = (savesShown: boolean) => update({savesShown});
 export const closeQuestion = () => update({question: null});
 export const closeRecent = () => update({recent: {projects: null, first: false}});
-export const keepFolder = (folder: string) => update({folder});
+export const usePlace = (panel: string) => useLatest("places")[panel] ?? panel;
 export const setPicking = (picking: Picking | null) => update({picking});
 export const clearMessage = () => update({message: null});
 
@@ -220,7 +222,8 @@ function receive(event: Event) {
     case "profile": return event.profile && update({profiles: addProfile(latest.profiles, event.profile)});
     case "confirm": return update({question: event});
     case "showSaves": return showSaves(true);
-    case "show": return;
+    case "show":
+    case "place": return;
     default: return update({[event.type]: event});
   }
 }
@@ -230,12 +233,19 @@ export function useSend(): Send {
   return useCallback((command) => bridge.dispatch(command), [bridge]);
 }
 
+function keepPlace(place: string, send: Send) {
+  const panel = panelOf(place);
+  update(panel === "assets" && place !== panel ? {folder: place} : {places: {...latest.places, [panel]: place}});
+  send({type: "tab", tab: place});
+}
+
 export function useGoTo(): (place: string) => void {
   const send = useSend();
   return useCallback(
     (place) => {
-      update({place});
-      send({type: "tab", tab: place});
+      if (place === SEARCH) return setFinding(true);
+      keepPlace(place, send);
+      openPanel(panelOf(place));
     },
     [send],
   );
@@ -244,6 +254,12 @@ export function useGoTo(): (place: string) => void {
 export function useEditorMessages() {
   const send = useSend();
   const goTo = useGoTo();
-  useBridgeEvent<Event>((event) => (event.type === "show" ? goTo(event.tab) : receive(event)));
+  useBridgeEvent<Event>((event) => {
+    switch (event.type) {
+      case "show": return goTo(event.tab);
+      case "place": return keepPlace(event.tab, send);
+      default: return receive(event);
+    }
+  });
   useEffect(() => send({type: "ready"}), [send]);
 }

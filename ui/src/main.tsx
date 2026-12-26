@@ -18,5 +18,6 @@ import "./settings.css";
 import "./guide.css";
 import "./sound.css";
 import "./talk.css";
+import "./workspace.css";
 
 createRoot().render(<App />);

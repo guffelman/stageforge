@@ -5,7 +5,7 @@ import pages from "./guide.json";
 import Icon, {COLORS, type IconName} from "./Icon";
 import type {PanelProps} from "./panel";
 import type {Shortcut} from "./protocol";
-import {useGoTo, useLatest} from "./store";
+import {useGoTo, useLatest, usePlace} from "./store";
 
 interface Page {
   title: string;
@@ -39,7 +39,7 @@ function Keys({shortcuts}: {shortcuts: Shortcut[]}) {
 
 export default function GuidePanel({height}: PanelProps) {
   const {shortcuts} = useLatest("shortcuts");
-  const place = useLatest("place");
+  const place = usePlace("guide");
   const goTo = useGoTo();
   const bar = useFilterBar();
   const filter = useFilter(PAGES, NO_CHOICES, textOf);

@@ -102,10 +102,12 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
 void addStages(const UiPorts& ui, Editor& editor, Session& session) {
     addLeaving(ui, session, "open", [&](const json& in) {
         editor.open(in.at("stage").get<std::string>());
+        ui.feed.show("view");
         ui.feed.setLoading(true);
     });
     addLeaving(ui, session, "create", [&](const json&) {
         editor.create();
+        ui.feed.show("view");
         ui.feed.setLoading(true);
     });
     ui.commands.add("follow", [&](const json& in) { followExit(ui, editor, session, in); });

@@ -24,7 +24,7 @@ constexpr std::uint64_t kScriptMemory = 512ULL * 1024 * 1024;
 Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
        LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
-       const std::filesystem::path& shaders)
+       const std::filesystem::path& shaders, const std::filesystem::path& storage)
     : window_(window),
       editor_(editor),
       assets_(interface, pictures),
@@ -38,7 +38,7 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
     addTopics(playtest, live, pace);
     const std::u8string cache = shaders.u8string();
     creact_stratus::configure({.shaderCacheDirectory = {cache.begin(), cache.end()}});
-    openHost(device, interface);
+    openHost(device, interface, storage);
 }
 
 void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
@@ -82,7 +82,8 @@ void Ui::drop(const SDL_DropEvent& event) {
     }
 }
 
-void Ui::openHost(stratus::Device& device, const std::filesystem::path& interface) {
+void Ui::openHost(stratus::Device& device, const std::filesystem::path& interface,
+                  const std::filesystem::path& storage) {
     creact_stratus_register();
     creact::Host::CreateInfo info;
     info.nativeWindow = window_;
@@ -91,6 +92,8 @@ void Ui::openHost(stratus::Device& device, const std::filesystem::path& interfac
     SDL_GetWindowSize(window_, &info.logicalWidth, &info.logicalHeight);
     info.deviceScale = SDL_GetWindowPixelDensity(window_);
     info.assetsRoot = interface.string();
+    const std::u8string kept = storage.u8string();
+    info.storageDir = {kept.begin(), kept.end()};
     info.assetSource = &assets_;
     info.router = this;
     info.availableModules = {creact::browserLayout(), creact::svgRaster()};

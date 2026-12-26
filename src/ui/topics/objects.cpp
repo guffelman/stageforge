@@ -75,7 +75,18 @@ json sceneMessage(const Editor& editor) {
             objects.push_back(listItem(object, editor));
         }
     }
-    return {{"type", "scene"}, {"stage", editor.scene().stage()}, {"objects", std::move(objects)}};
+    json removed = json::array();
+    if (!editor.document().isCustom()) {
+        for (const auto& [id, object] : editor.document().original().objects()) {
+            if (editor.scene().find(id) == nullptr) {
+                removed.push_back(listItem(object, editor));
+            }
+        }
+    }
+    return {{"type", "scene"},
+            {"stage", editor.scene().stage()},
+            {"objects", std::move(objects)},
+            {"removed", std::move(removed)}};
 }
 
 json watersMessage(const Editor& editor) {
@@ -157,6 +168,9 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("ground", [&](const json&) { editor.tools().dropToGround(); });
     ui.commands.add("remove", [&](const json&) { editor.tools().remove(); });
+    ui.commands.add("putBack", [&](const json& in) {
+        editor.document().putBack(in.at("ids").get<std::vector<ObjectId>>());
+    });
     ui.commands.add("duplicate", [&](const json&) { editor.tools().duplicate(); });
     ui.commands.add("deselect", [&](const json&) {
         editor.setMode(Mode::Edit);

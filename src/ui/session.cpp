@@ -22,7 +22,7 @@ void Session::use(level::Project project) {
     if (editor_.openLast()) {
         feed_.setLoading(true);
     } else {
-        feed_.show("game/stages");
+        feed_.place("game/stages");
     }
 }
 
@@ -125,7 +125,7 @@ void Session::showStage() {
     stage_ = editor_.scene().stage();
     if (editor_.document().isOpen()) {
         const std::string kept = editor_.views().tab();
-        feed_.show(std::exchange(restoresTab_, false) && !kept.empty() ? kept : "game/basics");
+        feed_.place(std::exchange(restoresTab_, false) && !kept.empty() ? kept : "game/basics");
     }
 }
 
