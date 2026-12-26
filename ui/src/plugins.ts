@@ -1,4 +1,4 @@
-import type {ListedScript, Plugin} from "./protocol";
+import type {ListedScript, Plugin, PluginAbout} from "./protocol";
 
 export const PLUGINS_TAB = "plugins";
 const SYSTEM = "system";
@@ -11,6 +11,9 @@ export const systemOf = (scripts: ListedScript[], plugin: string) =>
 
 export const behaviorsOf = (scripts: ListedScript[], plugin: string) =>
   scripts.filter(({stage, name}) => stage === folderOf(plugin) && name !== SYSTEM);
+
+export const isBuiltIn = (about: PluginAbout[], stage: string) =>
+  about.some(({name, builtIn}) => builtIn && stage === folderOf(name));
 
 export const allBehaviors = (scripts: ListedScript[], plugins: Plugin[]) =>
   plugins.filter(({on}) => on).flatMap(({name}) => behaviorsOf(scripts, name).map((script) => ({plugin: name, script})));

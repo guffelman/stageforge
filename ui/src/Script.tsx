@@ -2,7 +2,7 @@ import {PLAYER} from "./groups";
 import Icon, {COLORS} from "./Icon";
 import {actorTitle, fileTitle} from "./names";
 import Picker from "./Picker";
-import {allBehaviors, behaviorKey, placeOfScript} from "./plugins";
+import {allBehaviors, behaviorKey, isBuiltIn, placeOfScript} from "./plugins";
 import PropertyRows from "./PropertyRows";
 import type {SceneObject, Send} from "./protocol";
 import ScriptLinks from "./ScriptLinks";
@@ -15,7 +15,7 @@ export default function Script({object, send}: {object: SceneObject; send: Send}
   const {stage} = useLatest("scene");
   const {scripts} = useLatest("files");
   const {script, scriptValues, name: actor} = object;
-  const {plugins} = useLatest("plugins");
+  const {plugins, about} = useLatest("plugins");
   const place = placeOfScript(script, stage);
   const own = scripts.find((other) => other.stage === place.stage && other.name === place.name);
   const behaviors = allBehaviors(scripts, plugins).map(({plugin, script: {name}}) => ({
@@ -30,10 +30,12 @@ export default function Script({object, send}: {object: SceneObject; send: Send}
         <div className="value">
           <span className="line-name">{`${script}.luau`}</span>
           <div className="grow" />
-          <button className="action" onClick={() => send({type: "openScript", ...place})}>
-            <Icon name="edit" />
-            <span>Edit</span>
-          </button>
+          {!isBuiltIn(about, place.stage) && (
+            <button className="action" onClick={() => send({type: "openScript", ...place})}>
+              <Icon name="edit" />
+              <span>Edit</span>
+            </button>
+          )}
           <button className="tool-button" onClick={() => send({type: "setScript", name: ""})}>
             <Icon name="remove" color={COLORS.remove} />
           </button>

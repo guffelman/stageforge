@@ -65,7 +65,7 @@ std::vector<PluginTool> PluginTools::list() const {
     std::vector<PluginTool> out;
     for (const InstalledPlugin& plugin : document_.plugins().list()) {
         const fs::path root = document_.project().root();
-        const fs::path folder = level::pluginFolder(root, plugin.about.name) / level::kTools;
+        const fs::path folder = level::extensionFolder(root, plugin.about.name) / level::kTools;
         if (!fs::is_directory(folder)) {
             continue;
         }
@@ -87,7 +87,7 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
     const fs::path file = out.model;
     if (out.isModel() && !file.has_parent_path()) {
         const std::string plugin = in.value("from", tool);
-        const fs::path folder = level::pluginFolder(document_.project().root(), plugin);
+        const fs::path folder = level::extensionFolder(document_.project().root(), plugin);
         const std::string name = fs::path(kModels) / (plugin + "_" + file.stem().string());
         out.model =
             copyIn(document_.folder(), name, stagekit::safePath(folder / kModels, file.string()));
@@ -98,7 +98,7 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
 void PluginTools::run(const std::string& plugin, const std::string& tool, const json& values) {
     document_.requireCustom("a tool of a plugin");
     const Scene& scene = document_.scene();
-    const fs::path folder = level::pluginFolder(document_.project().root(), plugin);
+    const fs::path folder = level::extensionFolder(document_.project().root(), plugin);
     const fs::path script = stagekit::safePath(folder / level::kTools, tool + ".luau");
     json shown = sceneToJson(scene);
     shown["plugins"] = pluginNames(document_.plugins().list());

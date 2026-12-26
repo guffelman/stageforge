@@ -167,6 +167,7 @@ export interface PluginAbout {
   version: string;
   author: string;
   problem: string;
+  builtIn: boolean;
 }
 
 export interface PluginTool {
@@ -769,6 +770,7 @@ export type Command =
   | {type: "editMissions"; missions: Mission[]}
   | {type: "editEffects"; effects: OwnEffect[]}
   | {type: "editPlugins"; plugins: Plugin[]}
+  | {type: "copyFeature"; name: string}
   | {type: "addPlugin"}
   | {type: "downloadPlugin"; address: string}
   | {type: "removePlugin"; name: string}

@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -89,7 +90,10 @@ private:
 
     void findAssets(Found& out) const;
     void findScripts(Found& out) const;
-    [[nodiscard]] ScriptFile readScript(const std::string& stage, const std::string& name) const;
+    [[nodiscard]] std::set<std::string> extensionNames() const;
+    [[nodiscard]] ScriptFile readScript(const std::string& stage,
+                                        const std::filesystem::path& folder,
+                                        const std::string& name) const;
     void findShaders(Found& out) const;
     void findPluginFiles(Found& out) const;
 

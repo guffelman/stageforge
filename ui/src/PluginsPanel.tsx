@@ -17,7 +17,7 @@ interface PageProps {
   send: Send;
 }
 
-function Behaviors({plugin, send}: {plugin: string; send: Send}) {
+function Behaviors({plugin, builtIn, send}: {plugin: string; builtIn: boolean; send: Send}) {
   const {scripts} = useLatest("files");
   const {selected} = useLatest("state");
   const behaviors = behaviorsOf(scripts, plugin);
@@ -31,7 +31,7 @@ function Behaviors({plugin, send}: {plugin: string; send: Send}) {
           <Icon name="script" size={13} color={COLORS.actor} />
           <span className="line-name">{fileTitle(name)}</span>
           <div className="grow" />
-          <button className="link" onClick={() => send({type: "openScript", stage, name})}>Code</button>
+          {!builtIn && <button className="link" onClick={() => send({type: "openScript", stage, name})}>Code</button>}
           <button className="action" disabled={selected === null} onClick={() => send({type: "setScript", name: behaviorKey(plugin, name)})}>
             Use
           </button>
@@ -79,9 +79,17 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
           <span className="quiet line-name">{[about.version, about.author && `by ${about.author}`].filter(Boolean).join(" ")}</span>
         </div>
         <div className="grow" />
-        <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
-        <span className="quiet">Use this plugin</span>
-        <OnOff on={on} onChange={(next) => onChange({on: next})} />
+        {about.builtIn ? (
+          <button className="link" onClick={() => send({type: "copyFeature", name})}>Copy to my project</button>
+        ) : (
+          <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
+        )}
+        {(!about.builtIn || system !== undefined) && (
+          <>
+            <span className="quiet">Use this</span>
+            <OnOff on={on} onChange={(next) => onChange({on: next})} />
+          </>
+        )}
       </div>
       <div className="item-page">
         <div className="item-fields">
@@ -89,7 +97,7 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
           {system !== undefined && <PropertyRows properties={system.properties} values={values} onChange={setValue} />}
         </div>
         {tools.filter((tool) => tool.plugin === name).map((tool) => <Tool key={tool.name} tool={tool} send={send} />)}
-        <Behaviors plugin={name} send={send} />
+        <Behaviors plugin={name} builtIn={about.builtIn} send={send} />
       </div>
     </div>
   );

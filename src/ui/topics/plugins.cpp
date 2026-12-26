@@ -19,16 +19,17 @@ json toolsToJson(const PluginTools& tools) {
 
 json pluginsMessage(const Plugins& plugins, const PluginTools& tools) {
     json about = json::array();
-    for (const auto& [plugin, problem] : plugins.list()) {
+    for (const auto& [plugin, problem, isBuiltIn] : plugins.list()) {
         about.push_back({{"name", plugin.name},
                          {"title", plugin.title},
                          {"about", plugin.about},
                          {"version", plugin.version},
                          {"author", plugin.author},
-                         {"problem", problem}});
+                         {"problem", problem},
+                         {"builtIn", isBuiltIn}});
     }
     return {{"type", "plugins"},
-            {"plugins", plugins.part().held()},
+            {"plugins", plugins.entries()},
             {"about", std::move(about)},
             {"tools", toolsToJson(tools)}};
 }
@@ -45,11 +46,13 @@ void addPlugins(const UiPorts& ui, Editor& editor) {
                     [&](const json& in) { plugins.download(in.at("address").get<std::string>()); });
     ui.commands.add("removePlugin",
                     [&](const json& in) { plugins.remove(in.at("name").get<std::string>()); });
+    ui.commands.add("copyFeature",
+                    [&](const json& in) { plugins.copyFeature(in.at("name").get<std::string>()); });
     ui.commands.add("runPluginTool", [&](const json& in) {
         editor.pluginTools().run(in.at("plugin").get<std::string>(),
                                  in.at("name").get<std::string>(), in.at("values"));
     });
-    ui.commands.add("editPlugins", [&](const json& in) { plugins.part().edit(in.at("plugins")); });
+    ui.commands.add("editPlugins", [&](const json& in) { plugins.edit(in.at("plugins")); });
     ui.feed.watch(
         [&] { return std::pair(plugins.part().revision(), editor.document().files().revision()); },
         [&] { return pluginsMessage(plugins, editor.pluginTools()); });

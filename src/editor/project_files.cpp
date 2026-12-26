@@ -8,6 +8,7 @@
 #include "editor/prefab.hpp"
 #include "scene/level.hpp"
 #include "scene/shaders.hpp"
+#include "stagekit/framework/features.hpp"
 #include "stagekit/import/scene.hpp"
 #include "stagekit/level/scripts.hpp"
 #include "stagekit/utility/error.hpp"
@@ -135,31 +136,46 @@ void ProjectFiles::findScripts(Found& out) const {
     if (!fs::is_directory(root_)) {
         return;
     }
-    const auto add = [&](const std::string& stage) {
-        for (const std::string& name : level::scriptsIn(root_ / stage)) {
-            out.scripts.push_back(readScript(stage, name));
+    const auto add = [&](const std::string& stage, const fs::path& folder) {
+        for (const std::string& name : level::scriptsIn(folder)) {
+            out.scripts.push_back(readScript(stage, folder, name));
         }
     };
-    add("");
+    add("", root_);
     for (const auto& entry : fs::directory_iterator(root_)) {
         if (entry.is_directory()) {
-            add(entry.path().filename().string());
+            add(entry.path().filename().string(), entry.path());
         }
     }
-    if (fs::is_directory(root_ / level::kPlugins)) {
-        for (const auto& entry : fs::directory_iterator(root_ / level::kPlugins)) {
-            const fs::path plugin = entry.path().lexically_relative(root_);
-            add(plugin.generic_string());
-            add((plugin / level::kItemUses).generic_string());
-            add((plugin / level::kTests).generic_string());
+    for (const std::string& name : extensionNames()) {
+        const fs::path stage = fs::path(level::kPlugins) / name;
+        const fs::path folder = level::extensionFolder(root_, name);
+        for (const fs::path& part :
+             {fs::path(), fs::path(level::kItemUses), fs::path(level::kTests)}) {
+            add(part.empty() ? stage.generic_string() : (stage / part).generic_string(),
+                folder / part);
         }
     }
     std::ranges::sort(out.scripts, {},
                       [](const ScriptFile& script) { return std::tie(script.stage, script.name); });
 }
 
-ScriptFile ProjectFiles::readScript(const std::string& stage, const std::string& name) const {
-    const fs::path file = level::scriptFile(root_ / stage, name);
+std::set<std::string> ProjectFiles::extensionNames() const {
+    std::set<std::string> out;
+    if (fs::is_directory(root_ / level::kPlugins)) {
+        for (const auto& entry : fs::directory_iterator(root_ / level::kPlugins)) {
+            out.insert(entry.path().filename().string());
+        }
+    }
+    for (const stagekit::Plugin& feature : stagekit::listFeatures()) {
+        out.insert(feature.name);
+    }
+    return out;
+}
+
+ScriptFile ProjectFiles::readScript(const std::string& stage, const fs::path& folder,
+                                    const std::string& name) const {
+    const fs::path file = level::scriptFile(folder, name);
     const stagekit::FileTime changed = stagekit::fileTime(file);
     const auto before = std::ranges::find_if(found_.scripts, [&](const ScriptFile& script) {
         return script.stage == stage && script.name == name && script.changed == changed;
