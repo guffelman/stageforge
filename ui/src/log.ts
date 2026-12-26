@@ -14,4 +14,6 @@ export function addLines(before: ShownLine[], lines: LogLine[]): ShownLine[] {
 
 export const isProblem = ({level}: LogLine) => level === "warning" || level === "error";
 
+export const isModProblem = (line: LogLine) => line.source === "mods" && isProblem(line);
+
 export const problemCount = (count: number) => (count === 1 ? "1 problem" : `${count} problems`);

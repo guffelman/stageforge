@@ -60,6 +60,17 @@ function askRunning(command: GameCommand, live: Live): Prompt {
 function promptFor(question: Question, stage: string, live: Live): Prompt {
   switch (question.reason) {
     case "unsaved":
+      if (question.command.type === "exportMod") {
+        return {
+          title: "Save before exporting?",
+          note: "The mod only holds what you have saved",
+          choices: [
+            {title: "Save and export", command: {...question.command, save: true}},
+            {title: "Export the last save", command: {...question.command, save: false}},
+            {title: "Not now", command: null},
+          ],
+        };
+      }
       return {
         title: `Save your changes to ${stageTitle(stage)}?`,
         note: "They are lost if you leave without saving",

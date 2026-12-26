@@ -160,3 +160,27 @@
   width: 62px;
   color: var(--quiet);
 }
+
+.modded {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modded .picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.info {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}

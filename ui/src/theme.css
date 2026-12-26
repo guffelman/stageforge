@@ -8,6 +8,7 @@
   --field: #111215;
   --float: #1c1e22f2;
   --scrim: #060709b8;
+  --black: #000000;
   --divide: #2a2d33;
   --edge: #3b4049;
   --text: #d6d9de;
@@ -40,6 +41,11 @@
   --game: #86b596;
   --engine: #8ba6cf;
   --mods: #b79bdc;
+  --menu-back: #060906;
+  --menu-edge: #826c36;
+  --menu-gold: #c9a84c;
+  --menu-text: #eee8d4;
+  --menu-accent: #3fa978;
   --code: Menlo, monospace;
   --small: 11px;
   --body: 12px;
@@ -63,6 +69,7 @@ body {
 .code-box,
 .asset-details,
 .settings-pages,
+.talk-page,
 .project-page,
 .filter-choices {
   scrollbar-width: thin;

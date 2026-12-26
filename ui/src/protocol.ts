@@ -6,17 +6,20 @@ export interface Arrival {
   spawn: number;
 }
 
-export interface Exit extends Arrival {
+export interface Destination extends Arrival {
   stage: string;
+}
+
+export interface Exit extends Destination {
   hour: number;
   layer: number;
   fade: number;
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "numberedExit" | "light" | "pathPoint";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp";
 
-export type ModelUse = "solid" | "shown" | "water" | "barrier";
+export type ModelUse = "solid" | "shown" | "water" | "barrier" | "creature";
 
 export interface DayPart {
   sunlight: string;
@@ -35,9 +38,37 @@ export interface DayPart {
   groundLight: number;
 }
 
+export interface ScreenLook {
+  glow: number;
+  contrast: number;
+  color: number;
+  warmth: number;
+  edges: number;
+  grain: number;
+  corners: number;
+  haze: number;
+  focus: number;
+}
+
+export type BakeQuality = "draft" | "good" | "best";
 export interface StageLight {
   sky: string;
   parts: DayPart[];
+  baked: boolean;
+  bakeQuality: BakeQuality;
+  screen: ScreenLook;
+  music: string;
+}
+
+export interface LampLook {
+  color: string;
+  reach: number;
+  cone: number;
+}
+
+export interface FlameLook {
+  size: number;
+  height: number;
 }
 
 export interface ListedObject {
@@ -51,6 +82,7 @@ export interface ListedObject {
   params: string;
   angle: Triple;
   script: string;
+  ownEffect: string;
   placed: boolean;
   live: boolean;
   arrival: number | null;
@@ -61,10 +93,17 @@ export interface ListedObject {
 export interface SceneObject extends ListedObject {
   position: Triple;
   scale: Triple | null;
+  scriptValues: Record<string, OptionValue>;
+  scriptLinks: ScriptLink[];
   modelFiles: GameFile[];
   model: string;
+  isRoom: boolean;
+  triggers: boolean;
+  sources: number[] | null;
   use: ModelUse;
   light: StageLight | null;
+  lamp: LampLook | null;
+  flame: FlameLook | null;
 }
 
 export interface Clip {
@@ -96,9 +135,210 @@ export interface ScriptFile {
   name: string;
 }
 
+export interface ScriptProperty {
+  name: string;
+  value: OptionValue;
+}
+
+export interface ScriptLink {
+  name: string;
+  method: string;
+  target: number;
+}
+
+export interface ListedScript extends ScriptFile {
+  properties: ScriptProperty[];
+  links: string[];
+  events: string[];
+  methods: string[];
+  tests: string[];
+}
+
+export interface Plugin {
+  name: string;
+  on: boolean;
+  values: Record<string, OptionValue>;
+}
+
+export interface PluginAbout {
+  name: string;
+  title: string;
+  about: string;
+  version: string;
+  author: string;
+  problem: string;
+}
+
+export interface PluginTool {
+  plugin: string;
+  name: string;
+  properties: ScriptProperty[];
+}
+
 export interface OpenScript extends ScriptFile {
   shader: boolean;
   text: string;
+}
+
+export type PieceKind = "heading" | "text" | "missions" | "switch" | "choice" | "number" | "button";
+
+export interface MenuPiece {
+  kind: PieceKind;
+  text: string;
+  key?: string;
+  help?: string;
+  value?: OptionValue;
+  choices?: string[];
+  least?: number;
+  most?: number;
+  step?: number;
+  action?: string;
+}
+
+export interface ModMenu {
+  title: string;
+  pieces: MenuPiece[];
+}
+
+export interface ModItem {
+  name: string;
+  key: string;
+  number: number;
+  found: string;
+  text: string;
+  model: number | string;
+  picture: number | string;
+  action: string;
+  value: OptionValue;
+  use: string;
+  used: {action: string; value: OptionValue};
+}
+
+export type MissionGoal = "told" | "item" | "rupees" | "beat" | "stage" | "switch" | "story";
+
+export interface MissionStep {
+  text: string;
+  goal: MissionGoal;
+  value: OptionValue;
+  count: number;
+  stage: string;
+  reward: {action: string; value: OptionValue};
+}
+
+export interface Mission {
+  name: string;
+  key: string;
+  number: number;
+  steps: MissionStep[];
+}
+
+export interface OwnEffect {
+  number: number;
+  name: string;
+  from: number;
+  color: string;
+  picture: string;
+  size: number;
+  amount: number;
+  speed: number;
+  life: number;
+  area: number;
+}
+
+export interface Look {
+  eye: Triple;
+  target: Triple;
+  fov?: number;
+}
+
+export type LinkPose = "turn" | "surprise" | "look_around" | "look_up" | "nod" | "crouch" | "gape";
+export type Move = "stand" | "walk" | "run" | "place" | "hide" | LinkPose;
+
+export interface Act {
+  move: Move;
+  position?: Triple;
+  yaw?: number;
+}
+
+export interface CastClip {
+  archive: string;
+  file: string;
+  entry: number;
+  loops: boolean;
+}
+
+export interface CastPart extends Act {
+  actor: string;
+  home: Triple;
+  clip?: CastClip;
+}
+
+export interface CastMember {
+  id: number;
+  actor: string;
+  home: Triple;
+  clips: CastClip[];
+}
+
+export interface Shot {
+  from: Look;
+  to?: Look;
+  seconds?: number;
+  text?: string;
+  voice?: number;
+  mood?: number;
+  link?: Act;
+  cast?: CastPart[];
+  fadeIn?: boolean;
+  fadeOut?: boolean;
+  flag?: number;
+  switch?: number;
+  signal?: string;
+}
+
+export interface Cutscene {
+  name: string;
+  stage: string;
+  number: number;
+  shots: Shot[];
+  next?: Destination;
+}
+
+export interface Preview {
+  shown: {number: number; shot: number; text: string; dark: number} | null;
+  zoomed: boolean;
+}
+
+interface ShotPlace {
+  number: number;
+  shot: number;
+}
+
+type ViewEnd = ShotPlace & {end: "from" | "to"};
+
+export type TalkKind = "say" | "ask" | "check" | "do" | "go";
+
+export interface TalkAnswer {
+  text?: string;
+  steps: TalkStep[];
+}
+
+export interface TalkStep {
+  kind: TalkKind;
+  text?: string;
+  name?: string;
+  value?: number;
+  count?: number;
+  answers?: TalkAnswer[];
+}
+
+export interface Talk {
+  name: string;
+  number: number;
+  window: number;
+  voice?: number;
+  mood?: number;
+  steps: TalkStep[];
 }
 
 export interface ProjectAsset {
@@ -121,9 +361,10 @@ export interface TexturePack {
 export interface ProjectFiles {
   folders: string[];
   assets: ProjectAsset[];
-  scripts: ScriptFile[];
+  scripts: ListedScript[];
   shaders: ShaderFile[];
   packs: TexturePack[];
+  prefabs: string[];
 }
 
 export type LogSource = "game" | "engine" | "mods" | "command";
@@ -136,7 +377,7 @@ export interface LogLine {
   mod: string;
   text: string;
 }
-export type Mode = "edit" | "pieces" | "land";
+export type Mode = "edit" | "pieces" | "land" | "barrier";
 export type Paint = "Grass" | "Dirt" | "Rock" | "Sand" | "Snow";
 
 export interface LandBrush {
@@ -148,6 +389,10 @@ export interface LandBrush {
   smallest: number;
   largest: number;
 }
+
+export type Landform = "meadow" | "hills" | "mountains" | "dunes" | "snow";
+
+export type PlantChoice = {ready: string} | {piece: string};
 
 export interface Piece {
   title: string;
@@ -213,6 +458,7 @@ export interface EditorState {
   canPick: boolean;
   canShape: boolean;
   land: LandBrush;
+  barrier: {height: number; lowest: number; highest: number};
   pickedParts: number;
   selected: SceneObject | null;
   selectedIds: number[];
@@ -224,6 +470,7 @@ export interface EditorState {
   room: number | null;
   solids: boolean;
   paths: boolean;
+  probes: boolean;
   scriptUnsaved: boolean;
   unsaved: boolean;
 }
@@ -254,6 +501,41 @@ export interface Play {
   frameworks: {id: string; title: string}[];
   program: string;
   problems: string[];
+}
+
+export interface StageBit {
+  kind: "chest" | "taken" | "switch";
+  number: number;
+  on: boolean;
+}
+
+export interface OtherMod {
+  folder: string;
+  name: string;
+  version: string;
+  author: string;
+  on: boolean;
+  groups: OptionGroup[];
+  problem: string | null;
+}
+
+export interface Water {
+  object: number;
+  deepest: number;
+  canSwim: boolean;
+  hasWayOut: boolean;
+}
+
+export interface ModClash {
+  first: string;
+  second: string;
+  shared: string[];
+}
+
+export interface OtherMods {
+  mods: OtherMod[];
+  changed: boolean;
+  restartsGame: boolean;
 }
 
 export interface PlayerStatus {
@@ -293,6 +575,54 @@ export interface LiveFields {
   values: {name: string; value: string}[];
 }
 
+export interface Cost {
+  name: string;
+  seconds: number;
+  slowest: number;
+  calls: number;
+}
+
+export interface Profile {
+  frames: number;
+  seconds: number;
+  slowest: number;
+  parts: Cost[];
+  actors: Cost[];
+  scripts: Cost[];
+}
+
+export type TestState = "waiting" | "running" | "passed" | "failed";
+
+export interface SuiteTest {
+  file: string;
+  name: string;
+  state: TestState;
+  problem: string;
+  said: string;
+  seconds: number;
+}
+
+export interface TestRun {
+  script: string;
+  done: boolean;
+  results: {name: string; problem: string}[];
+}
+
+export interface LiveScript {
+  name: string;
+  values: {name: string; value: OptionValue; fixed: boolean}[];
+}
+
+export interface ScriptProblem {
+  line: number;
+  text: string;
+}
+
+export interface ScriptHint {
+  name: string;
+  detail: string;
+}
+
 export type CameraMode = "free" | "follow" | "game" | "steer";
 
 export interface Live {
@@ -301,6 +631,9 @@ export interface Live {
   stage: string;
   camera: CameraMode;
   frozen: boolean;
+  profiling: boolean;
+  recording: boolean;
+  reason: string;
   canKeep: boolean;
 }
 
@@ -329,11 +662,17 @@ export interface Menu {
   items: {title: string; command: Command | null; keys: string; enabled: boolean; checked: boolean}[];
 }
 
+export interface Shortcut {
+  title: string;
+  keys: string;
+}
+
 export type Event =
   | {type: "show"; tab: string}
   | {type: "showSaves"}
   | ({type: "confirm"} & Question)
   | {type: "menus"; menus: Menu[]}
+  | {type: "shortcuts"; shortcuts: Shortcut[]}
   | ({type: "project"} & Project)
   | {type: "recent"; projects: RecentProject[] | null; first: boolean}
   | {type: "stages"; names: string[]; own: string[]}
@@ -343,12 +682,23 @@ export type Event =
   | {type: "model"; model: ModelDetails | null; changed: string[]}
   | {type: "sounds"; names: string[]}
   | {type: "sound"; sound: OpenSound | null; changed: string[]}
+  | {type: "talks"; talks: Talk[]; problem: string}
+  | {type: "menu"; menu: ModMenu}
+  | {type: "items"; items: ModItem[]}
+  | {type: "missions"; missions: Mission[]}
+  | {type: "effects"; effects: OwnEffect[]}
+  | {type: "plugins"; plugins: Plugin[]; about: PluginAbout[]; tools: PluginTool[]}
+  | {type: "cutscenes"; cutscenes: Cutscene[]}
+  | {type: "cast"; members: CastMember[]}
+  | ({type: "preview"} & Preview)
   | {type: "heard"; at: number | null}
   | {type: "scene"; stage: string; objects: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
   | ({type: "files"} & ProjectFiles)
   | {type: "script"; script: OpenScript | null}
+  | {type: "scriptProblems"; problems: ScriptProblem[]}
+  | {type: "scriptHints"; hints: ScriptHint[]}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
@@ -356,7 +706,14 @@ export type Event =
   | {type: "options"; groups: OptionGroup[]}
   | {type: "flags"; flags: GameFlags | null}
   | {type: "fields"; fields: LiveFields | null}
+  | {type: "liveScripts"; id: number; scripts: LiveScript[]}
+  | {type: "tests"; run: TestRun | null}
+  | {type: "suite"; running: boolean; tests: SuiteTest[]}
+  | {type: "profile"; profile: Profile | null}
   | ({type: "saves"} & Saves)
+  | ({type: "otherMods"} & OtherMods)
+  | {type: "clashes"; clashes: ModClash[]}
+  | {type: "waters"; waters: Water[]}
   | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
@@ -374,7 +731,7 @@ export type Question =
   | {reason: "running"; command: GameCommand};
 
 export type LeaveCommand =
-  | (({type: "open"; stage: string} | {type: "create" | "follow" | "quit"}) & {save?: boolean})
+  | (({type: "open"; stage: string} | {type: "create" | "follow" | "quit" | "exportMod"}) & {save?: boolean})
   | SwitchCommand;
 
 export type Command =
@@ -382,12 +739,16 @@ export type Command =
   | {type: "show"; tab: string}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "newScript" | "stageScript" | "showMod"}
-  | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addWeather" | "clearPiece"}
+  | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addLamp" | "addWeather" | "clearPiece"}
   | {type: "takeSky"; stage: string}
   | {type: "mode"; mode: Mode}
   | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
   | ({type: "brush"} & Partial<Pick<LandBrush, "kind" | "paint" | "radius" | "strength">>)
   | {type: "resizeBrush"; by: number}
+  | {type: "barrierHeight"; height: number}
+  | {type: "shapeLand"; form: Landform; seed: number; height: number; cliffs: boolean; preview: boolean}
+  | ({type: "plant"; grounds: Paint[]; spacing: number; most: number; seed: number} & PlantChoice)
+  | ({type: "clearPlants"} & PlantChoice)
   | {type: "arrivals"; stage: string}
   | {type: "chooseGame" | "chooseSave" | "addSaves" | "findSaves" | "showSaves"}
   | {type: "removeSaves"; folder: string}
@@ -397,9 +758,28 @@ export type Command =
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
   | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>}
   | {type: "openSound"; name: string}
-  | {type: "loadSound" | "exportSound" | "restoreSound" | "stopSound"}
+  | {type: "addSound" | "loadSound" | "exportSound" | "restoreSound" | "stopSound"}
   | {type: "playSound"; at: number}
+  | {type: "playInGame"; number: number}
   | ({type: "editSound"} & Partial<SoundEdit>)
+  | {type: "editTalk"; talk: Talk}
+  | {type: "removeTalk"; number: number}
+  | {type: "editMenu"; menu: ModMenu}
+  | {type: "editItems"; items: ModItem[]}
+  | {type: "editMissions"; missions: Mission[]}
+  | {type: "editEffects"; effects: OwnEffect[]}
+  | {type: "editPlugins"; plugins: Plugin[]}
+  | {type: "addPlugin"}
+  | {type: "downloadPlugin"; address: string}
+  | {type: "removePlugin"; name: string}
+  | {type: "runPluginTool"; plugin: string; name: string; values: Record<string, OptionValue>}
+  | {type: "editCutscenes"; cutscenes: Cutscene[]}
+  | {type: "newCutscene"; name: string; number: number}
+  | {type: "addShot" | "previewScene"; number: number}
+  | ({type: "takeView" | "showView"} & ViewEnd)
+  | ({type: "takeSpot"; move: Move; part?: number} & ShotPlace)
+  | ({type: "addToCast"; id: number} & ShotPlace)
+  | {type: "stopPreview" | "usualLens"}
   | {type: "setNumber"; name: string; value: number}
   | {type: "setItem"; slot: number; item: number}
   | {type: "transform"}
@@ -409,20 +789,44 @@ export type Command =
   | {type: "setField"; name: string; value: string}
   | {type: "useSave"; file?: string; slot?: number}
   | {type: "newProject" | "chooseProject" | "chooseProjectFolder" | "recentProjects" | "saveProjectAs"}
-  | {type: "showProject" | "leaveOut"}
+  | {type: "showProject" | "leaveOut" | "exportMod"; save?: boolean}
   | ({type: "editProject"} & Partial<Pick<Project, "name" | "author" | "version">>)
   | {type: "tab"; tab: string}
   | GameCommand
   | {type: "framework"; id: string}
-  | {type: "connectGame" | "placePlayer" | "keepPlace"}
+  | {type: "connectGame" | "placePlayer" | "keepPlace" | "restartHere" | "addMod"}
+  | {type: "testObject"; id: number; bits: StageBit[]}
+  | {type: "editInBlender"; id: number}
+  | {type: "addEffect"; number: number}
+  | {type: "addReady"; name: string}
+  | {type: "connect"; id: number; sources: number[]}
+  | {type: "removeMod"; folder: string}
+  | {type: "setModOn"; folder: string; on: boolean}
+  | {type: "setModOption"; folder: string; id: string; value: OptionValue}
+  | {type: "resetModOptions"; folder: string}
+  | {type: "restartOnChange"; on: boolean}
   | {type: "liveCamera"; camera: CameraMode}
   | {type: "freeze"; on: boolean}
+  | {type: "advance"}
+  | {type: "profile"; on: boolean}
+  | {type: "runTests"; script: string; names: string[]}
+  | {type: "runSuite"; file: string; name: string}
+  | {type: "stopSuite"}
+  | {type: "newTest"; title: string}
+  | {type: "recordTest"; on: boolean}
+  | {type: "setLiveValue"; id: number; script: string; name: string; value: OptionValue}
   | {type: "play"; archive: string; file: string}
   | {type: "setScript" | "actorScript" | "chooseMotion"; name: string}
+  | {type: "setLinks"; id: number; links: ScriptLink[]}
+  | {type: "setScriptValue"; name: string; value: OptionValue | null}
   | ({type: "openScript"} & ScriptFile)
+  | {type: "newUse"; name: string; from: string}
   | {type: "editScript"; text: string}
+  | {type: "askHints"; line: number; column: number}
   | {type: "newShader"; title: string; text: string}
   | {type: "addPack"}
+  | {type: "keepPrefab"; title: string}
+  | {type: "addPrefab" | "removePrefab" | "showPrefab"; name: string}
   | {type: "turnPack"; name: string; on: boolean}
   | {type: "raisePack"; name: string}
   | {type: "showPack"; name: string}
@@ -432,11 +836,11 @@ export type Command =
   | {type: "addAssets"; folder: string}
   | {type: "addFolder"; parent: string; name: string}
   | {type: "useAsset" | "showAsset"; path: string}
-  | {type: "snap" | "solids" | "paths"; on?: boolean}
+  | {type: "snap" | "solids" | "paths" | "probes"; on?: boolean}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}
-  | {type: "addShape"; shape: "block" | "water" | "barrier"}
+  | {type: "addShape"; shape: "room" | "doorway" | "block" | "water" | "barrier"}
   | {type: "hour"; hour: number}
   | {type: "layer"; layer: number | null}
   | {type: "room"; room: number | null; go?: boolean}

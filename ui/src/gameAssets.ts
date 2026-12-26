@@ -1,8 +1,11 @@
 import type {Action, Asset, Folder} from "./assets";
-import {ACTOR_GROUPS, groupOf, GROUPS} from "./groups";
+import readyPieces from "../game/ready_pieces.json";
+import {EFFECT_KINDS, EFFECTS, type Effect, effectNumber} from "./effects";
+import {ACTOR_GROUPS, type GroupKey, groupOf, GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
 import {actorTitle, archiveTitle, fileStem, soundTitle, stageTitle} from "./names";
-import type {Actor, Command, GameFile, Piece} from "./protocol";
+import type {Actor, Command, GameFile, OwnEffect, Piece} from "./protocol";
+import {gameSoundName, SOUND_EFFECTS, SOUND_GROUPS, type SoundEffect, soundKey} from "./soundEffects";
 
 const COMMON = [
   "tboxA0", "tboxB0", "item", "carry00", "carry02", "carry04", "candlL2", "fireWd2", "stone", "stoneB", "Pumpkin",
@@ -49,6 +52,37 @@ const LINKS = [
   basicAsset("basic arrival", "Arrival point", "where Link appears", "arrival", COLORS.arrival, {type: "addArrival"}),
   basicAsset("basic weather", "Weather", "rain, snow, mist", "weather", COLORS.water, {type: "addWeather"}),
 ];
+
+const readyAssets = (pieces: typeof readyPieces) =>
+  pieces.map(({name, title, note, group}) => {
+    const {icon, color} = GROUPS[group as GroupKey];
+    return basicAsset(`ready ${name}`, title, note, icon, color, {type: "addReady", name});
+  });
+
+const isPerson = ({group}: {group: string}) => group === "people";
+const DUNGEON = readyAssets(readyPieces.filter((piece) => !isPerson(piece)));
+const CHARACTERS = readyAssets(readyPieces.filter(isPerson));
+
+export const ownEffectAsset = ({number, name}: OwnEffect): Asset => ({
+  ...basicAsset(`effect ${number}`, name, "", GROUPS.weather.icon, GROUPS.weather.color, {type: "addEffect", number}),
+  kind: "effect",
+  own: true,
+});
+
+const effectAsset = (effect: Effect): Asset => ({
+  key: `effect ${effect.code}`,
+  title: effect.title,
+  code: effect.code,
+  note: effect.loops ? "" : "a short burst",
+  kind: "effect",
+  icon: GROUPS.weather.icon,
+  color: GROUPS.weather.color,
+  actions: [placing({type: "addEffect", number: effectNumber(effect)})],
+});
+
+const EFFECT_FOLDERS = Object.entries(EFFECT_KINDS).map(([kind, title]) =>
+  folderOf(`game/effects/${kind}`, title, EFFECTS.filter((effect) => effect.kind === kind).map(effectAsset)),
+);
 
 export function stageAsset(name: string, own: boolean, inMod: boolean): Asset {
   return {
@@ -116,6 +150,32 @@ export const soundAsset = (name: string, changed: boolean): Asset => ({
   own: changed,
   actions: [{title: "Open", icon: "open", command: {type: "openSound", name}}],
 });
+
+const noiseAsset = (name: string, title: string, code: string, note: string, changed: boolean): Asset => ({
+  key: `sound ${name}`,
+  title,
+  code,
+  note,
+  kind: "noise",
+  icon: "sound",
+  color: changed ? COLORS.path : COLORS.area,
+  own: changed,
+  actions: [{title: "Open", icon: "open", command: {type: "openSound", name}}],
+});
+
+export const ownSoundAsset = (name: string) => noiseAsset(name, soundKey(name), "", "", true);
+
+export function gameSoundAsset({number, title, code, repeats}: SoundEffect, changed: ReadonlySet<string>): Asset {
+  const name = gameSoundName(number);
+  const isChanged = changed.has(name);
+  const note = repeats ? "repeats" : "";
+  return noiseAsset(name, title, code, isChanged ? "changed" : note, isChanged);
+}
+
+const soundFolders = (changed: ReadonlySet<string>) =>
+  Object.entries(SOUND_GROUPS).map(([kind, title]) =>
+    folderOf(`game/sounds/${kind}`, title, SOUND_EFFECTS.filter((sound) => sound.kind === kind).map((sound) => gameSoundAsset(sound, changed))),
+  );
 
 export const pieceAsset = ({title, stage, own, picture}: Piece): Asset => ({
   key: `piece ${title}`,
@@ -209,10 +269,14 @@ export function gameFolder({stages, inMod, actors, scripted, pieces, models, cha
   return {
     ...folderOf("game", "Game", [], [
       folderOf("game/basics", "Basics", [...LINKS, ...common]),
+      folderOf("game/ready", "Dungeon pieces", DUNGEON),
+      folderOf("game/people", "Characters", CHARACTERS),
+      folderOf("game/effects", "Effects", [], EFFECT_FOLDERS),
       folderOf("game/stages", "Stages", [], stageFolders(stages, inMod)),
       folderOf("game/actors", "Actors", [], actorFolders(actors, scripted)),
       folderOf("game/models", "Models and pictures", [], modelFolders(models, actors, changed)),
       folderOf("game/music", "Music", sounds.map((name) => soundAsset(name, changedSounds.includes(name)))),
+      folderOf("game/sounds", "Sound effects", [], soundFolders(new Set(changedSounds))),
       folderOf("game/pieces", "Scenery", pieces.filter(({own}) => !own).map(pieceAsset)),
     ]),
     icon: "game",

@@ -1,10 +1,10 @@
 import itemTable from "../game/items.json";
 import table from "../game/actor_settings.json";
 import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
-import type {Edit, ListedObject, Triple} from "./protocol";
+import type {Command, Edit, ListedObject, LiveFields, Triple} from "./protocol";
 
 type Word = "params" | "angleX" | "angleZ";
-type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice";
+type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice" | "talk" | "effect" | "size";
 type Values = Pick<ListedObject, "name" | "params" | "angle">;
 
 export interface Setting {
@@ -35,20 +35,60 @@ const sources = Object.fromEntries(
   ]),
 );
 
+const liveWords: Record<string, Partial<Record<Word, string>>> = table.live;
+
 export const ITEMS: Record<string, string> = itemTable;
+export const ITEM_OPTIONS = Object.entries(ITEMS)
+  .sort(([a], [b]) => Number(a) - Number(b))
+  .map(([key, title]) => ({key, title}));
 
 export const settingsOf = (name: string): Setting[] => sources[actors[name] ?? ""] ?? [];
+const {waits, triggers}: Record<"waits" | "triggers", Record<string, number>> = table.switches;
+
+function switchIn(places: Record<string, number>, object: Values): number | null {
+  const source = actors[object.name] ?? "";
+  const setting = sources[source]?.[places[source]];
+  if (setting === undefined) return null;
+  const number = readSetting(setting, object);
+  return number === unsetOf(setting) ? null : number;
+}
+
+export const awaitedSwitch = (object: Values) => switchIn(waits, object);
+export const triggeredSwitch = (object: Values) => switchIn(triggers, object);
+
 export const unsetOf = ({bits}: Setting) => 2 ** bits - 1;
 
-export function readSetting({word, shift, bits}: Setting, {params, angle}: Values): number {
-  const whole = word === "params" ? parseInt(params, 16) : angle[AXIS[word]] & 0xffff;
-  return (whole >>> shift) & (2 ** bits - 1);
+const bitsIn = ({shift, bits}: Setting, whole: number) => (whole >>> shift) & (2 ** bits - 1);
+
+function withBits(setting: Setting, whole: number, value: number): number {
+  const mask = unsetOf(setting) << setting.shift;
+  return (whole & ~mask) | ((value << setting.shift) & mask);
+}
+
+export function readSetting(setting: Setting, {params, angle}: Values): number {
+  const {word} = setting;
+  return bitsIn(setting, word === "params" ? parseInt(params, 16) : angle[AXIS[word]] & 0xffff);
+}
+
+const liveFieldOf = ({word}: Setting, name: string) => liveWords[actors[name] ?? ""]?.[word];
+
+export function readLive(setting: Setting, name: string, fields: LiveFields | null): number | null {
+  const field = liveFieldOf(setting, name);
+  const found = fields?.values.find((one) => one.name === field);
+  return found === undefined ? null : bitsIn(setting, Number(found.value));
+}
+
+export function writeLive(setting: Setting, name: string, fields: LiveFields | null, value: number): Command | null {
+  const field = liveFieldOf(setting, name);
+  const found = fields?.values.find((one) => one.name === field);
+  if (found === undefined) return null;
+  const whole = withBits(setting, Number(found.value), value) & 0xffff;
+  return {type: "setField", name: found.name, value: String(whole)};
 }
 
 export function writeSetting(setting: Setting, {params, angle}: Values, value: number): Edit {
-  const {word, shift} = setting;
-  const mask = unsetOf(setting) << shift;
-  const place = (whole: number) => (whole & ~mask) | ((value << shift) & mask);
+  const {word} = setting;
+  const place = (whole: number) => withBits(setting, whole, value);
   if (word === "params") {
     return {params: (place(parseInt(params, 16)) >>> 0).toString(16).padStart(8, "0")};
   }

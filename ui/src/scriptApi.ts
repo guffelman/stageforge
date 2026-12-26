@@ -4,10 +4,13 @@ import looks from "../game/shader_looks.json";
 import shaderNames from "../game/shader_names.json";
 import api from "../game/script_api.json";
 import examples from "../game/script_examples.json";
+import methods from "../game/script_methods.json";
+import {FLAGS} from "./flagUses";
 import {COLORS, type IconName} from "./Icon";
 import {INDENT} from "./luau";
 import {actorTitle} from "./names";
 import type {Actor} from "./protocol";
+import {SOUND_EFFECTS, SOUND_GROUPS} from "./soundEffects";
 import type {TreeNode} from "./treeNodes";
 
 export interface Entry {
@@ -23,9 +26,12 @@ export interface Entry {
 
 const EXAMPLES = "Examples";
 const FUNCTIONS = "Functions";
+const SELF = "self, in any script";
 const FIELDS = "Fields of an actor";
 const ITEMS = "Item numbers";
 const ACTORS = "Actor names";
+const SOUNDS = "Sound numbers";
+const STORY = "Story flags";
 
 const LOOKS: Record<string, {icon: IconName; color: string}> = {
   [EXAMPLES]: {icon: "project", color: COLORS.path},
@@ -34,9 +40,20 @@ const LOOKS: Record<string, {icon: IconName; color: string}> = {
   Values: {icon: "light", color: COLORS.light},
   [ITEMS]: {icon: "item", color: "#6fd3a0"},
   [ACTORS]: {icon: "person", color: COLORS.chest},
+  [SOUNDS]: {icon: "sound", color: COLORS.area},
+  [STORY]: {icon: "story", color: COLORS.light},
 };
 
-const shortName = (module: string) => module.slice(module.lastIndexOf(".") + 1);
+interface ApiFunction {
+  name: string;
+  args: string;
+  gives: string;
+  on?: string;
+}
+
+const LIBRARY = /^stagekit_(\w)/;
+export const shortName = (module: string) =>
+  module.slice(module.lastIndexOf(".") + 1).replace(LIBRARY, (_, first: string) => first.toUpperCase());
 
 const VALUES = "Values";
 const plain = (section: string) => ({title, note, code}: {title: string; note: string; code: string}): Entry => ({
@@ -52,9 +69,9 @@ const plain = (section: string) => ({title, note, code}: {title: string; note: s
 
 const FIXED: Entry[] = [
   ...examples.map(({place, ...example}) => ({...example, key: `example ${example.title}`, section: EXAMPLES, group: place})),
-  ...Object.entries(api).flatMap(([module, functions]) =>
-    functions.map(({name, args, gives}) => {
-      const call = `${shortName(module)}.${name}(${args.replace(/: [^,]+/g, "").replace(/\w+\?(, )?/g, "").replace(/, $/, "")})`;
+  ...Object.entries(api as Record<string, ApiFunction[]>).flatMap(([module, functions]) =>
+    functions.map(({name, args, gives, on = ""}) => {
+      const call = `${on === "" ? `${shortName(module)}.` : `${on}:`}${name}(${args.replace(/: [^,]+/g, "").replace(/\w+\?(, )?/g, "").replace(/, $/, "")})`;
       return {
         key: `${module}.${name}`,
         section: FUNCTIONS,
@@ -63,12 +80,26 @@ const FIXED: Entry[] = [
         note: gives === "" ? "" : `gives ${gives}`,
         code: call,
         inside: "",
-        needs: [module],
+        needs: on === "" ? [module] : [],
       };
     }),
   ),
+  ...methods.map(({name, args, note}) => {
+    const call = `self:${name}(${args.replace(/\??: [^,]+/g, "")})`;
+    return {...plain(FUNCTIONS)({title: `${name}(${args})`, note, code: call}), group: SELF};
+  }),
   ...fields.map(({name, note}) => plain(FIELDS)({title: `view.${name}`, note, code: `view.${name}`})),
   ...Object.entries(items).map(([id, title]) => ({...plain(ITEMS)({title, note: id, code: id}), key: `item ${id}`})),
+  ...SOUND_EFFECTS.map(({number, title, code, kind}) => ({
+    ...plain(SOUNDS)({title, note: code, code: String(number)}),
+    key: `sound ${number}`,
+    group: SOUND_GROUPS[kind] ?? "",
+  })),
+  ...FLAGS.map(({flag, place, title}) => ({
+    ...plain(STORY)({title, note: String(flag), code: String(flag)}),
+    key: `story ${flag}`,
+    group: place,
+  })),
 ];
 
 export const referenceOf = (actors: Actor[]): Entry[] => [
@@ -147,9 +178,13 @@ function linesOf(text: string, at: number, code: string) {
   return code.split("\n").map((each) => `\n${indent}${each}`).join("");
 }
 
-export function insertEntry(text: string, caret: number, {section, inside, code, needs}: Entry): {text: string; caret: number} {
+export function missingModules(text: string, needs: string[]) {
   const missing = needs.filter((module) => !text.includes(`require("${module}")`));
-  const head = missing.map((module) => `local ${shortName(module)} = require("${module}")\n`).join("");
+  return missing.map((module) => `local ${shortName(module)} = require("${module}")\n`).join("");
+}
+
+export function insertEntry(text: string, caret: number, {section, inside, code, needs}: Entry): {text: string; caret: number} {
+  const head = missingModules(text, needs);
   const at = section === EXAMPLES ? placeOf(text, caret, inside) : caret;
   const added = section === EXAMPLES ? linesOf(text, at, code) : code;
   return {text: head + text.slice(0, at) + added + text.slice(at), caret: head.length + at + added.length};

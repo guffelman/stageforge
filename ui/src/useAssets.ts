@@ -14,6 +14,7 @@ export function useAssets(): Folder[] {
   const {changed: changedModels} = useLatest("model");
   const {names: sounds} = useLatest("sounds");
   const {changed: changedSounds} = useLatest("sound");
+  const {effects} = useLatest("effects");
   const files = useLatest("files");
   const changed = useMemo(() => new Set(changedModels), [changedModels]);
   const scripted = useMemo(
@@ -25,8 +26,8 @@ export function useAssets(): Folder[] {
     [stages, inMod, actors, scripted, pieces, models, changed, sounds, changedSounds],
   );
   const custom = useMemo(
-    () => customFolder({own, inMod, pieces, models, changed, files, changedSounds}),
-    [own, inMod, pieces, models, changed, files, changedSounds],
+    () => customFolder({own, inMod, pieces, models, changed, files, changedSounds, effects}),
+    [own, inMod, pieces, models, changed, files, changedSounds, effects],
   );
   const scripts = useMemo(() => scriptsFolder(files.scripts), [files.scripts]);
   const shaders = useMemo(() => shadersFolder(files.shaders), [files.shaders]);

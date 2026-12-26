@@ -1,0 +1,81 @@
+.profile-body {
+  display: flex;
+  gap: 1px;
+  background: var(--gap);
+}
+
+.profile-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--dock);
+}
+
+.profile-title {
+  box-sizing: border-box;
+  padding: 0 12px;
+  color: var(--strong);
+  line-height: 28px;
+}
+
+.profile-row {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 22px;
+  padding: 0 12px;
+}
+
+.profile-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  background: var(--chosen);
+}
+
+.profile-name {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-row .quiet {
+  position: relative;
+  white-space: nowrap;
+}
+
+.profile-time {
+  position: relative;
+  color: var(--strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.profile-history {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 12px;
+}
+
+.profile-second {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  width: 5px;
+  background: var(--control);
+}
+
+.profile-average {
+  width: 5px;
+  background: var(--ring);
+}

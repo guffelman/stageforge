@@ -1,27 +1,33 @@
 import {useState} from "react";
 
-import Icon from "./Icon";
-import type {Send} from "./protocol";
+import Icon, {type IconName} from "./Icon";
 
-export default function NewFolder({parent, send}: {parent: string; send: Send}) {
+interface Props {
+  icon: IconName;
+  title: string;
+  hint: string;
+  onName: (name: string) => void;
+}
+
+export default function NameButton({icon, title, hint, onName}: Props) {
   const [name, setName] = useState<string | null>(null);
   if (name === null) {
     return (
       <button className="action" onClick={() => setName("")}>
-        <Icon name="folder" size={12} />
-        <span>New folder</span>
+        <Icon name={icon} size={12} />
+        <span>{title}</span>
       </button>
     );
   }
   const finish = () => {
-    if (name.trim() !== "") send({type: "addFolder", parent, name: name.trim()});
+    if (name.trim() !== "") onName(name.trim());
     setName(null);
   };
   return (
     <input
       className="input folder-name"
       autoFocus
-      placeholder="Name of the folder"
+      placeholder={hint}
       value={name}
       onChange={(event) => setName(event.target.value)}
       onBlur={finish}

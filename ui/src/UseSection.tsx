@@ -7,6 +7,7 @@ const USES: {key: ModelUse; title: string; meaning: string}[] = [
   {key: "shown", title: "Just for show", meaning: "Link walks through it"},
   {key: "water", title: "Water", meaning: "Link swims in it, from its surface down"},
   {key: "barrier", title: "Invisible barrier", meaning: "Stops Link, and only the editor shows it"},
+  {key: "creature", title: "Creature or moving object", meaning: "Plays its own animations if it has any, and a script brings it to life"},
 ];
 
 export default function UseSection({use, onChange}: {use: ModelUse; onChange: (use: ModelUse) => void}) {

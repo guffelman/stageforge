@@ -1,3 +1,5 @@
+import musicPlaces from "../game/music_places.json";
+import BakeSettings from "./BakeSettings";
 import ColorField from "./ColorField";
 import {DAY_PARTS, fogUntil, SKIES} from "./daylight";
 import {COLORS} from "./Icon";
@@ -5,6 +7,7 @@ import {stageTitle} from "./names";
 import Picker from "./Picker";
 import type {DayPart, Send, StageLight} from "./protocol";
 import Row from "./Row";
+import ScreenSection from "./ScreenSection";
 import Section from "./Section";
 import Segments from "./Segments";
 import Slider from "./Slider";
@@ -32,6 +35,8 @@ const LIGHT: [Colors, string][] = [
   ["shade", "Shade"],
   ["actorShade", "On people"],
 ];
+const NO_MUSIC = {key: "", title: "No music"};
+const MUSIC = [NO_MUSIC, ...musicPlaces.map(({title, place}) => ({key: place, title}))];
 const FULL_COVER = 255;
 const NEAREST_FOG = 1000;
 const FARTHEST_FOG = 200000;
@@ -56,11 +61,11 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
 
   return (
     <div className="inspector">
-      <Subject icon="light" color={COLORS.light} title="Light and sky" />
+      <Subject icon="light" color={COLORS.light} title="Light, sky and music" />
       <Section title="Start from">
         <div className="actions">
           {SKIES.map(({title, parts}) => (
-            <button key={title} className="action" onClick={() => onChange({sky: "", parts}, false)}>
+            <button key={title} className="action" onClick={() => onChange({...light, sky: "", parts}, false)}>
               {title}
             </button>
           ))}
@@ -73,6 +78,15 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
             onPick={(stage) => send({type: "takeSky", stage})}
           />
         )}
+      </Section>
+      <Section title="Music">
+        <Picker
+          value={(MUSIC.find(({key}) => key === light.music) ?? NO_MUSIC).title}
+          chosen={light.music}
+          options={MUSIC}
+          onPick={(music) => onChange({...light, music}, false)}
+        />
+        <span className="quiet">Music and nature sounds of a place in the game</span>
       </Section>
       <Section title="Time of day">
         <Segments
@@ -91,7 +105,10 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
           />
         </Row>
       </Section>
-      <Section title="Light">{LIGHT.map(color)}</Section>
+      <Section title="Light">
+        {LIGHT.map(color)}
+        <BakeSettings light={light} send={send} onChange={(next) => onChange(next, false)} />
+      </Section>
       <Section title="Fog">
         {color(["fog", "Color"])}
         <Row label="Hides all at">
@@ -104,6 +121,7 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
           </div>
         </Row>
       </Section>
+      <ScreenSection screen={light.screen} onChange={(screen, preview) => onChange({...light, screen}, preview)} />
     </div>
   );
 }

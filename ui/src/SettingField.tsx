@@ -1,13 +1,29 @@
+import Says from "./Says";
+import SceneStart from "./SceneStart";
 import {HELD_FLAGS} from "./flagUses";
 import {isSwitchOn} from "./gameFlags";
+import Icon, {COLORS} from "./Icon";
 import {objectTitle} from "./names";
 import OnOff from "./OnOff";
 import Picker, {type Option} from "./Picker";
 import type {ListedObject, Send} from "./protocol";
 import Row from "./Row";
-import {freeNumber, isNumbered, ITEMS, lifeOf, type Setting, sharedWith, unsetOf} from "./settings";
+import {
+  freeNumber,
+  isNumbered,
+  lifeOf,
+  readLive,
+  type Setting,
+  sharedWith,
+  unsetOf,
+  writeLive,
+} from "./settings";
+import Slider from "./Slider";
 import {useLatest} from "./store";
 import TextField from "./TextField";
+import {Tip, useTip} from "./Tip";
+import {useEffectOptions} from "./useEffectOptions";
+import {useItems} from "./useItems";
 
 const NOTHING = {
   item: "Nothing",
@@ -20,10 +36,8 @@ const NOTHING = {
 };
 const NOTHING_BITS = 3;
 const MOST_LINKS = 4;
-
-const itemOptions: Option[] = Object.entries(ITEMS)
-  .sort(([a], [b]) => Number(a) - Number(b))
-  .map(([key, title]) => ({key, title}));
+const USUAL_SIZE = 10;
+const MOST_SIZE = 50;
 
 interface FieldProps {
   setting: Setting;
@@ -65,6 +79,20 @@ function Value({setting, value, onChange}: FieldProps) {
   );
 }
 
+function Size({setting, value, onChange}: FieldProps) {
+  const size = value === unsetOf(setting) ? USUAL_SIZE : value;
+  return (
+    <div className="value">
+      <Slider share={size / MOST_SIZE} onChange={(share) => onChange(Math.max(1, Math.round(share * MOST_SIZE)))} />
+      <span className="amount">{`${size / USUAL_SIZE} x`}</span>
+    </div>
+  );
+}
+
+function EffectChoice(props: FieldProps) {
+  return <Choices {...props} options={useEffectOptions()} />;
+}
+
 function LiveSwitch({value, room, send}: {value: number; room: number; send: Send}) {
   const {flags} = useLatest("flags");
   const on = flags && isSwitchOn(flags, value, room);
@@ -104,6 +132,30 @@ function Shared({setting, value, onChange, object, objects, send}: Props) {
   );
 }
 
+function Item({setting, value, onChange, object, send}: Props) {
+  const {fields} = useLatest("fields");
+  const {tip, tipProps} = useTip();
+  const options = [{key: String(unsetOf(setting)), title: NOTHING.item}, ...useItems()];
+  const inStage = options.find(({key}) => key === String(value))?.title ?? `Number ${value}`;
+  const live = readLive(setting, object.name, fields) ?? value;
+  const change = (next: number) => {
+    const command = writeLive(setting, object.name, fields, next);
+    if (command !== null) send(command);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <div className="modded">
+      <Choices value={live} onChange={change} options={options} />
+      {live !== value && (
+        <div className="info" {...tipProps(`Changed by a mod. The stage has ${inStage}`)}>
+          <Icon name="info" size={15} color={COLORS.text} />
+        </div>
+      )}
+      <Tip tip={tip} />
+    </div>
+  );
+}
+
 function PathLink({value, object, objects, send}: Omit<Props, "setting" | "onChange">) {
   const first = objects.find(({room, path}) => room === object.room && path?.path === value && path.point === 0);
   if (first === undefined) return null;
@@ -126,11 +178,24 @@ export default function SettingField(props: Props) {
   const control = () => {
     switch (kind) {
       case "item":
-        return <Choices {...props} options={[{key: String(unsetOf(setting)), title: NOTHING.item}, ...itemOptions]} />;
+        return <Item {...props} />;
       case "choice":
         return <Choices {...props} options={choices.map(([key, title]) => ({key: String(key), title}))} />;
       case "story":
         return <Choices {...props} options={[{key: String(unsetOf(setting)), title: "None"}, ...HELD_FLAGS]} />;
+      case "effect":
+        return <EffectChoice {...props} />;
+      case "size":
+        return <Size {...props} />;
+      case "talk":
+        return <Says value={props.value} onChange={props.onChange} send={props.send} />;
+      case "event":
+        return (
+          <>
+            <SceneStart value={props.value} unset={unsetOf(setting)} onChange={props.onChange} />
+            <Value {...props} />
+          </>
+        );
       case "flag":
         return <Choices {...props} options={[{key: "0", title: "No"}, {key: "1", title: "Yes"}]} />;
       default:

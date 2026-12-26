@@ -1,24 +1,28 @@
 import looks from "../game/shader_looks.json";
 import type {Action, Asset, AssetKind, Folder} from "./assets";
-import {basicAsset, folderOf, modelAsset, pieceAsset, soundAsset, stageAsset} from "./gameAssets";
+import {basicAsset, folderOf, gameSoundAsset, modelAsset, ownEffectAsset, ownSoundAsset, pieceAsset, placing, soundAsset, stageAsset} from "./gameAssets";
 import {GROUPS} from "./groups";
 import {COLORS, type IconName} from "./Icon";
-import {fileStem, fileTitle, scriptTitle, stageTitle} from "./names";
-import type {GameFile, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile, TexturePack} from "./protocol";
+import {fileStem, fileTitle, scriptTitle, scriptsTitle} from "./names";
+import type {GameFile, OwnEffect, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile, TexturePack} from "./protocol";
+import {gameSoundOf, isMusic, isOwnSound} from "./soundEffects";
 
 const LOOKS: Record<ProjectAsset["kind"], {icon: IconName; color: string; use: string}> = {
   model: {icon: "piece", color: COLORS.stage, use: "Use"},
   picture: {icon: "picture", color: COLORS.water, use: "Use for the open picture"},
   motion: {icon: "motion", color: COLORS.path, use: "Use for the chosen animation"},
-  sound: {icon: "sound", color: COLORS.area, use: "Use for the open music"},
+  sound: {icon: "sound", color: COLORS.area, use: "Use for the open sound"},
 };
 
 const SHAPES = [
   basicAsset("shape land", "Land", "to shape and paint", "stage", COLORS.stage, {type: "addLand"}),
+  basicAsset("shape room", "Room", "opens where doors touch it", "stage", COLORS.stage, {type: "addShape", shape: "room"}),
+  basicAsset("shape doorway", "Doorway", "opens the wall behind it", "door", COLORS.door, {type: "addShape", shape: "doorway"}),
   basicAsset("shape block", "Block", "stand on it", "actor", COLORS.stage, {type: "addShape", shape: "block"}),
   basicAsset("shape water", "Water", "swim in it", "water", COLORS.water, {type: "addShape", shape: "water"}),
   basicAsset("shape barrier", "Invisible barrier", "nothing passes", "solid", COLORS.remove, {type: "addShape", shape: "barrier"}),
-  basicAsset("shape light", "Light and sky", "one for a stage", "light", COLORS.light, {type: "addLight"}),
+  basicAsset("shape light", "Light, sky and music", "one for a stage", "light", COLORS.light, {type: "addLight"}),
+  basicAsset("shape lamp", "Lamp", "lights what is around it", "light", COLORS.light, {type: "addLamp"}),
 ];
 
 const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -60,6 +64,22 @@ function ownFolders(files: Pick<ProjectFiles, "folders" | "assets">, parent: str
 
 const filesIn = (assets: ProjectAsset[], folder: string) => assets.filter(({path}) => parentOf(path) === folder).map(fileAsset);
 
+const prefabAsset = (name: string): Asset => ({
+  key: `prefab ${name}`,
+  title: fileTitle(name),
+  code: "",
+  note: "",
+  kind: "prefab",
+  icon: "copy",
+  color: COLORS.actor,
+  own: true,
+  actions: [
+    placing({type: "addPrefab", name}),
+    {title: "Show the files", icon: "folder", command: {type: "showPrefab", name}},
+  ],
+  remove: {type: "removePrefab", name},
+});
+
 export interface CustomSources {
   own: string[];
   inMod: string[];
@@ -68,18 +88,25 @@ export interface CustomSources {
   changed: ReadonlySet<string>;
   files: ProjectFiles;
   changedSounds: string[];
+  effects: OwnEffect[];
 }
 
-export function customFolder({own, inMod, pieces, models, changed, files, changedSounds}: CustomSources): Folder {
+export function customFolder({own, inMod, pieces, models, changed, files, changedSounds, effects}: CustomSources): Folder {
   const newStage: Action = {title: "New stage", icon: "add", command: {type: "create"}};
+  const newSound: Action = {title: "Add a sound", icon: "add", command: {type: "addSound"}};
+  const changedEffects = changedSounds.flatMap((name) => gameSoundOf(name) ?? []);
   const changedFiles = models.filter(({archive, file}) => changed.has(`${archive}/${file}`));
   return {
     ...folderOf("custom", "Custom", filesIn(files.assets, ""), [
       {...folderOf("custom/stages", "Stages", own.map((name) => stageAsset(name, true, inMod.includes(name)))), actions: [newStage]},
       folderOf("custom/shapes", "Shapes", SHAPES),
+      folderOf("custom/effects", "Your effects", effects.map(ownEffectAsset)),
+      folderOf("custom/prefabs", "Prefabs", files.prefabs.map(prefabAsset)),
       folderOf("custom/pieces", "Pieces you kept", pieces.filter((piece) => piece.own).map(pieceAsset)),
       folderOf("custom/changed", "Changed models", changedFiles.map((file) => modelAsset(file, true))),
-      folderOf("custom/music", "Changed music", changedSounds.map((name) => soundAsset(name, true))),
+      folderOf("custom/music", "Changed music", changedSounds.filter(isMusic).map((name) => soundAsset(name, true))),
+      {...folderOf("custom/sounds", "Your sounds", changedSounds.filter(isOwnSound).map(ownSoundAsset)), actions: [newSound]},
+      folderOf("custom/noises", "Changed sound effects", changedEffects.map((sound) => gameSoundAsset(sound, new Set(changedSounds)))),
       ...ownFolders(files, ""),
     ]),
     icon: "project",
@@ -95,7 +122,7 @@ function scriptAsset({stage, name}: ScriptFile): Asset {
     key: `script ${stage}/${name}`,
     title: scriptTitle({stage, name}),
     code: every ? name : stage,
-    note: every ? "in all stages" : stageTitle(stage),
+    note: every ? "in all stages" : scriptsTitle(stage),
     kind: "script" satisfies AssetKind,
     icon: "script",
     color: GROUPS.scripts.color,
@@ -107,7 +134,7 @@ function scriptAsset({stage, name}: ScriptFile): Asset {
 export function scriptsFolder(scripts: ScriptFile[]): Folder {
   const byStage = Map.groupBy(scripts, ({stage}) => stage);
   const folders = [...byStage].map(([stage, own]) =>
-    folderOf(`scripts/${stage}`, stage === "" ? "Every actor of a kind" : stageTitle(stage), own.map(scriptAsset)),
+    folderOf(`scripts/${stage}`, scriptsTitle(stage), own.map(scriptAsset)),
   );
   return {
     ...folderOf("scripts", "Scripts", [], folders),

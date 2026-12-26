@@ -4,6 +4,8 @@ import Row from "./Row";
 import Section from "./Section";
 
 const AXES = ["x", "y", "z"] as const;
+const PLAIN: Triple = [1, 1, 1];
+const ROOM_METERS: Triple = [10, 5, 10];
 const UNITS_PER_DEGREE = 65536 / 360;
 
 function withAxis(values: Triple, index: number, value: number): Triple {
@@ -52,7 +54,8 @@ interface Props {
 }
 
 export default function Transform({object, isModel, edit}: Props) {
-  const {position, angle, scale} = object;
+  const {position, angle, scale, isRoom} = object;
+  const unit = isRoom ? ROOM_METERS : PLAIN;
   return (
     <Section title="Transform">
       <TripleField
@@ -72,10 +75,12 @@ export default function Transform({object, isModel, edit}: Props) {
       )}
       {scale !== null && (
         <TripleField
-          label="Scale"
-          values={scale}
-          step={0.02}
-          onChange={(index, value, preview) => edit({scale: withAxis(scale, index, value), preview})}
+          label={isRoom ? "Meters" : "Scale"}
+          values={[scale[0] * unit[0], scale[1] * unit[1], scale[2] * unit[2]]}
+          step={0.02 * unit[0]}
+          onChange={(index, value, preview) =>
+            edit({scale: withAxis(scale, index, value / (unit[index] ?? 1)), preview})
+          }
         />
       )}
     </Section>

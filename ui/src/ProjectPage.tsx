@@ -1,6 +1,7 @@
 import Icon, {COLORS} from "./Icon";
 import {stageTitle} from "./names";
 import type {Send} from "./protocol";
+import OtherMods from "./OtherMods";
 import Row from "./Row";
 import {useLatest} from "./store";
 import TextField from "./TextField";
@@ -28,22 +29,25 @@ export default function ProjectPage({height, send}: {height: number; send: Send}
           <button className="link" onClick={() => send({type: "showProject"})}>Show the folder</button>
         </Row>
       </div>
-      <div className="project-form">
-        <span className="form-title">{`Stages in the mod (${stages.length})`}</span>
-        <span className="quiet">
-          {stages.length === 0 ? "Every stage you save goes into one mod" : `The mod is called ${id}`}
-        </span>
-        {stages.length > 0 && (
-          <div className="well">
-            {stages.map((stage) => (
-              <div key={stage} className="project-stage">
-                <Icon name="stage" size={13} color={COLORS.stage} />
-                <span className="line-name">{stageTitle(stage)}</span>
-                {stageTitle(stage) !== stage && <span className="code">{stage}</span>}
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="project-column">
+        <OtherMods send={send} />
+        <div className="project-form">
+          <span className="form-title">{`Stages in the mod (${stages.length})`}</span>
+          <span className="quiet">
+            {stages.length === 0 ? "Every stage you save goes into one mod" : `The mod is called ${id}`}
+          </span>
+          {stages.length > 0 && (
+            <div className="well">
+              {stages.map((stage) => (
+                <div key={stage} className="project-stage">
+                  <Icon name="stage" size={13} color={COLORS.stage} />
+                  <span className="line-name">{stageTitle(stage)}</span>
+                  {stageTitle(stage) !== stage && <span className="code">{stage}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

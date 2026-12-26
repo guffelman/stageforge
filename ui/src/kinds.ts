@@ -1,6 +1,8 @@
 import {COLORS} from "./Icon";
 import type {Kind} from "./protocol";
 
+export const CREATURE_COLOR = "#c9489b";
+
 export const KIND_NAMES: Record<Kind, {one: string; many: string}> = {
   spawn: {one: "Arrival point", many: "Arrival points"},
   exit: {one: "Exit", many: "Exits"},
@@ -9,8 +11,10 @@ export const KIND_NAMES: Record<Kind, {one: string; many: string}> = {
   chest: {one: "Chest", many: "Chests"},
   area: {one: "Area", many: "Areas"},
   model: {one: "Model", many: "Models"},
+  creature: {one: "Creature", many: "Creatures"},
   numberedExit: {one: "Exit by number", many: "Exits by number"},
-  light: {one: "Light and sky", many: "Light and sky"},
+  light: {one: "Light, sky and music", many: "Light, sky and music"},
+  lamp: {one: "Lamp", many: "Lamps"},
   pathPoint: {one: "Path point", many: "Path points"},
 };
 
@@ -24,7 +28,9 @@ export const KIND_COLORS: Record<Kind, string> = {
   chest: COLORS.chest,
   area: COLORS.area,
   model: COLORS.stage,
+  creature: CREATURE_COLOR,
   numberedExit: COLORS.exit,
   light: COLORS.light,
+  lamp: COLORS.light,
   pathPoint: COLORS.path,
 };

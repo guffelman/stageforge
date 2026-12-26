@@ -1,5 +1,6 @@
 import table from "../game/actor_groups.json";
 import {COLORS, type IconName} from "./Icon";
+import {CREATURE_COLOR} from "./kinds";
 import type {Kind} from "./protocol";
 
 export interface Group {
@@ -24,10 +25,11 @@ export const GROUPS = {
   switches: {title: "Switches and targets", icon: "switch", color: "#ff9d6c"},
   lights: {title: "Torches and lamps", icon: "light", color: COLORS.light},
   objects: {title: "Objects", icon: "actor", color: COLORS.actor},
+  creatures: {title: "Your creatures", icon: "person", color: CREATURE_COLOR},
   models: {title: "Your models", icon: "piece", color: COLORS.stage},
   areas: {title: "Areas and triggers", icon: "area", color: COLORS.area},
   weather: {title: "Weather and effects", icon: "weather", color: COLORS.water},
-  sky: {title: "Light and sky", icon: "light", color: COLORS.light},
+  sky: {title: "Light, sky and music", icon: "light", color: COLORS.light},
   paths: {title: "Paths", icon: "path", color: COLORS.path},
   files: {title: "Room models", icon: "stage", color: COLORS.stage},
   scripts: {title: "Scripts", icon: "script", color: "#a3b8ff"},
@@ -49,7 +51,9 @@ const GROUP_OF_KIND: Partial<Record<Kind, GroupKey>> = {
   door: "doors",
   chest: "chests",
   model: "models",
+  creature: "creatures",
   light: "sky",
+  lamp: "lights",
   pathPoint: "paths",
 };
 

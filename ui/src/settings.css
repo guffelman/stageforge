@@ -36,10 +36,60 @@
   color: var(--strong);
 }
 
-.page-line {
-  height: 1px;
-  margin: 6px 8px;
-  background: var(--divide);
+.page-owner {
+  margin-top: 8px;
+  padding: 8px 8px 4px;
+  overflow: hidden;
+  color: var(--quiet);
+  border-top: 1px solid var(--divide);
+  font-size: var(--small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-note {
+  padding: 16px 12px;
+}
+
+.mod-header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 48px;
+  padding: 0 12px;
+  background: var(--base);
+  border-bottom: 1px solid var(--divide);
+}
+
+.mod-header .link,
+.mod-header .switch,
+.mod-header > .quiet {
+  align-self: center;
+}
+
+.mod-about {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.source {
+  flex-shrink: 0;
+  max-width: 200px;
+  padding: 1px 8px;
+  overflow: hidden;
+  color: var(--quiet);
+  border: 1px solid var(--divide);
+  border-radius: var(--corner);
+  font-size: var(--small);
+  text-overflow: ellipsis;
+}
+
+.source.from-mod {
+  color: var(--strong);
+  background: var(--chosen);
 }
 
 .fact {
@@ -137,6 +187,12 @@
   gap: 16px 40px;
   padding: 16px 20px;
   overflow-y: auto;
+}
+
+.project-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .project-form {

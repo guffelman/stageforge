@@ -6,7 +6,7 @@ import {useFilter, type Choice} from "./filter";
 import FilterBar, {useFilterBar} from "./FilterBar";
 import Empty from "./Empty";
 import Icon, {COLORS} from "./Icon";
-import NewFolder from "./NewFolder";
+import NameButton from "./NameButton";
 import type {PanelProps} from "./panel";
 import {useGoTo, useLatest} from "./store";
 import TileGrid, {type Tile} from "./TileGrid";
@@ -26,11 +26,14 @@ const KINDS: Record<AssetKind, {title: string; color: string}> = {
   picture: {title: "Pictures", color: COLORS.water},
   motion: {title: "Animations", color: COLORS.path},
   sound: {title: "Music", color: COLORS.area},
+  noise: {title: "Sound effects", color: COLORS.path},
   piece: {title: "Scenery", color: COLORS.chest},
   shape: {title: "Basics", color: COLORS.arrival},
+  effect: {title: "Effects", color: COLORS.water},
   script: {title: "Scripts", color: COLORS.area},
   shader: {title: "Shaders", color: COLORS.light},
   pack: {title: "Texture packs", color: COLORS.water},
+  prefab: {title: "Prefabs", color: COLORS.actor},
 };
 
 interface Entry extends Tile {
@@ -95,7 +98,14 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
           <div className="grow">
             <FilterBar hint={`Search ${inside.length} in ${folder.title}`} filter={filter} bar={bar} />
           </div>
-          {folder.path !== undefined && <NewFolder parent={folder.path} send={send} />}
+          {folder.path !== undefined && (
+            <NameButton
+              icon="folder"
+              title="New folder"
+              hint="Name of the folder"
+              onName={(name) => send({type: "addFolder", parent: folder.path ?? "", name})}
+            />
+          )}
           {folder.actions?.map(({title, icon, command}) => (
             <button key={title} className="action" onClick={() => send(command)}>
               <Icon name={icon} size={12} />

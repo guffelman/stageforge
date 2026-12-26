@@ -19,6 +19,10 @@
   cursor: pointer;
 }
 
+.problem-line {
+  padding-left: 12px;
+}
+
 .line:hover {
   background: var(--raised);
 }

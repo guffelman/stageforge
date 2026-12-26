@@ -3,78 +3,42 @@ import {useMemo, useState} from "react";
 import {matcher} from "./filter";
 import Icon, {COLORS} from "./Icon";
 import List from "./List";
-import OnOff from "./OnOff";
+import ModHeader from "./ModHeader";
+import OptionControl from "./OptionControl";
 import type {PanelProps} from "./panel";
 import ProjectPage from "./ProjectPage";
-import type {GameOption, OptionValue, Send} from "./protocol";
+import type {OptionValue, Send} from "./protocol";
 import Search from "./Search";
 import Segments from "./Segments";
-import {ALL_SETTINGS, pageOf, PROJECT_PAGE} from "./settingsPages";
-import Slider from "./Slider";
+import {gamePages, modPages, PROJECT_PAGE, SETTINGS} from "./settingsPages";
+import type {OwnedOption, SettingsPage} from "./settingsPages";
 import {useGoTo, useLatest} from "./store";
-import TextField from "./TextField";
-
-interface ControlProps {
-  option: GameOption;
-  onChange: (value: OptionValue) => void;
-}
 
 const BAR_HEIGHT = 36;
+const MOD_HEADER_HEIGHT = 48;
 const ROW = 30;
 
-type SettingRow = {key: string; heading: string} | {key: string; option: GameOption};
+type Source = "all" | "game" | "mods";
+type SettingRow = {key: string; heading: string} | OwnedOption;
 
-const wordsOf = ({label, heading, help}: GameOption) => `${label} ${heading} ${help}`;
-const rounded = (value: number, step: number) => Number((Math.round(value / step) * step).toFixed(4));
+const wordsOf = ({heading, option: {label, help}, mod}: OwnedOption) => `${label} ${heading} ${help} ${mod?.name ?? ""}`;
 
-function Range({option: {value, unit}, least, most, step, onChange}: ControlProps & {least: number; most: number; step: number}) {
-  const [dragged, setDragged] = useState<number | null>(null);
-  const shown = dragged ?? Number(value);
-  return (
-    <>
-      <Slider
-        share={(shown - least) / (most - least)}
-        onChange={(share, preview) => {
-          const next = rounded(least + share * (most - least), step);
-          setDragged(preview ? next : null);
-          if (!preview) onChange(next);
-        }}
-      />
-      <span className="amount">{`${rounded(shown, step)}${unit}`}</span>
-    </>
-  );
+function withHeadings(options: OwnedOption[]): SettingRow[] {
+  const groups = Map.groupBy(options, ({heading, mod}) => `${mod?.folder ?? ""} ${heading}`);
+  return [...groups].flatMap(([key, rows]) => [{key: `heading ${key}`, heading: rows[0]?.heading ?? ""}, ...rows]);
 }
 
-function Control({option, onChange}: ControlProps) {
-  const {value, choices, range} = option;
-  if (range !== null) return <Range option={option} {...range} onChange={onChange} />;
-  if (choices.length > 0) {
-    const options = choices.map((choice) => ({key: choice.value, title: choice.label}));
-    return <Segments options={options} value={value} onPick={onChange} />;
-  }
-  if (typeof value === "boolean") return <OnOff on={value} onChange={onChange} />;
-  return (
-    <div className="option-text">
-      <TextField
-        value={String(value)}
-        onCommit={(text) => {
-          if (typeof value === "string") onChange(text.trim());
-          else if (text.trim() !== "" && Number.isFinite(Number(text))) onChange(Number(text));
-        }}
-      />
-    </div>
-  );
+interface OptionRowProps {
+  owned: OwnedOption;
+  source: string | null;
+  connected: boolean;
+  send: Send;
 }
 
-function withHeadings(options: GameOption[]): SettingRow[] {
-  return [...Map.groupBy(options, ({heading}) => heading)].flatMap(([heading, own]) => [
-    {key: `heading ${heading} ${own[0]?.id}`, heading},
-    ...own.map((option) => ({key: option.id, option})),
-  ]);
-}
-
-function OptionRow({option, connected, send}: {option: GameOption; connected: boolean; send: Send}) {
+function OptionRow({owned: {option, mod}, source, connected, send}: OptionRowProps) {
   const {id, label, needsGame, note, help} = option;
+  const change = (value: OptionValue) =>
+    send(mod === null ? {type: "setOption", id, value} : {type: "setModOption", folder: mod.folder, id, value});
   return (
     <div className="fact">
       <span className="fact-name">{label}</span>
@@ -82,33 +46,73 @@ function OptionRow({option, connected, send}: {option: GameOption; connected: bo
         {needsGame && !connected ? (
           <span className="quiet">Play the game to change this</span>
         ) : (
-          <Control option={option} onChange={(value) => send({type: "setOption", id, value})} />
+          <OptionControl option={option} onChange={change} />
         )}
       </div>
       <span className="fact-text quiet">{note || help}</span>
+      {source !== null && <span className={mod === null ? "source" : "source from-mod"}>{source}</span>}
     </div>
   );
 }
 
+interface PageLinkProps {
+  page: SettingsPage;
+  chosen: boolean;
+  onPick: () => void;
+}
+
+function PageLink({page: {title, mod, options}, chosen, onPick}: PageLinkProps) {
+  const isOff = mod?.on === false;
+  return (
+    <div className={chosen ? "page on" : "page"} onClick={onPick}>
+      {mod !== null && <Icon name="script" size={13} color={isOff ? COLORS.quiet : COLORS.actor} />}
+      <span className={isOff ? "line-name quiet" : "line-name"}>{title}</span>
+      <div className="grow" />
+      <span className="quiet">{isOff ? "off" : options.length}</span>
+    </div>
+  );
+}
+
+function emptyNote({mod}: SettingsPage) {
+  if (mod === null) return "No settings here. Add mods on the Project page";
+  return mod.problem ?? "This mod does not list its settings. It can, in assets/settings.json";
+}
+
 export default function GameOptions({height, send}: PanelProps) {
   const {groups} = useLatest("options");
+  const {mods} = useLatest("otherMods");
+  const {framework, frameworks} = useLatest("play");
   const {connected} = useLatest("live");
   const place = useLatest("place");
   const goTo = useGoTo();
   const [search, setSearch] = useState("");
-  const pages = useMemo(() => {
-    const count = groups.reduce((sum, {options}) => sum + options.length, 0);
-    return [{title: ALL_SETTINGS, count}, ...groups.map(({title, options}) => ({title, count: options.length}))];
-  }, [groups]);
-  const page = pages.find(({title}) => pageOf(title) === place)?.title ?? ALL_SETTINGS;
+  const [source, setSource] = useState<Source>("all");
+  const game = frameworks.find(({id}) => id === framework)?.title ?? "Game";
+  const ofGame = useMemo(() => gamePages(groups), [groups]);
+  const ofMods = useMemo(() => modPages(mods), [mods]);
+  const owners = useMemo(
+    () =>
+      [
+        {key: "game", title: game, pages: ofGame},
+        {key: "mods", title: "Mods", pages: ofMods},
+      ].filter(({key, pages}) => source === key || (source === "all" && pages.length > 0)),
+    [game, ofGame, ofMods, source],
+  );
+  const all = useMemo<SettingsPage>(() => {
+    const options = owners.flatMap(({pages}) => pages.flatMap((one) => (one.mod?.on === false ? [] : one.options)));
+    return {place: SETTINGS, title: "All", mod: null, options};
+  }, [owners]);
+  const page = [...ofGame, ...ofMods].find((one) => one.place === place) ?? all;
   const showsProject = place === PROJECT_PAGE;
   const rows = useMemo(() => {
     const matches = matcher(search);
-    const shown = groups
-      .filter(({title}) => page === ALL_SETTINGS || title === page)
-      .flatMap(({title, options}) => options.map((option) => ({...option, heading: option.heading || title})));
-    return withHeadings(shown.filter((option) => matches(wordsOf(option))));
-  }, [groups, page, search]);
+    return withHeadings(page.options.filter((option) => matches(wordsOf(option))));
+  }, [page, search]);
+  const links = (pages: SettingsPage[]) =>
+    pages.map((one) => (
+      <PageLink key={one.place} page={one} chosen={!showsProject && one === page} onPick={() => goTo(one.place)} />
+    ));
+  const listHeight = height - BAR_HEIGHT - (page.mod === null ? 0 : MOD_HEADER_HEIGHT);
 
   return (
     <div className="settings" style={{height}}>
@@ -117,16 +121,11 @@ export default function GameOptions({height, send}: PanelProps) {
           <Icon name="project" size={13} color={COLORS.chest} />
           <span>Project</span>
         </div>
-        <div className="page-line" />
-        {pages.map(({title, count}) => (
-          <div
-            key={title}
-            className={!showsProject && title === page ? "page on" : "page"}
-            onClick={() => goTo(pageOf(title))}
-          >
-            <span className="line-name">{title}</span>
-            <div className="grow" />
-            <span className="quiet">{count}</span>
+        {links([all])}
+        {owners.map(({key, title, pages}) => (
+          <div key={key}>
+            <div className="page-owner">{title}</div>
+            {links(pages)}
           </div>
         ))}
       </div>
@@ -134,20 +133,42 @@ export default function GameOptions({height, send}: PanelProps) {
         <ProjectPage height={height} send={send} />
       ) : (
         <div className="column grow">
+          {page.mod !== null && <ModHeader mod={page.mod} send={send} />}
           <div className="panel-bar">
-            <span className="strong">{page}</span>
+            <Segments<Source>
+              options={[
+                {key: "all", title: "All"},
+                {key: "game", title: game},
+                {key: "mods", title: "Mods"},
+              ]}
+              value={source}
+              onPick={(next) => {
+                setSource(next);
+                goTo(SETTINGS);
+              }}
+            />
+            {page !== all && <span className="strong">{page.mod === null ? page.title : "Settings from this mod"}</span>}
             <div className="grow" />
             <Search hint="Search the settings" value={search} onChange={setSearch} />
           </div>
-          <List items={rows} height={height - BAR_HEIGHT} row={ROW} keyOf={({key}) => key}>
-            {(row) =>
-              "option" in row ? (
-                <OptionRow option={row.option} connected={connected} send={send} />
-              ) : (
-                <div className="fact-heading">{row.heading}</div>
-              )
-            }
-          </List>
+          {page.options.length === 0 ? (
+            <span className="page-note quiet">{emptyNote(page)}</span>
+          ) : (
+            <List items={rows} height={listHeight} row={ROW} keyOf={({key}) => key}>
+              {(row) =>
+                "option" in row ? (
+                  <OptionRow
+                    owned={row}
+                    source={page === all ? (row.mod?.name ?? game) : null}
+                    connected={connected}
+                    send={send}
+                  />
+                ) : (
+                  <div className="fact-heading">{row.heading}</div>
+                )
+              }
+            </List>
+          )}
         </div>
       )}
     </div>

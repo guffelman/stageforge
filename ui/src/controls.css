@@ -61,7 +61,8 @@
 }
 
 .tool-button:disabled,
-.tool-text:disabled {
+.tool-text:disabled,
+.action:disabled {
   opacity: 0.4;
 }
 
