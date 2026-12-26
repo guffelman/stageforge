@@ -220,7 +220,6 @@ bool passesAlphaTest(float alpha) {
     }
 }
 
-// The effects of material.hpp: MAxx is in the material's name.
 void applyEffect(uint effect) {
     if (isActor != 0u) {
         registers[1] = vec4(0.0);

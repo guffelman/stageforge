@@ -1,5 +1,6 @@
 #include "editor/scene_painter.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <numbers>
@@ -13,6 +14,9 @@
 #include "scene/angles.hpp"
 #include "scene/exits.hpp"
 #include "scene/object_kind.hpp"
+#include "scene/stage_light.hpp"
+#include "stagekit/game/actor_settings.hpp"
+#include "stagekit/game/scenery_actors.hpp"
 
 namespace stageforge {
 namespace {
@@ -22,6 +26,9 @@ using Tint = std::array<float, 4>;
 
 constexpr Tint kSelectedTint{1, 0.55F, 0.12F, 0.4F};
 constexpr float kLineHalf = 3;
+constexpr float kProbeHalf = 12;
+constexpr float kProbeGain = 3;
+constexpr Tint kWireTint{1, 0.62F, 0.42F, 0.9F};
 constexpr float kDegrees = 180 / std::numbers::pi_v<float>;
 constexpr Tint kBarrierTint{0.95F, 0.25F, 0.22F, 0.6F};
 constexpr std::array<Tint, kKindNames.size()> kKindTints{{
@@ -35,10 +42,32 @@ constexpr std::array<Tint, kKindNames.size()> kKindTints{{
     {0.95F, 0.38F, 0.80F, 0.9F},
     {0.96F, 0.83F, 0.37F, 0.9F},
     {0.98F, 0.62F, 0.25F, 0.9F},
+    {0.96F, 0.83F, 0.37F, 0.9F},
 }};
 
 Tint markerTint(const Object& object) {
     return kKindTints[static_cast<std::size_t>(kindOf(object))];
+}
+
+stagekit::Placement standing(const Object& object) {
+    stagekit::Placement out = object.placement();
+    if (!object.isActor() || (object.angle[0] == 0 && object.angle[2] == 0)) {
+        return out;
+    }
+    const auto& settings = stagekit::ActorSettings::known();
+    if (settings.uses(object.name, stagekit::ActorWord::AngleX)) {
+        out.degrees.x = 0;
+    }
+    if (settings.uses(object.name, stagekit::ActorWord::AngleZ)) {
+        out.degrees.z = 0;
+    }
+    return out;
+}
+
+Object posed(Object object, const SceneView::StandIn& acting) {
+    object.position = acting.position;
+    object.angle[1] = acting.heading;
+    return object;
 }
 
 Instance line(const Vec3& from, const Vec3& to, const Tint& tint) {
@@ -62,8 +91,12 @@ Instance toInstance(const Clump& clump, const Tint& tint) {
             {r, g, b, static_cast<float>(clump.phase + 1)}};
 }
 
+bool isBaked(const Object& object) {
+    return object.isModel() && !object.isCreature() && object.use != ModelUse::Barrier;
+}
+
 template <typename Key>
-using Batches = std::map<std::pair<Key, unsigned>, std::vector<Instance>>;
+using Batches = std::map<std::tuple<Key, unsigned, LightKind>, std::vector<Instance>>;
 
 std::string keyOf(Plant plant) { return plantKey(plant); }
 std::string keyOf(std::string_view model) { return std::string(model); }
@@ -77,34 +110,47 @@ LightKind lightOf(Plant plant) {
     return grass ? LightKind::Grass : LightKind::Actor;
 }
 
-LightKind lightOf(std::string_view model) {
-    return model.starts_with(kModelPrefix) ? LightKind::Ground : LightKind::Actor;
+LightKind lightOf(const Object& object) {
+    if (object.isModel()) {
+        return object.isCreature() ? LightKind::Actor : LightKind::Ground;
+    }
+    return stagekit::isSceneryActor(object.name) ? LightKind::Scenery : LightKind::Actor;
 }
 
 void add(const PlantGroup& plants, unsigned room, const Tint& tint, Batches<Plant>& out) {
     for (const Clump& clump : plants.clumps) {
-        out[{clump.plant, room}].push_back(toInstance(clump, tint));
+        out[{clump.plant, room, lightOf(clump.plant)}].push_back(toInstance(clump, tint));
     }
 }
 
-void add(const SceneView::Pose& look, const Object& object, unsigned room, const Tint& tint,
-         std::vector<InstanceGroup>& out) {
-    const Instance instance{stagekit::Placement{object.position}.matrix().cells(), tint};
+void add(const std::vector<stagekit::Lamp>& lamps, unsigned room, Batches<std::string_view>& out) {
+    for (const stagekit::Lamp& lamp : lamps) {
+        if (lamp.flame == 0) {
+            continue;
+        }
+        const Vec3 scale{lamp.flame, lamp.flame * lamp.flameHeight, lamp.flame};
+        for (const float yaw : {0.0F, 90.0F}) {
+            out[{kFlameKey, room, LightKind::Ground}].push_back(
+                {stagekit::Placement{lamp.position, {0, yaw, 0}, scale}.matrix().cells(), Tint{}});
+        }
+    }
+}
+
+void add(const SceneView::Pose& look, const InstanceGroup& group, std::vector<InstanceGroup>& out) {
     for (std::size_t index = 0; index < look.keys.size(); ++index) {
         const stagekit::LiveModel& model = look.heard->models[index];
-        out.push_back({.key = look.keys[index],
-                       .room = room,
-                       .instances = {instance},
-                       .bones = model.bones,
-                       .visibleShapes = model.visibleShapes});
+        InstanceGroup& part = out.emplace_back(group);
+        part.key = look.keys[index];
+        part.bones = model.bones;
+        part.visibleShapes = model.visibleShapes;
     }
 }
 
 template <typename Key>
 void moveInto(std::vector<InstanceGroup>& out, Batches<Key> batches) {
     for (auto& [batch, instances] : batches) {
-        const auto& [key, room] = batch;
-        out.push_back({keyOf(key), room, std::move(instances), lightOf(key)});
+        const auto& [key, room, light] = batch;
+        out.push_back({keyOf(key), room, std::move(instances), light});
     }
 }
 
@@ -122,23 +168,41 @@ std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& select
         if (view_.showsPlants(object)) {
             add(view_.plants(object), room, tint, plants);
         } else if (const SceneView::Pose* look = view_.pose(object.id);
-                   look != nullptr &&
+                   look != nullptr && view_.standIn(object.id) == nullptr &&
                    !(view_.previews(object.id) && selected.contains(object.id))) {
-            add(*look, object, room, tint, out);
+            const stagekit::Placement place{view_.placeOf(object)};
+            add(*look,
+                {.room = room,
+                 .instances = {{place.matrix().cells(), tint}},
+                 .light = lightOf(object)},
+                out);
         } else if (const auto placed = view_.findModel(object)) {
-            stagekit::Placement placement = object.placement();
+            stagekit::Placement placement = standing(object);
             placement.scale = placed->scale;
-            models[{placed->key, room}].push_back({placement.matrix().cells(), tint});
+            if (!view_.showsBaked() || !isBaked(object) || selected.contains(object.id)) {
+                models[{placed->key, room, lightOf(object)}].push_back(
+                    {placement.matrix().cells(), tint});
+            }
+            add(view_.modelLamps(object), room, models);
         }
     };
     for (const auto& [id, object] : scene_.objects()) {
         if (!view_.shows(object)) {
             continue;
         }
-        draw(object, selected.contains(id) ? kSelectedTint : modelTint(object));
+        const Tint tint = selected.contains(id) ? kSelectedTint : modelTint(object);
+        const SceneView::StandIn* acting = view_.standIn(id);
+        if (acting == nullptr) {
+            draw(object, tint);
+        } else if (!acting->hidden) {
+            draw(posed(object, *acting), tint);
+        }
     }
     moveInto(out, std::move(models));
     moveInto(out, std::move(plants));
+    if (view_.showsBaked()) {
+        out.push_back({kBakedKey, 0, {Instance{}}, LightKind::Baked});
+    }
     if (const auto room = view_.pieceRoom()) {
         out.push_back({kPieceKey, *room, {{.tint = kSelectedTint}}, LightKind::Ground});
     }
@@ -149,9 +213,28 @@ bool ScenePainter::hasMarker(const Object& object) const {
     return view_.shows(object) && !view_.showsPlants(object) && !view_.findModel(object);
 }
 
+void ScenePainter::addLampMarker(const Object& object, const std::array<float, 4>& tint,
+                                 std::vector<Instance>& out) const {
+    const stagekit::Matrix shift = view_.shift(object);
+    const auto& [center, half] = view_.boundingBox(object);
+    const auto& [red, green, blue] = object.lamp->color;
+    const Tint shine{static_cast<float>(red) / 255, static_cast<float>(green) / 255,
+                     static_cast<float>(blue) / 255, kSolidMode};
+    out.push_back(shifted(box(center, half * 0.5F, shine, 0), shift));
+    out.push_back(shifted(box(center, half, tint, 0, kWireMode), shift));
+    if (object.lamp->cone > 0) {
+        const Vec3 toward = lampOf(object).direction * object.lamp->reach;
+        out.push_back(shifted(line(center, center + toward, tint), shift));
+    }
+}
+
 void ScenePainter::addMarker(const Object& object, const std::array<float, 4>& tint,
                              std::vector<Instance>& out) const {
     const stagekit::Matrix shift = view_.shift(object);
+    if (object.lamp) {
+        addLampMarker(object, tint, out);
+        return;
+    }
     const float yaw = yawDegrees(object);
     const SceneView::Box marker = view_.boundingBox(object);
     out.push_back(shifted(box(marker.center, marker.half, tint, yaw, kWireMode), shift));
@@ -185,9 +268,21 @@ void ScenePainter::addPaths(std::vector<Instance>& out) const {
     }
 }
 
+void ScenePainter::addProbes(std::vector<Instance>& out) const {
+    if (!view_.showsProbes()) {
+        return;
+    }
+    const auto shown = [](float value) { return std::min(value * kProbeGain, 1.0F); };
+    for (const auto& [position, light, lamps] : view_.probes().probes) {
+        const Tint tint{shown(light.x), shown(light.y), shown(light.z), kSolidMode};
+        out.push_back(box(position, {kProbeHalf, kProbeHalf, kProbeHalf}, tint));
+    }
+}
+
 std::vector<Instance> ScenePainter::markers() const {
     std::vector<Instance> out;
     addPaths(out);
+    addProbes(out);
     for (const auto& [id, object] : scene_.objects()) {
         if (hasMarker(object)) {
             addMarker(object, markerTint(object), out);
@@ -202,6 +297,23 @@ std::vector<Instance> ScenePainter::outline(const std::set<ObjectId>& selected) 
         const Object* object = scene_.find(id);
         if (object != nullptr && hasMarker(*object)) {
             addMarker(*object, kSelectedTint, out);
+        }
+    }
+    return out;
+}
+
+std::vector<Instance> ScenePainter::wires(const std::vector<SwitchLink>& links,
+                                          const std::set<ObjectId>& selected) const {
+    const auto centerOf = [&](const Object& object) {
+        return view_.shift(object).point(view_.boundingBox(object).center);
+    };
+    std::vector<Instance> out;
+    for (const auto& [sourceId, targetId] : links) {
+        const Object* source = scene_.find(sourceId);
+        const Object* target = scene_.find(targetId);
+        const bool isChosen = selected.contains(sourceId) || selected.contains(targetId);
+        if (isChosen && view_.shows(*source) && view_.shows(*target)) {
+            out.push_back(line(centerOf(*source), centerOf(*target), kWireTint));
         }
     }
     return out;

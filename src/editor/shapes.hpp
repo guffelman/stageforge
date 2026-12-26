@@ -15,9 +15,11 @@ struct Shape {
     float height;
 };
 
-inline constexpr std::array<Shape, 3> kShapes{{
+inline constexpr std::array<Shape, 5> kShapes{{
     {"block", "Block", "block.glb", ModelUse::Solid, 0},
     {"water", "Water", "water.glb", ModelUse::Water, 100},
+    {"room", "Room", "stone_room.glb", ModelUse::Solid, 10},
+    {"doorway", "Doorway", "doorway.glb", ModelUse::Solid, 0},
     {"barrier", "Invisible barrier", "block.glb", ModelUse::Barrier, 0},
 }};
 

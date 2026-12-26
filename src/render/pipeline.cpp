@@ -14,9 +14,12 @@ using stratus::BlendFactor;
 using stratus::CompareOp;
 using stratus::VertexFormat;
 
-GpuShader shader(stratus::Device& device, std::span<const unsigned char> code,
-                 stratus::ShaderStage stage) {
-    return {device, device.createShader({.stage = stage, .code = std::as_bytes(code)}), "shader"};
+stratus::AddressMode addressMode(std::uint8_t wrap) {
+    switch (wrap) {
+        case 0: return stratus::AddressMode::ClampToEdge;
+        case 2: return stratus::AddressMode::MirroredRepeat;
+        default: return stratus::AddressMode::Repeat;
+    }
 }
 
 BlendFactor factor(std::uint8_t code, bool source) {
@@ -54,7 +57,6 @@ stratus::CullMode cullMode(std::uint8_t cull) {
     }
 }
 
-// Depth is reversed, 1 is near, so every comparison is flipped.
 CompareOp compareOp(std::uint8_t test) {
     constexpr std::array kReversed{CompareOp::Never,        CompareOp::Greater, CompareOp::Equal,
                                    CompareOp::GreaterEqual, CompareOp::Less,    CompareOp::NotEqual,
@@ -64,12 +66,26 @@ CompareOp compareOp(std::uint8_t test) {
 
 }  // namespace
 
+GpuShader makeShader(stratus::Device& device, std::span<const unsigned char> code,
+                     stratus::ShaderStage stage) {
+    return {device, device.createShader({.stage = stage, .code = std::as_bytes(code)}), "shader"};
+}
+
+GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t wrapV) {
+    return {device,
+            device.createSampler({.addressU = addressMode(wrapU),
+                                  .addressV = addressMode(wrapV),
+                                  .maxAnisotropy = 8,
+                                  .maxLod = 16}),
+            "sampler"};
+}
+
 GpuShader vertexShader(stratus::Device& device) {
-    return shader(device, k_mesh_vert_spv, stratus::ShaderStage::Vertex);
+    return makeShader(device, k_mesh_vert_spv, stratus::ShaderStage::Vertex);
 }
 
 GpuShader pixelShader(stratus::Device& device) {
-    return shader(device, k_mesh_frag_spv, stratus::ShaderStage::Fragment);
+    return makeShader(device, k_mesh_frag_spv, stratus::ShaderStage::Fragment);
 }
 
 GpuPipeline makePipeline(stratus::Device& device, const MeshShaders& shaders,

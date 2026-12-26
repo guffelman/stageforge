@@ -27,23 +27,6 @@ struct FrameVertex {
     std::array<std::array<float, 4>, 3> rows{};
 };
 
-stratus::AddressMode addressMode(std::uint8_t wrap) {
-    switch (wrap) {
-        case 0: return stratus::AddressMode::ClampToEdge;
-        case 2: return stratus::AddressMode::MirroredRepeat;
-        default: return stratus::AddressMode::Repeat;
-    }
-}
-
-GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t wrapV) {
-    return {device,
-            device.createSampler({.addressU = addressMode(wrapU),
-                                  .addressV = addressMode(wrapV),
-                                  .maxAnisotropy = 8,
-                                  .maxLod = 16}),
-            "sampler"};
-}
-
 void setArea(stratus::CommandList& commands, const Area& area) {
     commands.setViewport({area.x, area.y, area.width, area.height, 0, 1});
     commands.setScissor({static_cast<std::int32_t>(area.x), static_cast<std::int32_t>(area.y),
@@ -59,6 +42,7 @@ Viewport::Viewport(stratus::Device& device)
       pixelShader_(pixelShader(device)),
       white_(uploadImage(device, stagekit::Image(1, 1, {255, 255, 255, 255}))),
       box_(device, cube()),
+      effects_(device),
       defaultLight_(Lighting().at(0, kNoon, {})) {
     for (std::uint8_t u = 0; u < 3; ++u) {
         for (std::uint8_t v = 0; v < 3; ++v) {
@@ -116,7 +100,9 @@ const LightState& Viewport::groupLight(const InstanceGroup& group) const {
     const RoomLight& light = roomLight(group.room);
     switch (group.light) {
         case LightKind::Ground: return light.ground;
+        case LightKind::Baked: return light.baked;
         case LightKind::Grass: return light.grass;
+        case LightKind::Scenery: return light.scenery;
         case LightKind::Actor: break;
     }
     return light.actors;
@@ -243,7 +229,7 @@ void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
             continue;
         }
         const Actor& actor = found->second;
-        const bool isActor = group.light != LightKind::Ground;
+        const bool isActor = group.light != LightKind::Ground && group.light != LightKind::Baked;
         for (std::size_t index = 0; index < actor.meshes.size(); ++index) {
             draws_.push_back({.mesh = &actor.meshes[index],
                               .light = &groupLight(group),
@@ -273,7 +259,6 @@ Viewport::Draw Viewport::addBoxes(std::span<const Instance> boxes,
 void Viewport::buildDraws(const Frame& frame, const View& view) {
     draws_.clear();
     backdrop_.clear();
-    // Rooms draw with the first instance, which leaves them where they are.
     std::vector<Instance> instances(1);
     addSky(frame, view, instances);
     addRooms(view);
@@ -379,6 +364,7 @@ void Viewport::drawScene(const Frame& frame, const View& view) {
             drawMesh(*frame.commands, draw, translucent);
         }
     }
+    effects_.draw(*frame.commands, shared_);
     frame.commands->endRenderPass();
 }
 
@@ -399,6 +385,7 @@ void Viewport::draw(const Frame& frame, const View& view) {
     updateLights(view);
     updatePoses(frame, view);
     buildDraws(frame, view);
+    effects_.prepare(frame, view.effects, view.camera);
     writeCameras(*frame.commands, view);
     drawScene(frame, view);
     if (!view.handles.empty()) {

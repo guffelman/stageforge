@@ -43,7 +43,7 @@ else()
         src/platform/linux/shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
-stageforge_add_shaders(stageforge mesh.vert mesh.frag)
+stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag)
 target_link_libraries(stageforge PRIVATE
     stageforge_core creact::creact creact::stratus creact::module_browser_layout
     creact::module_svg_raster SDL3::SDL3 stratus::stratus nlohmann_json::nlohmann_json

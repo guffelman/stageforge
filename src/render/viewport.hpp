@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "assets/actor_models.hpp"
+#include "render/effect_layer.hpp"
 #include "render/frame.hpp"
 #include "render/mesh.hpp"
 #include "render/sky.hpp"
@@ -28,6 +29,7 @@ struct View {
     std::span<const InstanceGroup> groups;
     std::span<const Instance> markers;
     std::span<const Instance> handles;
+    std::span<const EffectInstance> effects;
     std::set<unsigned> rooms;
     std::function<stagekit::Matrix(unsigned)> shift;
     std::optional<unsigned> mainRoom;
@@ -122,6 +124,7 @@ private:
     std::vector<std::size_t> groupBodies_;
     Targets targets_;
     Mesh box_;
+    EffectLayer effects_;
     std::map<unsigned, Mesh> rooms_;
     std::map<unsigned, Mesh> solids_;
     std::map<unsigned, Mesh> addedSolids_;

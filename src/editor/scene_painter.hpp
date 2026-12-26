@@ -6,6 +6,7 @@
 
 #include "editor/scene_view.hpp"
 #include "scene/instance.hpp"
+#include "scene/switches.hpp"
 
 namespace stageforge {
 
@@ -16,10 +17,15 @@ public:
     [[nodiscard]] std::vector<InstanceGroup> groups(const std::set<ObjectId>& selected) const;
     [[nodiscard]] std::vector<Instance> markers() const;
     [[nodiscard]] std::vector<Instance> outline(const std::set<ObjectId>& selected) const;
+    [[nodiscard]] std::vector<Instance> wires(const std::vector<SwitchLink>& links,
+                                              const std::set<ObjectId>& selected) const;
 
 private:
     [[nodiscard]] bool hasMarker(const Object& object) const;
+    void addProbes(std::vector<Instance>& out) const;
     void addPaths(std::vector<Instance>& out) const;
+    void addLampMarker(const Object& object, const std::array<float, 4>& tint,
+                       std::vector<Instance>& out) const;
     void addMarker(const Object& object, const std::array<float, 4>& tint,
                    std::vector<Instance>& out) const;
 

@@ -20,6 +20,9 @@ struct Area {
     float height = 1;
 
     [[nodiscard]] float aspect() const { return width / height; }
+    [[nodiscard]] bool holds(float px, float py) const {
+        return px >= x && px < x + width && py >= y && py < y + height;
+    }
 };
 
 }  // namespace stageforge

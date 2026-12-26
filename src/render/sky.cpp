@@ -10,11 +10,9 @@ using stagekit::Vec3;
 
 constexpr float kFps = 30;
 constexpr float kDrift = 0.0005F;
-// The game lowers the sky a little as the camera climbs.
 constexpr float kHorizonPull = 0.09F;
 constexpr float kSunDistance = 8000;
 constexpr float kMaxStep = 0.25F;
-// Two textures on each cloud layer, with the speeds of the game's d_a_vrbox2.
 constexpr std::array<std::array<float, 2>, 2> kCloudSpeeds{{{1, 1.75F}, {4.4F, 2.2F}}};
 
 Instance placeAt(const Vec3& at) {
