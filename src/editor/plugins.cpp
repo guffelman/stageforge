@@ -64,6 +64,17 @@ const ProjectPart& pluginsPart() {
     return plugins;
 }
 
+void Plugins::addDefaults() {
+    if (!fs::is_directory(defaults_) || !part_.held().empty()) {
+        return;
+    }
+    for (const auto& plugin : fs::directory_iterator(defaults_)) {
+        if (plugin.is_directory()) {
+            install(plugin.path());
+        }
+    }
+}
+
 void Plugins::install(const fs::path& from) {
     stagekit::requireNoLinks(from);
     const stagekit::Plugin plugin = stagekit::readPlugin(from);

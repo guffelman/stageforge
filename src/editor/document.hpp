@@ -28,6 +28,7 @@ public:
 
     void open(const std::string& stage);
     void setProject(level::Project projects);
+    void addDefaultPlugins();
     void setMod(const stagekit::ModInfo& mod, const stagekit::IFramework& framework);
     void leaveOut(const stagekit::IFramework& framework);
     void setScene(Scene scene);

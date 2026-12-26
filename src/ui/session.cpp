@@ -28,6 +28,7 @@ void Session::use(level::Project project) {
 
 void Session::createProject(const fs::path& path) {
     use(editor_.document().project().create(path));
+    editor_.document().addDefaultPlugins();
 }
 
 void Session::openProject(const fs::path& path) { use(editor_.document().project().at(path)); }

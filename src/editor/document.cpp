@@ -92,6 +92,12 @@ void Document::setProject(level::Project projects) {
     undoLog_.restart(UndoScope::Project);
 }
 
+void Document::addDefaultPlugins() {
+    contents_.plugins().addDefaults();
+    contents_.save();
+    undoLog_.restart(UndoScope::Project);
+}
+
 void Document::setScene(Scene scene) {
     original_ = std::move(scene);
     scene_ = original_;
@@ -145,6 +151,9 @@ stagekit::Mod Document::save(const stagekit::IFramework& framework) {
         requireOpen();
     }
     script_.save();
+    if (!project_.isSaved()) {
+        contents_.plugins().addDefaults();
+    }
     if (isOpen() && (stageUnsaved() || !savesOthers || project_.has(scene_.stage()))) {
         saveStage();
     }

@@ -26,6 +26,8 @@ public:
     Plugins(PartEditor& items, SoundEditor& sounds) : items_(items), sounds_(sounds) {}
 
     void setRoot(const std::filesystem::path& root) { root_ = root; }
+    void setDefaults(const std::filesystem::path& folder) { defaults_ = folder; }
+    void addDefaults();
     void install(const std::filesystem::path& from);
     void download(const std::string& address);
     void remove(const std::string& name);
@@ -42,6 +44,7 @@ private:
     PartEditor& items_;
     SoundEditor& sounds_;
     std::filesystem::path root_;
+    std::filesystem::path defaults_;
     mutable level::CreatureCache rigs_;
     PartEditor part_{pluginsPart()};
     std::future<std::filesystem::path> download_;

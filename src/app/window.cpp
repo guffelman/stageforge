@@ -81,6 +81,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
         });
+    editor_->document().plugins().setDefaults(program / "plugins");
     editor_->document().files().setShaderCheck([this](std::string_view text) {
         return shaderProblem(playtest_->framework().shaderCode(text));
     });

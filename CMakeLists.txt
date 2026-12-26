@@ -60,6 +60,8 @@ endforeach()
 configure_file("${stagekit_SOURCE_DIR}/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
 configure_file("${stagekit_SOURCE_DIR}/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+file(COPY "${moviekit_SOURCE_DIR}/" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/plugins/moviekit"
+     PATTERN ".git" EXCLUDE)
 set(STAGEFORGE_SAVE_DATABASE "${CMAKE_CURRENT_SOURCE_DIR}/.cache/save-database" CACHE PATH
     "Clone of Linifadomra/Save-Database whose saves Play offers")
 if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")
