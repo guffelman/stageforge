@@ -29,6 +29,8 @@ constexpr Tint kSelectedTint{1, 0.55F, 0.12F, 0.4F};
 constexpr float kLineHalf = 3;
 constexpr float kProbeHalf = 12;
 constexpr float kProbeGain = 3;
+constexpr Tint kSwingTint{0.45F, 0.62F, 0.85F, 0.8F};
+constexpr Tint kHitTint{1, 0.2F, 0.12F, 1};
 constexpr Tint kWireTint{1, 0.62F, 0.42F, 0.9F};
 constexpr float kDegrees = 180 / std::numbers::pi_v<float>;
 constexpr Tint kBarrierTint{0.95F, 0.25F, 0.22F, 0.6F};
@@ -269,6 +271,18 @@ void ScenePainter::addPaths(std::vector<Instance>& out) const {
     }
 }
 
+void ScenePainter::addTrail(std::vector<Instance>& out) const {
+    const auto& [id, lines] = view_.trail();
+    const Object* const object = scene_.find(id);
+    if (object == nullptr || !view_.shows(*object)) {
+        return;
+    }
+    const stagekit::Matrix shift = view_.shift(*object);
+    for (const auto& [from, to, isHit] : lines) {
+        out.push_back(shifted(line(from, to, isHit ? kHitTint : kSwingTint), shift));
+    }
+}
+
 void ScenePainter::addProbes(std::vector<Instance>& out) const {
     if (!view_.showsProbes()) {
         return;
@@ -283,6 +297,7 @@ void ScenePainter::addProbes(std::vector<Instance>& out) const {
 std::vector<Instance> ScenePainter::markers() const {
     std::vector<Instance> out;
     addPaths(out);
+    addTrail(out);
     addProbes(out);
     for (const auto& [id, object] : scene_.objects()) {
         if (hasMarker(object)) {

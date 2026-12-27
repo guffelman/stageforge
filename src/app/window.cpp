@@ -83,6 +83,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
             viewport_->setAnimation(key, animation);
         });
     editor_->document().plugins().setDefaults(program / "plugins");
+    editor_->document().plugins().setSources(data / "plugins.json");
     editor_->document().files().setShaderCheck([this](std::string_view text) {
         return shaderProblem(playtest_->framework().shaderCode(text));
     });
@@ -307,10 +308,20 @@ void Window::present() {
     pace_->wait();
 }
 
+bool Window::buildEffects() {
+    MaterialEffects& effects = viewport_->materialEffects();
+    const bool building = effects.update();
+    if (const std::string problem = effects.takeProblem(); !problem.empty()) {
+        ui_->feed().say(problem + ". The last effect that worked stays");
+    }
+    return building;
+}
+
 void Window::checkFiles() {
     if (const Uint64 now = SDL_GetTicksNS(); now >= nextFileCheck_) {
         nextFileCheck_ = now + kFileCheck;
         attempt([&] { editor_->document().watchFiles(); });
+        attempt([&] { viewport_->materialEffects().set(editor_->document().materialEffects()); });
     }
 }
 
@@ -343,12 +354,14 @@ bool Window::update() {
     camera.fly(fly, seconds);
     const bool previews = editor_->preview().update(seconds);
     const bool effects = editor_->effects().update(seconds);
+    const bool moves = editor_->movePreview().update(seconds);
     attempt([&] { ui_->tick(seconds); });
+    const bool building = buildEffects();
     bool working = false;
     attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();
     stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working || previews ||
-             effects || playtest_->link().connected();
+             effects || moves || building || playtest_->link().connected();
     return changed || stale_;
 }
 

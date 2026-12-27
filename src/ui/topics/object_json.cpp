@@ -6,6 +6,7 @@
 #include "courage/level/exits.hpp"
 #include "courage/level/layout_patch.hpp"
 #include "courage/level/light_json.hpp"
+#include "project/shaders.hpp"
 #include "scene/level.hpp"
 #include "scene/object_kind.hpp"
 #include "scene/switches.hpp"
@@ -49,6 +50,20 @@ std::string ownEffectOf(const Object& object, const Document& document) {
     return document.effects().nameOf(object.params & stagekit::kEffectNumber);
 }
 
+json scriptSwitches(const Object& object) {
+    json out = json::array();
+    for (const std::string_view name : {"switch", "gate"}) {
+        const auto found = object.scriptValues.find(std::string(name));
+        if (found == object.scriptValues.end()) {
+            continue;
+        }
+        if (const double* const number = std::get_if<double>(&found->second)) {
+            out.push_back(static_cast<int>(*number));
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 json listFiles(const std::vector<GameFile>& files) {
@@ -70,6 +85,7 @@ json listItem(const Object& object, const Editor& editor) {
             {"params", std::format("{:08X}", object.params)},
             {"angle", object.angle},
             {"script", object.script},
+            {"scriptSwitches", scriptSwitches(object)},
             {"ownEffect", ownEffectOf(object, editor.document())},
             {"live", object.onlyInGame},
             {"change", changeOf(object, editor.document())},
@@ -77,6 +93,14 @@ json listItem(const Object& object, const Editor& editor) {
             {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
             {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
             {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
+}
+
+json listMaterials(const std::set<std::string>& names) {
+    json out = json::array();
+    for (const std::string& name : names) {
+        out.push_back({{"name", name}, {"effect", shaderOf(name)}});
+    }
+    return out;
 }
 
 json details(const Object& object, const Editor& editor) {
@@ -104,6 +128,7 @@ json details(const Object& object, const Editor& editor) {
     }
     out["isRoom"] = object.plan.has_value();
     out["modelFiles"] = listFiles(editor.view().modelFiles(object));
+    out["materials"] = listMaterials(editor.view().ownMaterials(object));
     out["use"] = nameOf(object.use);
     out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
     out["lamp"] = object.lamp ? lampToJson(*object.lamp) : json(nullptr);

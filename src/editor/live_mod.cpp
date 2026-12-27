@@ -20,6 +20,9 @@ void LiveMod::update() {
         return;
     }
     Document& document = editor_.document();
+    if (playing() && live_.active()) {
+        document.remakeStage();
+    }
     Seen now{document.animations().revision(),
              document.models().revision(),
              document.sounds().revision(),
@@ -32,6 +35,7 @@ void LiveMod::update() {
              document.itemShapes().revision(),
              document.files().revision(),
              document.plugins().part().revision(),
+             document.stageRemakes(),
              document.scriptPlaces(),
              playtest_.flow().script()};
     if (now != seen_) {
@@ -50,6 +54,9 @@ void LiveMod::update() {
     }
     const bool reload = !playtest_.holdsOverrides(draft);
     playtest_.refresh(draft);
+    if (document.isStageRemade()) {
+        live_.noteLoaded();
+    }
     if (reload) {
         live_.reload();
     }

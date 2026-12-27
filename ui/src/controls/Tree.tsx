@@ -14,10 +14,11 @@ interface Props<T> {
   openAll?: boolean;
   height: number;
   onPick: (node: TreeNode<T>, adds: boolean) => void;
+  onPoint?: (node: TreeNode<T> | null) => void;
   extras?: (node: TreeNode<T>) => ReactNode;
 }
 
-export default function Tree<T>({nodes, shown, marked, openAll = false, height, onPick, extras}: Props<T>) {
+export default function Tree<T>({nodes, shown, marked, openAll = false, height, onPick, onPoint, extras}: Props<T>) {
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(() => rowsOf(nodes, turned, openAll), [nodes, turned, openAll]);
   const turn = (key: string) => setTurned(toggled(turned, key));
@@ -39,6 +40,8 @@ export default function Tree<T>({nodes, shown, marked, openAll = false, height, 
           <div
             className={marked.has(node.key) ? "line chosen" : "line"}
             style={{paddingLeft: 4}}
+            onPointerEnter={() => onPoint?.(node)}
+            onPointerLeave={() => onPoint?.(null)}
             onClick={({shiftKey}) => (node.value === undefined ? turn(node.key) : onPick(node, shiftKey))}
           >
             {Array.from({length: depth}, (_, level) => (

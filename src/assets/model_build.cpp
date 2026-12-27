@@ -5,6 +5,7 @@
 
 #include "stagekit/export/character.hpp"
 #include "stagekit/formats/image.hpp"
+#include "stagekit/formats/material_effect.hpp"
 #include "stagekit/import/blender.hpp"
 #include "stagekit/import/character.hpp"
 #include "stagekit/utility/error.hpp"
@@ -66,6 +67,23 @@ void change(stagekit::Material& material, const MaterialEdit& edit) {
     setLook(material, look);
 }
 
+bool addMarks(Model& model, const ModelEdit& edit) {
+    bool marked = false;
+    for (std::size_t index = 0; index < model.materials.size(); ++index) {
+        const std::string& name = model.materials[index].name;
+        const auto found = edit.materials.find(name);
+        if (found == edit.materials.end() || !found->second.hasEffect) {
+            continue;
+        }
+        if (!takesEffect(model.materials[index])) {
+            stagekit::fail("{} already uses both of its colors, so it cannot have an effect", name);
+        }
+        addEffectMark(model, index);
+        marked = true;
+    }
+    return marked;
+}
+
 void leaveOutside(Model& model, const Model& original, const Model& complete) {
     for (std::size_t index = 0; index < original.textures.size(); ++index) {
         if (model.textures.at(index) == complete.textures[index]) {
@@ -99,7 +117,8 @@ stagekit::Bytes buildModel(GameData& game, const GameFile& file, const ModelEdit
     if (!edit.source.ends_with(".bmd")) {
         leaveOutside(model, original, complete);
     }
-    return reshaped ? model.writeSkinned() : model.writeOver(data);
+    const bool marked = addMarks(model, edit);
+    return reshaped || marked ? model.writeSkinned() : model.writeOver(data);
 }
 
 Texture readPicture(const stagekit::Bytes& data, const GameFile& file) {
@@ -149,7 +168,10 @@ ModelDetails readDetails(GameData& game, const GameFile& file, const fs::path& p
     out.triangles = model.triangleCount();
     out.joints = model.skeleton.joints.size();
     for (const Texture& texture : model.textures) {
-        out.pictures.push_back(describe(texture, previews));
+        PictureInfo picture = describe(texture, previews);
+        if (std::ranges::find(out.pictures, picture) == out.pictures.end()) {
+            out.pictures.push_back(std::move(picture));
+        }
     }
     for (const stagekit::Material& material : model.materials) {
         MaterialInfo& info = out.materials.emplace_back(material.name, lookOf(material));

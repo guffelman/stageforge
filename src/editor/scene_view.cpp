@@ -8,6 +8,7 @@
 #include "courage/level/exits.hpp"
 #include "courage/level/stage_light.hpp"
 #include "scene/level.hpp"
+#include "stagekit/formats/material_effect.hpp"
 
 namespace stageforge {
 namespace {
@@ -207,6 +208,23 @@ std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object)
 
 std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
+}
+
+std::set<std::string> SceneView::ownMaterials(const Object& object) const {
+    std::set<std::string> out;
+    const auto placed = object.isModel() ? findModel(object) : std::nullopt;
+    if (!placed || !placed->model->custom) {
+        return out;
+    }
+    for (const stagekit::SceneObject& part : placed->model->custom->source->scene.objects) {
+        for (const stagekit::Mesh& mesh : part.model.meshes) {
+            const stagekit::Material& material = part.model.materials.at(mesh.material);
+            if (takesEffect(material)) {
+                out.insert(material.name);
+            }
+        }
+    }
+    return out;
 }
 
 const SceneView::StandIn* SceneView::standIn(ObjectId id) const {

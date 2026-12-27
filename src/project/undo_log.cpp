@@ -66,9 +66,8 @@ std::string UndoLog::undo() {
         return {};
     }
     last_ = nullptr;
-    const Step& step = steps_[done_ - 1];
+    const Step& step = steps_[--done_];
     step.undo();
-    --done_;
     return step.title;
 }
 
@@ -78,9 +77,8 @@ std::string UndoLog::redo() {
         return {};
     }
     last_ = nullptr;
-    const Step& step = steps_[done_];
+    const Step& step = steps_[done_++];
     step.redo();
-    ++done_;
     return step.title;
 }
 

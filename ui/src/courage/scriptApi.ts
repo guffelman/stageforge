@@ -44,10 +44,10 @@ const LOOKS: Record<string, {icon: IconName; color: string}> = {
   [STORY]: {icon: "story", color: COLORS.light},
 };
 
-interface ApiFunction {
+export interface ApiFunction {
   name: string;
   args: string;
-  gives: string;
+  note: string;
   on?: string;
 }
 
@@ -70,14 +70,14 @@ const plain = (section: string) => ({title, note, code}: {title: string; note: s
 const FIXED: Entry[] = [
   ...examples.map(({place, ...example}) => ({...example, key: `example ${example.title}`, section: EXAMPLES, group: place})),
   ...Object.entries(api as Record<string, ApiFunction[]>).flatMap(([module, functions]) =>
-    functions.map(({name, args, gives, on = ""}) => {
+    functions.map(({name, args, note, on = ""}) => {
       const call = `${on === "" ? `${shortName(module)}.` : `${on}:`}${name}(${args.replace(/: [^,]+/g, "").replace(/\w+\?(, )?/g, "").replace(/, $/, "")})`;
       return {
-        key: `${module}.${name}`,
+        key: `${module} ${on} ${name}`,
         section: FUNCTIONS,
         group: module,
         title: `${name}(${args})`,
-        note: gives === "" ? "" : `gives ${gives}`,
+        note,
         code: call,
         inside: "",
         needs: on === "" ? [module] : [],
@@ -183,8 +183,21 @@ export function missingModules(text: string, needs: string[]) {
   return missing.map((module) => `local ${shortName(module)} = require("${module}")\n`).join("");
 }
 
+const OF_THE_SCRIPT = /^(function |\w+\.\w+ = \{)/;
+
+function insertAtEnd(text: string, code: string) {
+  const last = text.lastIndexOf("\nreturn ");
+  const at = last < 0 ? text.trimEnd().length : last;
+  const added = `${text[at - 1] === "\n" ? "" : "\n"}\n${code}\n`;
+  return {text: text.slice(0, at) + added + text.slice(at), caret: at + added.length - 1};
+}
+
 export function insertEntry(text: string, caret: number, {section, inside, code, needs}: Entry): {text: string; caret: number} {
   const head = missingModules(text, needs);
+  if (section === EXAMPLES && OF_THE_SCRIPT.test(code)) {
+    const next = insertAtEnd(text, code);
+    return {text: head + next.text, caret: head.length + next.caret};
+  }
   const at = section === EXAMPLES ? placeOf(text, caret, inside) : caret;
   const added = section === EXAMPLES ? linesOf(text, at, code) : code;
   return {text: head + text.slice(0, at) + added + text.slice(at), caret: head.length + at + added.length};

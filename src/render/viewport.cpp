@@ -20,6 +20,9 @@ struct DrawConstants {
     std::uint32_t skinned = 0;
     std::uint32_t ground = 0;
     std::uint32_t actor = 0;
+    float seconds = 0;
+    std::array<float, 2> viewCorner{};
+    std::array<float, 2> viewSize{};
 };
 
 struct FrameVertex {
@@ -40,6 +43,7 @@ Viewport::Viewport(stratus::Device& device)
     : device_(device),
       vertexShader_(vertexShader(device)),
       pixelShader_(pixelShader(device)),
+      materialEffects_(device),
       white_(uploadImage(device, stagekit::Image(1, 1, {255, 255, 255, 255}))),
       box_(device, cube()),
       effects_(device),
@@ -77,16 +81,19 @@ void Viewport::clear() {
 }
 
 bool Viewport::animated() const {
-    return sky_ ||
+    return sky_ || effectMoves_ ||
            std::ranges::any_of(rooms_, [](const auto& room) { return room.second.animated(); }) ||
            std::ranges::any_of(actors_,
                                [](const auto& actor) { return actor.second.data.animated(); });
 }
 
-stratus::PipelineHandle Viewport::pipeline(const RenderState& state) {
-    auto& pipeline = pipelines_[state];
+stratus::PipelineHandle Viewport::pipeline(const Batch& batch) {
+    MaterialEffect* effect = batch.effect.empty() ? nullptr : materialEffects_.find(batch.effect);
+    effectMoves_ |= effect != nullptr && effect->moves;
+    auto& pipeline = (effect != nullptr ? effect->pipelines : pipelines_)[batch.state];
     if (!pipeline) {
-        pipeline = makePipeline(device_, {vertexShader_.get(), pixelShader_.get()}, state);
+        const GpuShader& pixel = effect != nullptr ? effect->shader : pixelShader_;
+        pipeline = makePipeline(device_, {vertexShader_.get(), pixel.get()}, batch.state);
     }
     return pipeline.get();
 }
@@ -329,10 +336,16 @@ void Viewport::drawMesh(stratus::CommandList& commands, const Draw& draw, bool t
             bind(commands, draw);
             bound = true;
         }
-        commands.setPipeline(pipeline(batch.state));
+        commands.setPipeline(pipeline(batch));
         bindTextures(commands, *draw.mesh, batch);
-        const DrawConstants constants{static_cast<std::uint32_t>(batch.material), draw.firstBone,
-                                      draw.skinned ? 1U : 0U, batch.ambient, draw.actor ? 1U : 0U};
+        const DrawConstants constants{.material = static_cast<std::uint32_t>(batch.material),
+                                      .firstBone = draw.firstBone,
+                                      .skinned = draw.skinned ? 1U : 0U,
+                                      .ground = batch.ambient,
+                                      .actor = draw.actor ? 1U : 0U,
+                                      .seconds = seconds_,
+                                      .viewCorner = {area_.x, area_.y},
+                                      .viewSize = {area_.width, area_.height}};
         commands.setConstants(std::as_bytes(std::span(&constants, 1)));
         commands.draw(static_cast<std::uint32_t>(batch.count), draw.instanceCount,
                       static_cast<std::uint32_t>(batch.first), draw.firstInstance);
@@ -382,6 +395,9 @@ void Viewport::drawHandles(const Frame& frame, const View& view) {
 void Viewport::draw(const Frame& frame, const View& view) {
     resize(frame.width, frame.height);
     lightSlices_.clear();
+    effectMoves_ = false;
+    seconds_ = view.seconds;
+    area_ = view.area;
     updateLights(view);
     updatePoses(frame, view);
     buildDraws(frame, view);

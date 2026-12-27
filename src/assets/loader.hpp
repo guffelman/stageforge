@@ -49,10 +49,12 @@ public:
     void buildAdded(const std::filesystem::path& folder, std::vector<Object> models,
                     level::RoomNumbers rooms);
     void draftModels(const std::filesystem::path& folder, std::vector<Object> objects);
+    void bringModel(const std::filesystem::path& folder, const std::filesystem::path& file);
     void openOwnBlend(const std::filesystem::path& folder, Surroundings around);
     void requestModels(const std::vector<Object>& objects);
     void setOwnFiles(const std::filesystem::path& folder);
     void requestBaked(const std::string& stage);
+    void readCreature(const std::filesystem::path& file);
     void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
     void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
     void setPacks(std::vector<std::filesystem::path> folders);

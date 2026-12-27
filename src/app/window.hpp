@@ -31,6 +31,7 @@ public:
     Window& operator=(const Window&) = delete;
 
     void run();
+    bool update();
     void waitForStage();
     void finishLoading();
     void handle(const SDL_Event& event);
@@ -51,6 +52,7 @@ private:
     void route(const SDL_Event& event);
     void attempt(const std::function<void()>& action);
     void checkFiles();
+    [[nodiscard]] bool buildEffects();
     void receive();
     void receive(LoadEvent event);
     [[nodiscard]] level::Project firstProject(const std::filesystem::path& program,
@@ -61,7 +63,6 @@ private:
     void openSound(const SoundCopied& copied);
     void showFailure(const std::string& message);
     void finishStage();
-    bool update();
     void present();
 
     Options options_;

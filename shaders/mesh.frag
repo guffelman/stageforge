@@ -3,6 +3,14 @@
 #include "draw.glsl"
 #include "light.glsl"
 
+#ifdef MATERIAL_EFFECT
+#define sampler SamplerState
+#define texture2D Texture2D
+#define SAMPLE(image, wrap, at) image.Sample(wrap, at)
+#else
+#define SAMPLE(image, wrap, at) texture(sampler2D(image, wrap), at)
+#endif
+
 layout(location = 0) in vec3 coords[8];
 layout(location = 8) in vec4 raster0;
 layout(location = 9) in vec4 raster1;
@@ -67,14 +75,14 @@ vec4 sampleMap(uint map, uint coord) {
     }
     vec2 at = coord < 8u ? coords[coord].xy / coords[coord].z : vec2(0.0);
     switch (map) {
-        case 0u: return texture(sampler2D(image0, wrap0), at);
-        case 1u: return texture(sampler2D(image1, wrap1), at);
-        case 2u: return texture(sampler2D(image2, wrap2), at);
-        case 3u: return texture(sampler2D(image3, wrap3), at);
-        case 4u: return texture(sampler2D(image4, wrap4), at);
-        case 5u: return texture(sampler2D(image5, wrap5), at);
-        case 6u: return texture(sampler2D(image6, wrap6), at);
-        default: return texture(sampler2D(image7, wrap7), at);
+        case 0u: return SAMPLE(image0, wrap0, at);
+        case 1u: return SAMPLE(image1, wrap1, at);
+        case 2u: return SAMPLE(image2, wrap2, at);
+        case 3u: return SAMPLE(image3, wrap3, at);
+        case 4u: return SAMPLE(image4, wrap4, at);
+        case 5u: return SAMPLE(image5, wrap5, at);
+        case 6u: return SAMPLE(image6, wrap6, at);
+        default: return SAMPLE(image7, wrap7, at);
     }
 }
 
@@ -263,6 +271,32 @@ vec4 solidSurface() {
     return vec4(raster0.rgb * (1.0 - 0.5 * edge), mix(raster0.a, 0.9, edge));
 }
 
+#ifdef MATERIAL_EFFECT
+struct Pixel {
+    vec4 position;
+    vec2 texCoord0;
+    vec4 color0;
+};
+
+vec4 colored(vec4 prev) {
+    vec2 texUV0 = coords[0].xy / coords[0].z;
+    vec4 rasColor = raster0;
+    Pixel input = Pixel(gl_FragCoord - vec4(viewCorner, 0.0, 0.0), texUV0, raster0);
+    float u_time = seconds;
+    float u_resolutionX = viewSize.x;
+    float u_resolutionY = viewSize.y;
+    vec4 u_fogColor = light.fogColor;
+    vec4 u_fogParams = vec4(1.0);
+    float amount = 0.0;
+    {
+EFFECT_TEXT
+    }
+    return prev;
+}
+#else
+vec4 colored(vec4 color) { return color; }
+#endif
+
 void main() {
     if (tint.a >= TINT_SURFACE) {
         outColor = solidSurface();
@@ -302,5 +336,6 @@ void main() {
                                                : light.fogColor.rgb;
         result.rgb = mix(result.rgb, color, fog);
     }
+    result = colored(result);
     outColor = vec4(mix(result.rgb, tint.rgb, tint.a), result.a);
 }

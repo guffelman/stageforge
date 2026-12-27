@@ -16,6 +16,7 @@ const NOTHING = {
   event: "None",
   taken: "None",
   number: "Not set",
+  camera: "Not set",
   distance: "The usual",
 };
 const NOTHING_BITS = 3;
@@ -75,6 +76,12 @@ function Size({setting, value, onChange}: FieldProps) {
 
 function EffectChoice(props: FieldProps) {
   return <Choices {...props} options={useEffectOptions()} />;
+}
+
+function CameraChoice(props: FieldProps) {
+  const {cameras} = useLatest("cameras");
+  if (cameras.length === 0) return <Value {...props} />;
+  return <Choices {...props} options={cameras.map(({title, use}, at) => ({key: String(at), title, note: use}))} />;
 }
 
 function LiveSwitch({value, room, send}: {value: number; room: number; send: Send}) {
@@ -169,6 +176,8 @@ export default function SettingField(props: Props) {
         return <Choices {...props} options={[{key: String(unsetOf(setting)), title: "None"}, ...HELD_FLAGS]} />;
       case "effect":
         return <EffectChoice {...props} />;
+      case "camera":
+        return <CameraChoice {...props} />;
       case "size":
         return <Size {...props} />;
       case "talk":

@@ -1,4 +1,4 @@
-import type {ScriptFile, SuiteTest, TestState} from "../state/protocol";
+import type {Command, ScriptFile, SuiteTest, TestState} from "../state/protocol";
 import {useLatest} from "../state/store";
 
 export interface TestResult {
@@ -21,25 +21,36 @@ const stateOf = (problem: string | undefined) => {
   return problem === "" ? "passed" : "failed";
 };
 
+const isTestFolder = (stage: string) => stage === "tests" || stage.endsWith("/tests");
+const fileOf = ({stage, name}: ScriptFile) => `${stage}/${name}`;
+
+const failureOf = (name: string, problem: string): Placed => {
+  const placed = placedProblem(problem);
+  return {...placed, text: `${name}: ${placed.text}`};
+};
+
+export const runOf = (script: ScriptFile, names: string[]): Command =>
+  isTestFolder(script.stage) ? {type: "runSuite", file: fileOf(script), name: ""} : {type: "runTests", script: script.name, names};
+
 export function useTests(script: ScriptFile | null) {
+  const suite = useSuite();
   const {scripts} = useLatest("files");
   const {run} = useLatest("tests");
   const {stage} = useLatest("live");
   const own = script === null ? undefined : scripts.find((one) => one.stage === script.stage && one.name === script.name);
   const names = own?.tests ?? [];
+  if (own !== undefined && isTestFolder(own.stage)) {
+    const tests = suite.filter(({file}) => file === fileOf(own));
+    const results = tests.some(({state}) => state !== "waiting") ? tests : [];
+    return {names, results, failures: tests.filter(({problem}) => problem !== "").map(({name, problem}) => failureOf(name, problem))};
+  }
   const isHere = own !== undefined && (own.stage === "" || own.stage === stage);
   const found = new Map(isHere && run?.script === own.name ? run.results.map(({name, problem}) => [name, problem]) : []);
   const isRunning = isHere && run !== null && run.script === own.name && !run.done;
   const results: TestResult[] = found.size > 0 || isRunning ? names.map((name) => ({name, state: stateOf(found.get(name))})) : [];
-  const failures = [...found].flatMap(([name, problem]) => {
-    if (problem === "") return [];
-    const placed = placedProblem(problem);
-    return [{...placed, text: `${name}: ${placed.text}`}];
-  });
+  const failures = [...found].filter(([, problem]) => problem !== "").map(([name, problem]) => failureOf(name, problem));
   return {names, results, failures};
 }
-
-const isTestFolder = (stage: string) => stage === "tests" || stage.endsWith("/tests");
 
 export function useSuite(): SuiteTest[] {
   const {scripts} = useLatest("files");
@@ -47,9 +58,9 @@ export function useSuite(): SuiteTest[] {
   const known = new Map(tests.map((test) => [`${test.file} ${test.name}`, test]));
   return scripts
     .filter(({stage}) => isTestFolder(stage))
-    .flatMap(({stage, name: script, tests: names}) =>
-      names.map((name) => {
-        const file = `${stage}/${script}`;
+    .flatMap((script) =>
+      script.tests.map((name) => {
+        const file = fileOf(script);
         return known.get(`${file} ${name}`) ?? {file, name, state: "waiting", problem: "", said: "", seconds: 0};
       }),
     );

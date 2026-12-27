@@ -101,8 +101,7 @@ void Playtest::readSettings() {
         programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
     }
-    saves_.use(*framework_);
-    readOptions();
+    readGame();
 }
 
 fs::path Playtest::program() const {
@@ -122,8 +121,7 @@ void Playtest::setFramework(const std::string& id) {
         stagekit::fail("there is no framework called {}", id);
     }
     framework_ = found->get();
-    saves_.use(*framework_);
-    readOptions();
+    readGame();
     ++revision_;
     write();
 }
@@ -167,6 +165,7 @@ void Playtest::setRestartOnChange(bool on) {
 void Playtest::setProgram(const fs::path& chosen) {
     programs_[framework_->id()] = framework_->findProgram(chosen).string();
     paths_.program.clear();
+    readGame();
     ++revision_;
     write();
 }
@@ -225,6 +224,10 @@ void Playtest::restart(stagekit::Mod mod, const StartPoint& from) {
 void Playtest::update() {
     game_.update();
     link_.update();
+    const bool isStopped = game_.state() == GameProcess::State::Stopped;
+    if (!std::exchange(wasStopped_, isStopped) && isStopped) {
+        link_.disconnect();
+    }
     if (game_.state() == GameProcess::State::Playing) {
         otherMods_.watch(*framework_);
     }
@@ -239,8 +242,13 @@ void Playtest::update() {
     }
 }
 
+void Playtest::readGame() {
+    saves_.use(*framework_, program());
+    readOptions();
+}
+
 void Playtest::readOptions() {
-    options_ = framework_->readOptions(home());
+    options_ = framework_->readOptions({program(), home()});
     ++optionReads_;
 }
 
@@ -255,7 +263,7 @@ void Playtest::setOption(const std::string& id, const stagekit::OptionValue& val
         link_.setOption(id, value);
         return;
     }
-    framework_->setOption(home(), id, value);
+    framework_->setOption({program(), home()}, id, value);
     readOptions();
 }
 

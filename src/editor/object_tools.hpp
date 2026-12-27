@@ -27,6 +27,7 @@ public:
           selection_(selection),
           camera_(camera) {}
 
+    void aim(std::optional<Ray> ray) { aim_ = ray; }
     void add(Object object);
     void addModel(const std::filesystem::path& file);
     void useBlend(const OwnBlendReady& blend);
@@ -79,6 +80,7 @@ private:
     Selection& selection_;
     const Camera& camera_;
     ObjectGroup clipboard_;
+    std::optional<Ray> aim_;
 };
 
 }  // namespace stageforge

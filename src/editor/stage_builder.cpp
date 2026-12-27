@@ -1,6 +1,9 @@
 #include "editor/stage_builder.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <functional>
+#include <utility>
 
 #include "courage/level/stage_edits.hpp"
 #include "courage/level/stage_file.hpp"
@@ -11,16 +14,20 @@ namespace stageforge {
 
 void StageBuilder::clear() {
     stage_.reset();
+    problems_.clear();
     inGameStage_ = false;
     built_.clear();
     drafted_.clear();
     times_.clear();
     finished_ = {};
+    isStale_ = false;
+    isRemade_ = false;
 }
 
 void StageBuilder::setStage(const std::filesystem::path& folder, const StageBuilt& built) {
     folder_ = folder;
     stage_ = built.stage;
+    problems_ = built.stage->problems;
     if (built.scene) {
         built_ = ownObjects(scene_);
         times_ = built.stage->times;
@@ -65,7 +72,49 @@ void StageBuilder::watch() {
     });
     if (changed) {
         rebuild();
+        isStale_ = true;
     }
+}
+
+StageBuilder::Finished StageBuilder::make(const std::filesystem::path& folder,
+                                          std::vector<Object> objects, level::StageCache& cache) {
+    level::FileTimes times = modelTimes(folder, objects);
+    level::StageFiles files = playFiles(folder, objects, cache);
+    return {std::move(objects), std::move(times), std::move(files)};
+}
+
+void StageBuilder::remake() {
+    if (making_.valid()) {
+        if (making_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+            return;
+        }
+        Finished made = making_.get();
+        if (makingFolder_ == folder_ && stage_) {
+            finished_ = std::move(made);
+            isRemade_ = true;
+            ++remakes_;
+        }
+    }
+    if (!std::exchange(isStale_, false)) {
+        return;
+    }
+    if (inGameStage_) {
+        isRemade_ = true;
+        ++remakes_;
+        return;
+    }
+    makingFolder_ = folder_;
+    making_ = std::async(std::launch::async, make, folder_, ownObjects(scene_),
+                         std::ref(loader_.cache()));
+}
+
+level::StageFiles StageBuilder::remade(const Scene& saved) {
+    if (inGameStage_) {
+        return files(saved);
+    }
+    level::StageFiles out = finished_.files;
+    setLayout(out, saved);
+    return out;
 }
 
 void StageBuilder::save() const {
@@ -78,10 +127,9 @@ void StageBuilder::save() const {
 
 void StageBuilder::finish() {
     std::vector<Object> objects = ownObjects(scene_);
-    level::FileTimes times = modelTimes(folder_, objects);
+    const level::FileTimes times = modelTimes(folder_, objects);
     if (finished_.files.empty() || objects != finished_.objects || times != finished_.times) {
-        level::StageFiles files = playFiles(folder_, objects, loader_.cache());
-        finished_ = {std::move(objects), std::move(times), std::move(files)};
+        finished_ = make(folder_, std::move(objects), loader_.cache());
     }
 }
 

@@ -57,7 +57,7 @@ public:
     void restart(stagekit::Mod mod, const StartPoint& from);
     void stop() { game_.stop(); }
     void update();
-    void connect() { framework_->installLink(link_); }
+    void connect() { framework_->installLink(link_, program()); }
     void refresh(stagekit::Mod mod);
     [[nodiscard]] bool holdsOverrides(const stagekit::Mod& mod) const;
     [[nodiscard]] bool holds(const stagekit::Mod& mod);
@@ -75,6 +75,7 @@ private:
     void launch(stagekit::Mod mod, stagekit::StartPlace place,
                 const std::filesystem::path& program);
     void readSettings();
+    void readGame();
     void readOptions();
     void read(const std::filesystem::path& file);
     void write() const;
@@ -94,6 +95,7 @@ private:
     stagekit::GameOptions options_;
     unsigned optionReads_ = 0;
     bool wasConnected_ = false;
+    bool wasStopped_ = true;
     bool restarting_ = false;
     std::vector<stagekit::LogLine> answers_;
     unsigned visits_ = 0;

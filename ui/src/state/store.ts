@@ -12,6 +12,9 @@ import type {
   CastMember,
   Clips,
   Command,
+  Blade,
+  CreatureMoves,
+  CreatureProblem,
   Cutscene,
   EditorState,
   Event,
@@ -55,6 +58,7 @@ import type {
   Profile,
   SuiteTest,
   TestRun,
+  StageCamera,
   Water,
 } from "./protocol";
 import {panelOf, SEARCH, type WorkspaceKey} from "./workspaces";
@@ -134,6 +138,12 @@ interface Latest {
   plugins: {plugins: Plugin[]; about: PluginAbout[]; tools: PluginTool[]};
   clashes: {clashes: ModClash[]};
   waters: {waters: Water[]};
+  cameras: {cameras: StageCamera[]};
+  creatures: {problems: CreatureProblem[]};
+  unbuilt: {problems: string[]};
+  moves: CreatureMoves;
+  blade: Blade;
+  moveFrame: {frame: number; playing: boolean};
   cutscenes: {cutscenes: Cutscene[]};
   cast: {members: CastMember[]};
   preview: Preview;
@@ -182,6 +192,12 @@ let latest: Latest = {
   saves: {folders: [], chosen: null},
   clashes: {clashes: []},
   waters: {waters: []},
+  cameras: {cameras: []},
+  creatures: {problems: []},
+  unbuilt: {problems: []},
+  moves: {object: null, loading: false, problem: "", reach: 0, moves: [], sounds: [], clips: []},
+  blade: {move: "", frames: 0, reach: [], height: []},
+  moveFrame: {frame: 0, playing: false},
   otherMods: {mods: [], changed: false, restartsGame: false},
   savesShown: false,
   scene: {stage: "", objects: [], removed: []},

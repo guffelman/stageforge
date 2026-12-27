@@ -53,6 +53,8 @@ export const fileTitle = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+export const shaderTitle = (name: string) => fileTitle(name.replace(/^materials\//, ""));
+
 export const testTitle = (name: string) => fileTitle(name.replace(/^test_?/, ""));
 
 export const soundTitle = (name: string) => soundNames[name] ?? fileTitle(name.replace(/^demo/, "cutscene "));

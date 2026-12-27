@@ -6,6 +6,7 @@ import ItemsPanel from "./content/ItemsPanel";
 import LinkPanel from "./content/LinkPanel";
 import MenuPanel from "./content/MenuPanel";
 import {ITEMS_TAB} from "./content/modItems";
+import MovesPanel, {MOVES_TAB} from "./content/MovesPanel";
 import PeoplePanel, {PEOPLE_TAB} from "./content/PeoplePanel";
 import {EFFECTS_TAB} from "./effects";
 import CutscenePanel from "./story/CutscenePanel";
@@ -28,6 +29,7 @@ export const STORY_PANELS: Panel[] = [
   {key: PEOPLE_TAB, title: "People", icon: "person", Panel: PeoplePanel},
   {key: TALKS, title: "Dialog", icon: "talk", Panel: TalkPanel},
   {key: CUTSCENES, title: "Cutscenes", icon: "scene", Panel: CutscenePanel},
+  {key: MOVES_TAB, title: "Moves", icon: "path", Panel: MovesPanel},
   {key: MISSIONS, title: "Missions", icon: "check", Panel: MissionsPanel},
   {key: "story", title: "Story", icon: "story", Panel: StoryFlags},
   {key: ITEMS_TAB, title: "Items", icon: "item", Panel: ItemsPanel},

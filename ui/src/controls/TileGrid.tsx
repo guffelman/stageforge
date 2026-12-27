@@ -26,9 +26,10 @@ interface Props<T extends Tile> {
   empty: ReactNode;
   onPick: (tile: T) => void;
   onUse: (tile: T) => void;
+  onGrab: (tile: T, event: {clientX: number; clientY: number}) => void;
 }
 
-export default function TileGrid<T extends Tile>({tiles, marked, current, width, height, empty, onPick, onUse}: Props<T>) {
+export default function TileGrid<T extends Tile>({tiles, marked, current, width, height, empty, onPick, onUse, onGrab}: Props<T>) {
   const [top, setTop] = useState(0);
   const across = Math.max(1, Math.floor((width - EDGE - SCROLLBAR) / TILE_WIDTH));
   const firstRow = Math.max(0, Math.floor(top / TILE_HEIGHT) - 1);
@@ -47,6 +48,7 @@ export default function TileGrid<T extends Tile>({tiles, marked, current, width,
               key={key}
               className={key === marked ? "tile marked" : "tile"}
               style={{left: EDGE + (at % across) * tileWidth, top: Math.floor(at / across) * TILE_HEIGHT, width: tileWidth - GAP}}
+              onPointerDown={(event) => onGrab(tile, event)}
               onClick={() => onPick(tile)}
               onDoubleClick={() => onUse(tile)}
             >

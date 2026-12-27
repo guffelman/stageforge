@@ -17,6 +17,7 @@ import "./script/script.css";
 import "./project/settings.css";
 import "./app/guide.css";
 import "./assets/sound.css";
+import "./courage/content/moves.css";
 import "./courage/story/talk.css";
 import "luauflow/editor.css";
 import "./app/workspace.css";

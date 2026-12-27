@@ -13,12 +13,14 @@ export function useProblems() {
   const {menu} = useLatest("menu");
   const {clashes} = useLatest("clashes");
   const {waters} = useLatest("waters");
+  const {problems: creatures} = useLatest("creatures");
+  const {problems: unbuilt} = useLatest("unbuilt");
   const {own, names} = useLatest("stages");
   const {stage, objects} = useLatest("scene");
   const {changed: sounds} = useLatest("sound");
   const files = useLatest("files");
   return useMemo(
-    () => findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, own, known: [...own, ...names], stage, objects, files, sounds}),
-    [talks, cutscenes, members, missions, effects, items, menu, clashes, waters, own, names, stage, objects, files, sounds],
+    () => findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, known: [...own, ...names], stage, objects, files, sounds}),
+    [talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, names, stage, objects, files, sounds],
   );
 }

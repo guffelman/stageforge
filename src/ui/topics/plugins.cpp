@@ -1,3 +1,5 @@
+#include <tuple>
+
 #include "stagekit/framework/option_json.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -19,14 +21,15 @@ json toolsToJson(const PluginTools& tools) {
 
 json pluginsMessage(const Plugins& plugins, const PluginTools& tools) {
     json about = json::array();
-    for (const auto& [plugin, problem, isBuiltIn] : plugins.list()) {
+    for (const auto& [plugin, problem, isBuiltIn, isOutdated] : plugins.list()) {
         about.push_back({{"name", plugin.name},
                          {"title", plugin.title},
                          {"about", plugin.about},
                          {"version", plugin.version},
                          {"author", plugin.author},
                          {"problem", problem},
-                         {"builtIn", isBuiltIn}});
+                         {"builtIn", isBuiltIn},
+                         {"outdated", isOutdated}});
     }
     return {{"type", "plugins"},
             {"plugins", plugins.entries()},
@@ -46,6 +49,8 @@ void addPlugins(const UiPorts& ui, Editor& editor) {
                     [&](const json& in) { plugins.download(in.at("address").get<std::string>()); });
     ui.commands.add("removePlugin",
                     [&](const json& in) { plugins.remove(in.at("name").get<std::string>()); });
+    ui.commands.add("updatePlugin",
+                    [&](const json& in) { plugins.update(in.at("name").get<std::string>()); });
     ui.commands.add("copyFeature",
                     [&](const json& in) { plugins.copyFeature(in.at("name").get<std::string>()); });
     ui.commands.add("runPluginTool", [&](const json& in) {
@@ -54,7 +59,10 @@ void addPlugins(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("editPlugins", [&](const json& in) { plugins.edit(in.at("plugins")); });
     ui.feed.watch(
-        [&] { return std::pair(plugins.part().revision(), editor.document().files().revision()); },
+        [&] {
+            return std::tuple(plugins.part().revision(), editor.document().files().revision(),
+                              plugins.outdated());
+        },
         [&] { return pluginsMessage(plugins, editor.pluginTools()); });
 }
 

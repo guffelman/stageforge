@@ -23,6 +23,7 @@ public:
 private:
     [[nodiscard]] bool hasMarker(const Object& object) const;
     void addProbes(std::vector<Instance>& out) const;
+    void addTrail(std::vector<Instance>& out) const;
     void addPaths(std::vector<Instance>& out) const;
     void addLampMarker(const Object& object, const std::array<float, 4>& tint,
                        std::vector<Instance>& out) const;

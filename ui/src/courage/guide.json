@@ -13,6 +13,22 @@
     ]
   },
   {
+    "title": "A mod from start to finish",
+    "icon": "check",
+    "place": "custom/stages",
+    "text": "One small mod that touches every part: a place, a model from Blender, somebody in it, and a way in.",
+    "steps": [
+      "Pick New Stage in the File menu. It starts with an arrival point, land and light.",
+      "Press L and raise a few hills, then paint them.",
+      "Pick New Model in Blender in the Add menu, shape it there and save. It shows up here.",
+      "Place a model with bones, choose Creature or moving object under Used as, and give it a script or a behavior of a plugin.",
+      "Write a conversation in the Dialog tab. Place somebody from Characters and pick it under Says.",
+      "Press Play. Leave the game open, then save the model in Blender again or change a script. The game follows after a few seconds.",
+      "Open a stage of the game, add an Exit and let it lead to your stage. Add another one that leads back.",
+      "Look through the Problems tab, then pick Export Mod in the Project menu."
+    ]
+  },
+  {
     "title": "Find your way around",
     "icon": "search",
     "place": "overview",
@@ -63,6 +79,31 @@
     ]
   },
   {
+    "title": "Exits and arrival points",
+    "icon": "door",
+    "place": "custom/stages",
+    "text": "Join your stages with each other and with the game.",
+    "steps": [
+      "Add an Arrival Point where Link should appear. A stage without one cannot be entered.",
+      "Add an Exit and scale its box until it covers the way out.",
+      "Choose the stage and the arrival point under Leads to.",
+      "An exit can also change the time of day, pick a version of the stage, and fade to black or white.",
+      "Go there opens the place it leads to, so you can check it or add the way back."
+    ]
+  },
+  {
+    "title": "Reuse what you built",
+    "icon": "copy",
+    "place": "custom/prefabs",
+    "text": "Keep a piece of the game or a group of your own, and place it again anywhere.",
+    "steps": [
+      "Open a stage of the game and press P. Click a tree, a house or a rock, and click more of it to add what is missing.",
+      "Press Keep it. The piece waits in Assets under Pieces you kept, ready for your own stages.",
+      "For a group, drag a box around it and pick Save to use again. Its scripts and connections come along.",
+      "Drag a prefab from Assets as often as you like. Each copy is connected to itself, not to the first one."
+    ]
+  },
+  {
     "title": "Land and nature",
     "icon": "stage",
     "place": "custom/shapes",
@@ -70,7 +111,7 @@
     "steps": [
       "Drag Land into the view, then press L to shape and paint it.",
       "Use [ and ] to change the size of the brush.",
-      "The landscape generator makes hills, a valley or an island in one go.",
+      "Make a landscape shapes all of it in one go: a meadow, hills, mountains, dunes or snow.",
       "Press K and draw a line on the ground where nothing should pass."
     ]
   },
@@ -80,15 +121,16 @@
     "place": "custom",
     "text": "Use .blend, .glb and .gltf files as scenery, or in place of a model of the game.",
     "steps": [
-      "Drop the file into the window, or pick Model from a File in the Add menu.",
+      "Drop the file into the window, or pick Model from a File in the Add menu. The project keeps its own copy, with the pictures it uses.",
       "Textures, painted colors, tints, glow and transparency come along. Patterns such as noise are turned into pictures.",
       "Normal, roughness, metal and occlusion maps are painted into the color picture. They need the same UV map as the color.",
       "Noon sun shows colors about twice as bright as Blender does. Keep them at half brightness or darker, as the game does.",
       "Shape keys are used as they are set in the file. They do not move in the game.",
-      "Edit in Blender opens the model. Each save in Blender shows up here.",
+      "Edit in Blender opens the copy in the project. Each save in Blender shows up here.",
       "To replace a model of the game, open it from Assets and choose your file.",
       "For characters, keep the skeleton of the original so its animations still fit.",
-      "Name simpler copies of a creature with _lod1 and _lod2 at the end. The game shows them when it is far away."
+      "Name simpler copies of a creature with _lod1 and _lod2 at the end. The game shows them when it is far away.",
+      "A character can be very detailed, but above 150,000 triangles the Problems tab warns you that it can slow the game down."
     ]
   },
   {
@@ -99,7 +141,8 @@
     "steps": [
       "Select a character and pick an animation in the Inspector.",
       "Edit in Blender opens it with the right skeleton, or replace it with a .fbx, .bvh, .glb or .blend file.",
-      "A file with another skeleton is fitted to the character."
+      "Dropping a .fbx, .bvh or .bck file into the view replaces the chosen animation. A .blend or .glb is added as a model instead, so use Load file for those.",
+      "A person's animation from another skeleton is fitted to the character. An animal needs one made for its own skeleton."
     ]
   },
   {
@@ -114,6 +157,7 @@
       "Set its health, reach, speed and message in the Inspector. Link its events, such as beaten, to doors and gates.",
       "For a mind of your own, start from stagekit_creature.",
       "Give him a voice by naming your own sounds in the voice table of his script, one list for each move. A pause keeps him from talking over himself.",
+      "Open the Moves tab to play each move. Drag the blue part to choose when it hits, or type the numbers. Undo takes it back.",
       "Turn on solid for a creature that Link should not walk through, such as a statue.",
       "A model without bones works too: a hook, a lever or anything else that a script should move."
     ]
@@ -141,12 +185,35 @@
     ]
   },
   {
+    "title": "Sounds of a creature",
+    "icon": "sound",
+    "place": "moves",
+    "text": "Choose which sounds and voice lines a creature makes, and when.",
+    "steps": [
+      "Add your sounds in the Sound tab. Even loudness makes them equally loud.",
+      "Select the creature, open Moves and pick Sounds at the top of the list.",
+      "Add sounds to a moment, such as hurt or swing. One of them plays each time."
+    ]
+  },
+  {
+    "title": "Material effects",
+    "icon": "light",
+    "place": "shaders",
+    "text": "Change how one material is colored, on your own models or the game's.",
+    "steps": [
+      "Pick your model and choose an effect beside the material's name under Material effects.",
+      "For a model of the game, open it and choose the effect inside its material.",
+      "Edit effect opens the code. The view shows it when you save. With a mistake in it, the last one that worked stays."
+    ]
+  },
+  {
     "title": "Light, lamps and water",
     "icon": "light",
     "place": "game/basics",
     "text": "Set the mood of a stage and light it up.",
     "steps": [
       "Pick Light, sky and music in the scene list to change sun, shade, fog and sky for each time of day, and to choose the music.",
+      "Pick how the camera follows Link in the same place. A Camera Area switches to another camera inside its box, such as Boss fight in the hall of a boss.",
       "Drag a lamp into the view, or bring point and spot lights along in a Blender file.",
       "Use as many lamps as you like. The game lights the ones nearest to Link.",
       "Baked shadows darken corners and let lamps light the walls around them. Good for dungeons and houses.",
@@ -186,8 +253,9 @@
     "text": "Write conversations with questions, checks and rewards.",
     "steps": [
       "Make a conversation and add steps to it.",
-      "Give it to a character or a sign in the Inspector.",
-      "A step can ask something, check a story flag or an item, or hand something over."
+      "Select a character or a sign and pick it under Says in the Inspector.",
+      "A step can ask something, check a story flag or an item, or hand something over.",
+      "A step that hands something over runs as soon as the line before it is written out, as in the game."
     ]
   },
   {
@@ -198,6 +266,7 @@
     "steps": [
       "Fly to where the camera should stand and take a shot.",
       "Give a shot a second view and the camera glides there.",
+      "A shot with text waits for A, even after its seconds are over.",
       "Add text, let Link walk, and fade in or out.",
       "Choose who else acts, where they go and which animation they play.",
       "Start it with a Cutscene spot, on arrival, from a menu, an item or a script.",
@@ -214,6 +283,18 @@
       "Each step can have a reward.",
       "Start it from a conversation, an item, a menu button or a script.",
       "Players find it in the menu of your mod."
+    ]
+  },
+  {
+    "title": "Story of the game",
+    "icon": "story",
+    "place": "story",
+    "text": "See what the game remembers, and change it while you play.",
+    "steps": [
+      "Search for a place or a person to find what the story keeps about them.",
+      "This scene lists only what the open stage uses, and what uses it. Click a use to go to that object.",
+      "Press Play, then switch parts of the story on or off to try a later moment.",
+      "A step of a conversation can check a story flag too."
     ]
   },
   {
@@ -245,10 +326,10 @@
     "text": "Write what the ready parts cannot do.",
     "steps": [
       "Select an object and add a script to it, or script every actor of a kind.",
-      "The reference beside the code holds examples, functions and names. Click one to insert it.",
+      "The reference beside the code holds examples, functions and names. Point at one to read what it does, click it to insert it. The same text shows while you type.",
       "Values in Script.properties show up in the Inspector.",
       "Scripts of a plugin share code through its scripts/shared folder: require(\"PLUGIN/shared/NAME\").",
-      "Functions that start with test_ run in the game with one click.",
+      "Functions whose name starts with test run in the game with one click.",
       "The Profiler shows how long each script takes."
     ]
   },
@@ -263,8 +344,10 @@
       "Others are behaviors. Select an actor and give it one, such as Float, Follow or Wobble.",
       "A plugin is a folder with a plugin.json and scripts. The script named system runs in every stage, all others are behaviors.",
       "Models go in its models folder, uses of items in uses/scripts, and models with bones for ropes and tools in rigs.",
+      "To show a model from rigs, use stagekit_rig in your script. It loads the model and picks up a new version while you play.",
       "A plugin can also bring tools that build for you, such as the dungeon generator. They sit in the Plugins tab, with a Make button.",
       "Put an items.json and an assets folder next to plugin.json, and the plugin adds its items to your project.",
+      "Put shaders in a shaders folder next to plugin.json, and effects for materials in shaders/materials. Your project's own shader wins when both have the same name.",
       "Scripts in scripts/shared are libraries. Any script can load one with require(\"plugin/shared/name\").",
       "A sounds.json and a sounds folder add its sounds the same way.",
       "Your own scripts can use stagekit_motion for springs, wind, water and ground."
@@ -280,7 +363,8 @@
       "Move, add and change things while you play.",
       "Freeze the game to arrange things in peace.",
       "Change story flags, items and rupees while the game runs.",
-      "The Console shows what the game says and runs single lines of code."
+      "The Console shows what the game says and runs single lines of code.",
+      "If the game crashes, the editor says which script, file or actor it was busy with. The Console shows where the full report is."
     ]
   },
   {
@@ -308,7 +392,7 @@
     "text": "Check the mod, then make one file of it.",
     "steps": [
       "Problems in the bar at the bottom lists what is missing or leads nowhere. Click one to go there.",
-      "Give the mod a name, a version and a picture in the project details.",
+      "Give the mod a name, an author and a version under Project Details in the Project menu.",
       "Pick Export Mod in the Project menu. You are warned about other mods that change the same things."
     ]
   }

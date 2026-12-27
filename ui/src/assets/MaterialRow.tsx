@@ -7,6 +7,7 @@ import Picker from "../controls/Picker";
 import Row from "../controls/Row";
 import Slider from "../controls/Slider";
 import type {ModelMaterial, Send, AlphaMode} from "../state/protocol";
+import MaterialEffect from "./MaterialEffect";
 
 const SURFACES: {key: AlphaMode; title: string; note: string}[] = [
   {key: "opaque", title: "Solid", note: "nothing shows through"},
@@ -21,8 +22,12 @@ const withAlpha = (color: string, alpha: number) =>
 
 export default function MaterialRow({material, send}: {material: ModelMaterial; send: Send}) {
   const [open, setOpen] = useState(false);
-  const {name, alpha, doubleSided, colors, pictures, changed} = material;
+  const {name, effect, alpha, doubleSided, colors, pictures, changed} = material;
   const setColor = (part: string, color: string) => send({type: "material", name, colors: {[part]: color}});
+  const addEffect = (text: string) => {
+    send({type: "material", name, hasEffect: true});
+    send({type: "newEffect", material: name, text});
+  };
   const surface = SURFACES.find(({key}) => key === alpha);
 
   return (
@@ -49,6 +54,7 @@ export default function MaterialRow({material, send}: {material: ModelMaterial; 
           <Row label="Both sides">
             <OnOff on={doubleSided} onChange={(on) => send({type: "material", name, doubleSided: on})} />
           </Row>
+          <MaterialEffect label="Effect" effect={effect} onAdd={addEffect} send={send} />
           {Object.entries(colors).map(([part, color]) => (
             <Fragment key={part}>
               <ColorField

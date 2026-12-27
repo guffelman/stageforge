@@ -1,12 +1,29 @@
+#include <format>
 #include "project/project_tests.hpp"
+
+#include "courage/level/exits.hpp"
 #include "scene/level.hpp"
 #include "stagekit/project/scripts.hpp"
+#include "stagekit/utility/files.hpp"
+#include "stagekit/utility/text.hpp"
 #include "ui/topics/topics.hpp"
 
 namespace stageforge {
 namespace {
 
 using nlohmann::json;
+
+std::string firstTest(const Document& document) {
+    std::string start;
+    if (const auto arrivals = level::arrivalsIn(document.scene()); !arrivals.empty()) {
+        start = std::format("starts = {{ stage = {}, room = {}, spawn = {} }}, ",
+                            stagekit::jsonText(document.scene().stage()), arrivals.front().room,
+                            arrivals.front().spawn);
+    }
+    std::string text(document.files().game().templates().test);
+    stagekit::replaceAll(text, "@start@", start);
+    return text;
+}
 
 std::string_view nameOf(stagekit::TestState state) {
     switch (state) {
@@ -49,7 +66,7 @@ void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest) {
     };
     ui.commands.add("newTest", [&document, open](const json& in) {
         open(createTest(document.files().root(), in.at("title").get<std::string>(),
-                        document.files().game().templates().test));
+                        firstTest(document)));
     });
     ui.commands.add("recordTest", [&](const json& in) {
         playtest.requireConnected("play is recorded in the game");

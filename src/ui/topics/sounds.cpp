@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 #include "ui/open_file.hpp"
 #include "ui/topics/topics.hpp"
@@ -28,6 +29,7 @@ json soundMessage(const SoundEditor& sounds) {
                                       {"peaks", shown->peaks},
                                       {"loops", edit.loops},
                                       {"loudest", kLoudest},
+                                      {"evenVolume", shown->evenVolume},
                                       {"problem", shown->problem}};
         for (const auto& [key, number] : kSoundNumbers) {
             sound[key] = edit.*number;
@@ -50,6 +52,7 @@ SoundEdit changed(SoundEdit edit, const json& in) {
 
 void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player) {
     SoundEditor& sounds = editor.document().sounds();
+    const auto wanted = std::make_shared<std::string>();
     ui.commands.add("openSound", [&](const json& in) {
         player.stop();
         sounds.open(in.at("name").get<std::string>());
@@ -79,9 +82,18 @@ void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player) {
             player.play(shown->result, in.at("at").get<double>() - sounds.current().from);
         }
     });
+    ui.commands.add("hearSound", [&, wanted](const json& in) {
+        *wanted = in.at("name").get<std::string>();
+        player.stop();
+        sounds.open(*wanted);
+    });
     ui.commands.add("stopSound", [&](const json&) { player.stop(); });
-    ui.feed.always([&] {
+    ui.feed.always([&, wanted] {
         const SoundMade* shown = sounds.shown();
+        if (shown != nullptr && shown->name == *wanted && shown->result) {
+            wanted->clear();
+            player.play(shown->result, 0);
+        }
         const std::optional<double> at = player.position();
         if (!sounds.isOpen() || (shown != nullptr && !shown->result)) {
             player.stop();

@@ -4,10 +4,10 @@ import {type Aim, FlowEditor, packOf, useFlowHost, useSimple} from "luauflow/edi
 import Empty from "../controls/Empty";
 import Icon, {COLORS} from "../controls/Icon";
 import type {PanelProps} from "../controls/panel";
-import {endOf, fileTitle, firstBodyEnd, insertEntry, type Role, SCRIPTS, scriptTitle, useOwnNames} from "../courage";
+import {endOf, type Entry, firstBodyEnd, insertEntry, type Role, SCRIPTS, scriptTitle, shaderTitle, useOwnNames} from "../courage";
 import {usesTabs, withSpaces, withTabs} from "../luau/luau";
 import TestResults from "../play/TestResults";
-import {placedProblem, useTests, type Placed} from "../play/tests";
+import {placedProblem, runOf, useTests, type Placed} from "../play/tests";
 import {useFlowRun} from "../play/useFlowRun";
 import type {ShownLine} from "../state/log";
 import type {ScriptFile, ShaderFile} from "../state/protocol";
@@ -30,7 +30,7 @@ function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number)
 
 function shaderProblem(shaders: ShaderFile[], name: string) {
   const problem = shaders.find((shader) => shader.name === name)?.problem ?? "";
-  const [, line, text] = /^(\d+): (.*)$/.exec(problem) ?? [];
+  const [, line, text] = /^line (\d+): (.*)$/.exec(problem) ?? [];
   return problem === "" ? null : {line: line === undefined ? null : Number(line), text: text ?? problem};
 }
 
@@ -64,6 +64,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const own = useOwnNames();
   const [isSimple, setIsSimple] = useSimple();
   const [showsReference, setShowsReference] = useState(true);
+  const [pointed, setPointed] = useState<Entry | null>(null);
   const flow = useLatest("flow");
   const {host, receive, save} = useFlowHost(
     (asked) => send({type: "askFlow", text: asked}),
@@ -114,7 +115,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
     <div className="column">
       <div className="script-head" style={{height: HEAD}}>
         <Icon name="script" color={COLORS.area} />
-        <span className="strong">{script.shader ? fileTitle(script.name) : scriptTitle(script)}</span>
+        <span className="strong">{script.shader ? shaderTitle(script.name) : scriptTitle(script)}</span>
         <span className="quiet">{`${script.name}.${script.shader ? "hlsl" : "luau"}`}</span>
         {!script.shader && (
           <div className="flow-switch">
@@ -142,7 +143,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
           <span>{connected ? "Apply to the game" : saved}</span>
         </button>
         {tests.length > 0 && (
-          <button className="action" disabled={unsaved} onClick={() => send({type: "runTests", script: script.name, names: tests})}>
+          <button className="action" disabled={unsaved} onClick={() => send(runOf(script, tests))}>
             <Icon name="play" size={12} />
             <span>Run tests</span>
           </button>
@@ -195,6 +196,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
               shader={script.shader}
               actors={actors}
               height={room}
+              onPoint={setPointed}
               onPick={(entry) => {
                 const next = insertEntry(text, caret.current.at, entry);
                 caret.current = {at: next.caret, moved: true};
@@ -208,6 +210,8 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
       <div className={shown === undefined ? "script-problem none" : "script-problem"} style={{height: PROBLEM}}>
         {shown === undefined ? "No problems found" : problemText(shown)}
         {all.length > 1 && <span className="quiet">{`and ${all.length - 1} more`}</span>}
+        <div className="grow" />
+        {pointed !== null && <span className="pointed">{`${pointed.title}   ${pointed.note}`}</span>}
       </div>
     </div>
   );

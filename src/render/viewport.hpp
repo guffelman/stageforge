@@ -12,6 +12,7 @@
 #include "assets/actor_models.hpp"
 #include "render/effect_layer.hpp"
 #include "render/frame.hpp"
+#include "render/material_effects.hpp"
 #include "render/mesh.hpp"
 #include "render/sky.hpp"
 #include "scene/camera.hpp"
@@ -57,6 +58,7 @@ public:
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
     void setSky(const SkyData& data) { sky_.emplace(device_, data); }
     void clearSky() { sky_.reset(); }
+    [[nodiscard]] MaterialEffects& materialEffects() { return materialEffects_; }
     void clear();
     [[nodiscard]] bool animated() const;
     void draw(const Frame& frame, const View& view);
@@ -86,7 +88,7 @@ private:
         std::uint32_t instanceCount = 1;
     };
 
-    [[nodiscard]] stratus::PipelineHandle pipeline(const RenderState& state);
+    [[nodiscard]] stratus::PipelineHandle pipeline(const Batch& batch);
     [[nodiscard]] const RoomLight& roomLight(unsigned room) const;
     void resize(std::uint32_t width, std::uint32_t height);
     [[nodiscard]] const LightState& groupLight(const InstanceGroup& group) const;
@@ -113,6 +115,10 @@ private:
     GpuShader vertexShader_;
     GpuShader pixelShader_;
     std::map<RenderState, GpuPipeline> pipelines_;
+    MaterialEffects materialEffects_;
+    bool effectMoves_ = false;
+    float seconds_ = 0;
+    Area area_;
     std::array<GpuSampler, 9> samplers_;
     GpuTexture white_;
     stratus::BufferSlice shared_;

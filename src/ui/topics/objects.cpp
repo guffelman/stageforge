@@ -89,6 +89,16 @@ json sceneMessage(const Editor& editor) {
             {"removed", std::move(removed)}};
 }
 
+json camerasMessage(const Editor& editor) {
+    json cameras = json::array();
+    if (editor.document().customStage() != nullptr) {
+        for (const auto& [name, title, use] : stagekit::kStageCameras) {
+            cameras.push_back({{"name", name}, {"title", title}, {"use", use}});
+        }
+    }
+    return {{"type", "cameras"}, {"cameras", std::move(cameras)}};
+}
+
 json watersMessage(const Editor& editor) {
     json waters = json::array();
     if (const auto stage = editor.document().customStage()) {
@@ -107,6 +117,16 @@ json watersMessage(const Editor& editor) {
         }
     }
     return {{"type", "waters"}, {"waters", std::move(waters)}};
+}
+
+json creaturesMessage(const CreatureChecks& checks) {
+    json problems = json::array();
+    for (const auto& [object, texts] : checks.problems()) {
+        for (const std::string& text : texts) {
+            problems.push_back({{"object", object}, {"text", text}});
+        }
+    }
+    return {{"type", "creatures"}, {"problems", std::move(problems)}};
 }
 
 }  // namespace
@@ -200,6 +220,13 @@ void addObjects(const UiPorts& ui, Editor& editor) {
         [&] { return sceneMessage(editor); });
     ui.feed.watch([&] { return editor.document().customStage(); },
                   [&] { return watersMessage(editor); });
+    ui.feed.watch([&] { return editor.document().customStage() != nullptr; },
+                  [&] { return camerasMessage(editor); });
+    ui.feed.watch([&] { return editor.document().creatureChecks().revision(); },
+                  [&] { return creaturesMessage(editor.document().creatureChecks()); });
+    ui.feed.watch(
+        [&] { return editor.document().stageProblems(); },
+        [&] { return json{{"type", "unbuilt"}, {"problems", editor.document().stageProblems()}}; });
 }
 
 }  // namespace stageforge

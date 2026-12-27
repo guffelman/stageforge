@@ -14,9 +14,10 @@ interface Props {
   actors: Actor[];
   height: number;
   onPick: (entry: Entry) => void;
+  onPoint: (entry: Entry | null) => void;
 }
 
-export default function Reference({shader, actors, height, onPick}: Props) {
+export default function Reference({shader, actors, height, onPick, onPoint}: Props) {
   const bar = useFilterBar();
   const entries = useMemo(() => (shader ? SHADER_REFERENCE : referenceOf(actors)), [shader, actors]);
   const filter = useFilter(entries, NO_CHOICES, referenceText);
@@ -31,6 +32,7 @@ export default function Reference({shader, actors, height, onPick}: Props) {
         openAll={filter.active}
         height={height - bar.height}
         onPick={({value}) => value && onPick(value)}
+        onPoint={(node) => onPoint(node?.value ?? null)}
       />
     </div>
   );

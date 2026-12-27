@@ -7,6 +7,8 @@
 #include <iterator>
 #include <utility>
 
+#include "stagekit/link/game_link.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -45,10 +47,11 @@ void GameProcess::update() {
     } else if (process_) {
         const auto code = process_->exitCode();
         readLog();
+        readCrash();
         if (code) {
             process_.reset();
             setState(State::Stopped);
-            if (*code != 0) {
+            if (*code != 0 && !crashed_) {
                 addProblem(std::format("The game stopped by itself with code {}, its log is {}",
                                        *code, log_.string()));
             }
@@ -63,7 +66,11 @@ void GameProcess::launch() {
     read_ = 0;
     std::filesystem::create_directories(launch.home);
     stagekit::Command command = framework_->prepare(launch);
-    log_ = launch.home / "game.log";
+    home_ = launch.home;
+    log_ = home_ / "game.log";
+    link_ = launch.link;
+    started_ = std::filesystem::file_time_type::clock::now();
+    crashed_ = false;
     command.output = log_;
     process_ = std::make_unique<stagekit::Process>(command);
     setState(State::Starting);
@@ -79,7 +86,10 @@ void GameProcess::readLog() {
     std::size_t from = 0;
     for (std::size_t end = partial_.find('\n'); end != std::string::npos;
          end = partial_.find('\n', from)) {
-        const std::string_view line = std::string_view(partial_).substr(from, end - from);
+        std::string_view line = std::string_view(partial_).substr(from, end - from);
+        if (line.ends_with('\r')) {
+            line.remove_suffix(1);
+        }
         if (const auto problem = framework_->findProblem(line)) {
             addProblem(*problem);
         }
@@ -89,6 +99,19 @@ void GameProcess::readLog() {
         from = end + 1;
     }
     partial_.erase(0, from);
+}
+
+void GameProcess::readCrash() {
+    if (crashed_) {
+        return;
+    }
+    if (const auto crash = framework_->findCrash(home_, started_)) {
+        crashed_ = true;
+        const std::string text = framework_->explainCrash(*crash, link_->doing());
+        addProblem(text);
+        lines_.push_back({.level = stagekit::LogLine::Level::Error,
+                          .text = std::format("{}, the report is {}", text, crash->file.string())});
+    }
 }
 
 void GameProcess::noteArrival() {

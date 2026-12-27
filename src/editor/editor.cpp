@@ -28,7 +28,7 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::I
       picker_(document_.scene(), view_),
       painter_(document_.scene(), view_),
       connections_(document_),
-      selection_(document_.scene(), actorModels),
+      selection_(document_.scene(), actorModels, [this] { finishTool(); }),
       navigator_(document_.scene(), view_, picker_, selection_),
       handles_(document_, view_, picker_, selection_, navigator_.camera()),
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
@@ -56,6 +56,13 @@ void Editor::setMode(Mode mode) {
     pointerTool().reset();
     selection_.clear();
     mode_ = mode;
+}
+
+void Editor::finishTool() {
+    if (mode_ != Mode::Edit) {
+        pointerTool().reset();
+        mode_ = Mode::Edit;
+    }
 }
 
 void Editor::openProject(level::Project projects) {
@@ -184,7 +191,10 @@ void Editor::receive(LoadEvent event) {
     const Overloaded handler{
         [&](Scene& scene) { setScene(std::move(scene)); },
         [&](StageBuilt& built) { setCustomStage(built); },
-        [&](AddedBuilt& built) { view_.setAdded(*built.added); },
+        [&](AddedBuilt& built) {
+            document_.setAdded(built);
+            view_.setAdded(*built.added);
+        },
         [&](RoomData& room) { view_.addRoom(std::move(room)); },
         [&](ActorData& actor) { addActor(actor); },
         [&](ClipList& list) { document_.animations().setClipList(list); },
@@ -199,6 +209,7 @@ void Editor::receive(LoadEvent event) {
             }
         },
         [&](FileConverted&) { document_.files().scan(); },
+        [&](CreatureRead& read) { moves_.receive(read); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList& list) {
             catalogue_.setStages(std::move(list.names));
@@ -216,6 +227,7 @@ void Editor::receive(LoadEvent event) {
         [&](EffectsRead& read) { document_.effects().setFiles(std::move(read.files)); },
         [&](LooksMade& made) { document_.itemShapes().show(made); },
         [&](SourceMade& made) { document_.models().useSource(made); },
+        [&](ModelBrought& model) { tools_.addModel(model.file); },
         [&](OwnBlendReady& blend) { tools_.useBlend(blend); },
         [](ArrivalList&) {},
         [](SkyData&) {},

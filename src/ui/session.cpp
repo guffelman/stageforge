@@ -136,7 +136,12 @@ void Session::showStage() {
     stage_ = editor_.scene().stage();
     if (editor_.document().isOpen()) {
         const std::string kept = editor_.views().tab();
-        feed_.place(std::exchange(restoresTab_, false) && !kept.empty() ? kept : "game/basics");
+        const bool restores = std::exchange(restoresTab_, false);
+        if (restores && !kept.empty()) {
+            feed_.place(kept);
+        } else if (kept.empty() || kept.starts_with("game/stages")) {
+            feed_.place("game/basics");
+        }
     }
 }
 

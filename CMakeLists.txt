@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.25)
 project(Stageforge VERSION 0.1.0 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJCXX)
+elseif(MINGW)
+    enable_language(RC)
 endif()
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -24,12 +26,15 @@ target_link_libraries(stageforge_core PUBLIC stagekit::games
     PRIVATE luauflow nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
-list(APPEND _app_sources src/platform/menu.cpp src/platform/sound_player.cpp)
+list(APPEND _app_sources
+    src/platform/menu.cpp
+    src/platform/shader_compiler.cpp
+    src/platform/sound_player.cpp)
 if(WIN32)
     list(APPEND _app_sources
         src/platform/windows/menu_bar.cpp
         src/platform/windows/native_window.cpp
-        src/platform/windows/shader_check.cpp)
+        src/platform/slang_shader_check.cpp)
 elseif(APPLE)
     list(APPEND _app_sources
         src/platform/macos/menu_bar.mm
@@ -41,19 +46,24 @@ else()
     list(APPEND _app_sources
         src/platform/linux/menu_bar.cpp
         src/platform/linux/native_window.cpp
-        src/platform/linux/shader_check.cpp)
+        src/platform/slang_shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag)
+stageforge_add_effect_source(stageforge)
 target_link_libraries(stageforge PRIVATE
     stageforge_core luauflow creact::creact creact::stratus creact::module_browser_layout
-    creact::module_svg_raster SDL3::SDL3 stratus::stratus nlohmann_json::nlohmann_json
+    creact::module_svg_raster SDL3::SDL3 stratus::stratus stratus_slang nlohmann_json::nlohmann_json
     $<$<PLATFORM_ID:Windows>:comctl32> "$<$<PLATFORM_ID:Darwin>:-framework Cocoa;-framework Metal>")
+stagekit_use_utf8(stageforge)
 if(WIN32)
     get_directory_property(_slang_files DIRECTORY "${stratus_SOURCE_DIR}" DEFINITION STRATUS_SLANG_RUNTIME)
+    get_target_property(_slang_library stratus_slang IMPORTED_LOCATION)
+    get_filename_component(_slang_folder "${_slang_library}" DIRECTORY)
+    file(GLOB _slang_glsl "${_slang_folder}/slang-glsl-module*.dll")
     add_custom_command(TARGET stageforge POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} "$<TARGET_FILE:luauflow>"
-            "$<TARGET_FILE_DIR:stageforge>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_slang_files} ${_slang_glsl}
+            "$<TARGET_FILE:luauflow>" "$<TARGET_FILE_DIR:stageforge>"
         VERBATIM)
 endif()
 foreach(_shape block doorway paints stone_room water)

@@ -49,6 +49,16 @@ public:
         std::vector<std::string> keys;
     };
 
+    struct TrailLine {
+        stagekit::Vec3 from;
+        stagekit::Vec3 to;
+        bool isHit = false;
+    };
+    struct Trail {
+        ObjectId id = 0;
+        std::vector<TrailLine> lines;
+    };
+
     struct StandIn {
         stagekit::Vec3 position;
         std::int16_t heading = 0;
@@ -75,6 +85,7 @@ public:
     void hide(std::set<ObjectId> objects);
     void setPose(ObjectId id, Pose pose) { poses_[id] = std::move(pose); }
     void stopPose(ObjectId id) { poses_.erase(id); }
+    void setTrail(Trail trail) { trail_ = std::move(trail); }
     void clearPoses() {
         poses_.clear();
         previewed_.reset();
@@ -89,10 +100,12 @@ public:
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
     [[nodiscard]] bool showsAsset() const { return asset_; }
     [[nodiscard]] std::vector<GameFile> modelFiles(const Object& object) const;
+    [[nodiscard]] std::set<std::string> ownMaterials(const Object& object) const;
     [[nodiscard]] std::set<unsigned> shownRooms() const {
         return asset_ ? std::set<unsigned>() : rooms_.shown();
     }
     [[nodiscard]] std::optional<unsigned> layer() const { return layer_; }
+    [[nodiscard]] const Trail& trail() const { return trail_; }
     [[nodiscard]] const Pose* pose(ObjectId id) const;
     [[nodiscard]] stagekit::Vec3 placeOf(const Object& object) const;
     [[nodiscard]] const StandIn* standIn(ObjectId id) const;
@@ -141,6 +154,7 @@ private:
     Rooms rooms_;
     std::set<ObjectId> hidden_;
     std::map<ObjectId, Pose> poses_;
+    Trail trail_;
     std::map<ObjectId, StandIn> standIns_;
     std::optional<ObjectId> previewed_;
     std::optional<stagekit::LiveFlags> flags_;

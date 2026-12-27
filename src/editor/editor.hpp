@@ -17,6 +17,8 @@
 #include "editor/handles.hpp"
 #include "editor/land_tool.hpp"
 #include "editor/landscaper.hpp"
+#include "editor/move_preview.hpp"
+#include "editor/move_table.hpp"
 #include "editor/navigator.hpp"
 #include "editor/object_tools.hpp"
 #include "editor/picker.hpp"
@@ -79,6 +81,8 @@ public:
     [[nodiscard]] const Document& document() const { return document_; }
     [[nodiscard]] Navigator& navigator() { return navigator_; }
     [[nodiscard]] CutscenePreview& preview() { return preview_; }
+    [[nodiscard]] MoveTable& moves() { return moves_; }
+    [[nodiscard]] MovePreview& movePreview() { return movePreview_; }
     [[nodiscard]] EffectPlayer& effects() { return effects_; }
     [[nodiscard]] Selection& selection() { return selection_; }
     [[nodiscard]] Handles& handles() { return handles_; }
@@ -108,6 +112,7 @@ private:
     void setCustomStage(const StageBuilt& built);
     void addActor(const ActorData& actor);
     void showModel(const ActorData& model);
+    void finishTool();
 
     Loader& loader_;
     const ActorModels& actorModels_;
@@ -121,6 +126,8 @@ private:
     Navigator navigator_;
     CastPreview cast_{document_.scene(), view_, actorModels_, document_.animations()};
     CutscenePreview preview_{navigator_, cast_};
+    MoveTable moves_{document_, loader_};
+    MovePreview movePreview_{moves_, view_};
     EffectPlayer effects_{document_.scene(), view_, document_.effects()};
     Handles handles_;
     ObjectTools tools_;

@@ -15,6 +15,7 @@
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
+#include "stagekit/formats/material_effect.hpp"
 #include "stagekit/framework/script_modules.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
@@ -169,19 +170,23 @@ stagekit::Mod Document::save() {
     if (!project_.isSaved()) {
         project_.setMod(project_.info().mod);
     }
-    buildMissing();
+    buildChanged();
     return writeMod();
 }
 
-void Document::buildMissing() {
+void Document::buildChanged() {
     for (const std::string& stage : project_.info().stages) {
         const std::filesystem::path folder = project_.folder(stage);
-        if (level::isBuilt(folder) || !level::isCustomStage(folder)) {
+        if (!std::filesystem::is_directory(folder) || level::isBuilt(folder)) {
             continue;
         }
-        if (const auto files = level::buildClosedStage(folder, loader_.cache())) {
-            level::writeBuilt(folder, *files);
+        const auto files = level::isCustomStage(folder)
+                               ? level::buildClosedStage(folder, loader_.cache())
+                               : std::nullopt;
+        if (!files) {
+            stagekit::fail("open {} and save it once more, it has changed since", stage);
         }
+        level::writeBuilt(folder, *files);
     }
 }
 
@@ -214,7 +219,7 @@ void Document::finish(stagekit::Mod& mod) const {
     contents_.addSceneParts(mod);
 }
 
-stagekit::Mod Document::draft() const {
+stagekit::Mod Document::draft() {
     stagekit::Mod mod = projectMod();
     mod.overrides.merge(animations_.files());
     if (!isOpen()) {
@@ -228,6 +233,11 @@ stagekit::Mod Document::draft() const {
             return mod;
         }
         stage = mod.stages.insert(stage, {.stage = scene_.stage(), .title = scene_.stage()});
+    }
+    if (builder_.isRemade()) {
+        for (auto& [file, data] : builder_.remade(savedScene())) {
+            stage->overrides.insert_or_assign(file, std::move(data));
+        }
     }
     for (const std::string& file : animations_.savedFiles()) {
         stage->overrides.erase(file);
@@ -298,6 +308,51 @@ void Document::watchFiles() {
     builder_.watch();
     files_.scan();
     script_.watch();
+    creatureChecks_.watch(scene_, folder(), files_.extensions(), files_.revision(),
+                          sounds().ownNames());
+}
+
+std::map<std::string, std::string> Document::materialEffects() const {
+    std::map<std::string, std::string> shaders;
+    for (const ShaderFile& shader : files_.shaders()) {
+        if (shader.on) {
+            shaders[shader.name] = shader.text;
+        }
+    }
+    contents_.plugins().addShaders(shaders);
+    std::map<std::string, std::string> out;
+    for (const auto& [name, text] : shaders) {
+        if (name.starts_with(stagekit::kMaterialEffects)) {
+            out[name.substr(stagekit::kMaterialEffects.size())] = text;
+        }
+    }
+    return out;
+}
+
+void Document::replaceScript(const std::filesystem::path& file, const std::string& from,
+                             const std::string& to) {
+    const std::string name = file.filename().string();
+    if (const auto& open = script_.script(); script_.unsaved() && open->file == file) {
+        stagekit::fail("save {} first, it is open in the Script tab", name);
+    }
+    if (stagekit::readText(file) != from) {
+        stagekit::fail("{} has other changes since then, so it stays as it is", name);
+    }
+    stagekit::writeText(file, to);
+    script_.watch();
+}
+
+void Document::changeScript(std::string title, const std::filesystem::path& file,
+                            std::string text) {
+    const std::string before = stagekit::readText(file);
+    if (text == before) {
+        return;
+    }
+    replaceScript(file, before, text);
+    undoLog_.note();
+    undoLog_.add({.title = std::move(title),
+                  .undo = [this, file, before, text] { replaceScript(file, text, before); },
+                  .redo = [this, file, before, text] { replaceScript(file, before, text); }});
 }
 
 void Document::applyPacks() {
@@ -309,6 +364,11 @@ void Document::applyPacks() {
         shownPacks_ = packs;
         loader_.setPacks(std::move(packs));
     }
+}
+
+void Document::bringModel(const std::filesystem::path& file) {
+    requireOpen();
+    loader_.bringModel(folder(), file);
 }
 
 void Document::openInBlender(const Object& object) {

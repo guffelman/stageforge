@@ -150,6 +150,11 @@ void addShaders(const UiPorts& ui, Editor& editor) {
                    createShader(files.root(), in.at("title").get<std::string>(),
                                 in.at("text").get<std::string>()));
     });
+    ui.commands.add("newEffect", [&](const json& in) {
+        openShader(ui, document,
+                   createEffect(files.root(), in.at("material").get<std::string>(),
+                                in.at("text").get<std::string>()));
+    });
     ui.commands.add("openShader", [&](const json& in) {
         openShader(ui, document, findShader(files.root(), in.at("name").get<std::string>()));
     });

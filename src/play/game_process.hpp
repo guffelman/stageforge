@@ -34,11 +34,16 @@ public:
 private:
     void launch();
     void readLog();
+    void readCrash();
     void setState(State state);
 
     const stagekit::IFramework* framework_ = nullptr;
     std::optional<stagekit::Launch> next_;
+    std::filesystem::path home_;
     std::filesystem::path log_;
+    std::filesystem::file_time_type started_;
+    const stagekit::GameLink* link_ = nullptr;
+    bool crashed_ = false;
     std::streamoff read_ = 0;
     std::string partial_;
     std::vector<std::string> problems_;

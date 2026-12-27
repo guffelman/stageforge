@@ -10,12 +10,14 @@ using nlohmann::json;
 const FileChoice kMotion{"motion", FileChoice::Dialog::OpenOne, "Animations",
                          typesOf({AssetKind::Motion, AssetKind::Model})};
 
-json clipItem(const ClipInfo& clip, const Swaps& swaps) {
+json clipItem(const ClipInfo& clip, const Animations& animations) {
+    const Swaps& swaps = animations.swaps();
     const auto swap = swaps.find(clip.name);
+    const stagekit::Playback playback = animations.playback(clip);
     return {{"archive", clip.name.archive},
             {"file", clip.name.file},
-            {"frames", clip.playback.frames},
-            {"loops", clip.playback.loops},
+            {"frames", playback.frames},
+            {"loops", playback.loops},
             {"source", swap != swaps.end() ? json(swap->second.source) : json(nullptr)}};
 }
 
@@ -31,7 +33,7 @@ json clipsMessage(const Animations& animations, const std::string& key) {
     }
     const Swaps& swaps = animations.swaps();
     for (const ClipInfo& clip : actor->clips) {
-        out["clips"].push_back(clipItem(clip, swaps));
+        out["clips"].push_back(clipItem(clip, animations));
     }
     out["playing"] = actor->clip.path();
     out["default"] = actor->defaultClip.path();

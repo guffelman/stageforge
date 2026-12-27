@@ -77,6 +77,16 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
                     std::max(in.at("width").get<float>(), 1.0F),
                     std::max(in.at("height").get<float>(), 1.0F)};
     });
+    ui.commands.add("placeAt", [&](const json& in) {
+        const float x = in.at("x").get<float>();
+        const float y = in.at("y").get<float>();
+        if (area && area->holds(x, y)) {
+            editor.tools().aim(
+                editor.navigator().camera().ray(area->across(x), area->up(y), area->aspect()));
+            ui.commands.perform(in.at("command"));
+            editor.tools().aim(std::nullopt);
+        }
+    });
     ui.commands.add("layer", [&](const json& in) {
         editor.navigator().showLayer(stagekit::readOptional(in.at("layer")));
     });

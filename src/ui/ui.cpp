@@ -56,6 +56,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addSounds(ports_, editor_, player_);
     addTalks(ports_, editor_);
     addCutscenes(ports_, editor_, live);
+    addMoves(ports_, editor_);
     addProjectParts(ports_, editor_);
     addPlugins(ports_, editor_);
     addScripts(ports_, editor_, playtest);

@@ -30,7 +30,7 @@ public:
     [[nodiscard]] std::optional<stagekit::SaveChoice> chosen() const;
     [[nodiscard]] unsigned revision() const { return revision_; }
 
-    void use(const stagekit::IFramework& framework);
+    void use(const stagekit::IFramework& framework, const std::filesystem::path& program);
     void scan();
     void choose(const std::optional<stagekit::SaveChoice>& choice);
     void chooseFile(const std::filesystem::path& file);
@@ -52,6 +52,7 @@ private:
     std::filesystem::path settings_;
     std::filesystem::path bundled_;
     const stagekit::IFramework* framework_ = nullptr;
+    std::filesystem::path program_;
     std::map<std::string, Kept> kept_;
     std::vector<SaveFolder> folders_;
     unsigned revision_ = 0;

@@ -11,6 +11,7 @@
 #include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
 #include "scene/plants.hpp"
+#include "stagekit/import/creature.hpp"
 
 namespace stageforge {
 
@@ -87,6 +88,8 @@ struct ActorData {
 inline constexpr const char* kAssetKey = "asset";
 
 [[nodiscard]] ActorData loadAsset(stagekit::GameData& game, const GameFile& file);
+[[nodiscard]] std::string creatureKey(const std::filesystem::path& file);
+[[nodiscard]] ActorData loadCreature(const std::string& key, const stagekit::Creature& creature);
 [[nodiscard]] ActorData loadActor(stagekit::GameData& game, const std::string& stage,
                                   const ActorModel& model);
 

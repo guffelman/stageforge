@@ -201,16 +201,23 @@ void ProjectFiles::findPluginFiles(Found& out) const {
     if (!fs::is_directory(root() / stagekit::kPlugins)) {
         return;
     }
+    const auto add = [&](const auto& entries) {
+        for (const auto& entry : entries) {
+            if (entry.is_regular_file()) {
+                out.pluginFiles[entry.path()] = stagekit::fileTime(entry.path());
+            }
+        }
+    };
     for (const auto& plugin : fs::directory_iterator(root() / stagekit::kPlugins)) {
         for (const fs::path& folder :
              {plugin.path(), plugin.path() / stagekit::kTools, plugin.path() / stagekit::kRigs}) {
-            if (!fs::is_directory(folder)) {
-                continue;
+            if (fs::is_directory(folder)) {
+                add(fs::directory_iterator(folder));
             }
-            for (const auto& entry : fs::directory_iterator(folder)) {
-                if (entry.is_regular_file()) {
-                    out.pluginFiles[entry.path()] = stagekit::fileTime(entry.path());
-                }
+        }
+        for (const char* folder : {"scripts", "shaders"}) {
+            if (fs::is_directory(plugin.path() / folder)) {
+                add(fs::recursive_directory_iterator(plugin.path() / folder));
             }
         }
     }

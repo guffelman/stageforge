@@ -59,6 +59,7 @@ public:
     [[nodiscard]] OwnEffects& effects() { return effects_; }
     [[nodiscard]] const OwnEffects& effects() const { return effects_; }
     [[nodiscard]] Plugins& plugins() { return plugins_; }
+    [[nodiscard]] const Plugins& plugins() const { return plugins_; }
     [[nodiscard]] ItemShapes& itemShapes() { return shapes_; }
 
 private:

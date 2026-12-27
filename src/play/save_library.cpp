@@ -65,14 +65,15 @@ std::optional<stagekit::SaveChoice> SaveLibrary::chosen() const {
     return kept->second.choice;
 }
 
-void SaveLibrary::use(const stagekit::IFramework& framework) {
+void SaveLibrary::use(const stagekit::IFramework& framework, const fs::path& program) {
     framework_ = &framework;
+    program_ = program;
     scan();
 }
 
 void SaveLibrary::scan() {
     folders_.clear();
-    addFound(framework_->title() + " saves", framework_->savesFolder());
+    addFound(framework_->title() + " saves", framework_->savesFolder(program_));
     addFound("Save database", bundled_ / framework_->id());
     for (const fs::path& root : kept_[framework_->id()].folders) {
         std::vector<SaveFolder> found = find(root.filename().string(), root);

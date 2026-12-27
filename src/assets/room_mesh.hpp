@@ -38,6 +38,7 @@ struct Batch {
     RenderState state;
     bool translucent = false;
     std::uint8_t ambient = 0;
+    std::string effect;
 };
 
 struct UvAnimation {

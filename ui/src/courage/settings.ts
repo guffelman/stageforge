@@ -4,7 +4,7 @@ import type {Command, Edit, ListedObject, LiveFields, Triple} from "../state/pro
 import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
 
 type Word = "params" | "angleX" | "angleZ";
-type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice" | "talk" | "effect" | "size";
+type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice" | "talk" | "effect" | "size" | "camera";
 type Values = Pick<ListedObject, "name" | "params" | "angle">;
 
 export interface Setting {

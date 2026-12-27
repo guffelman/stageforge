@@ -4,6 +4,7 @@
 #include <format>
 #include <ranges>
 
+#include "assets/asset_copy.hpp"
 #include "assets/model_list.hpp"
 #include "assets/plant_models.hpp"
 #include "courage/import/convert.hpp"
@@ -65,7 +66,8 @@ void Loader::buildAdded(const fs::path& folder, std::vector<Object> models,
             queue_.send(request, LoadFailed{problem});
         }
         queue_.send(request,
-                    AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added))});
+                    AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added)),
+                               added.problems});
     });
 }
 
@@ -75,6 +77,12 @@ void Loader::draftModels(const fs::path& folder, std::vector<Object> objects) {
             queue_.send(request,
                         ModelBuilt{stagePreviews_.model(cache_.models.load(folder, object))});
         }
+    });
+}
+
+void Loader::bringModel(const fs::path& folder, const fs::path& file) {
+    queue_.addQuery([this, folder, file](unsigned request) {
+        queue_.send(request, ModelBrought{stageforge::bringModel(file, folder)});
     });
 }
 
@@ -145,6 +153,17 @@ void Loader::requestFile(const std::string& key, const std::string& archive, std
             model.archive = archive;
             model.parts = {{game_->archive(holder.archive).entryName(entry), ""}};
             loadModel(model, request);
+        });
+    });
+}
+
+void Loader::readCreature(const fs::path& file) {
+    queue_.addQuery([this, file](unsigned request) {
+        attempt(request, file.filename().string(), [&] {
+            auto creature = std::make_shared<const stagekit::Creature>(
+                stagekit::Creature::read(stagekit::newestVersion(file)));
+            queue_.send(request, loadCreature(creatureKey(file), *creature));
+            queue_.send(request, CreatureRead{file, std::move(creature)});
         });
     });
 }

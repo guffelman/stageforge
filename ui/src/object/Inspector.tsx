@@ -1,3 +1,4 @@
+import MaterialSection from "../assets/MaterialSection";
 import ModelFiles from "../assets/ModelFiles";
 import UseSection from "../assets/UseSection";
 import {KIND_NAMES} from "../controls/kinds";
@@ -90,6 +91,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {object.flame !== null && <FlameSection flame={object.flame} onChange={(flame, preview) => edit({flame, preview})} />}
       {exit !== null && <ExitSection exit={exit} send={send} onChange={(next) => edit({exit: next})} />}
       {object.modelFiles.length > 0 && <ModelFiles files={object.modelFiles} send={send} />}
+      {object.materials.length > 0 && <MaterialSection materials={object.materials} send={send} />}
       <Animations send={send} />
       {(isActor || isCreature) && <Script object={object} send={send} />}
       {isActor && <LiveScripts send={send} />}
