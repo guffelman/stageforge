@@ -2,9 +2,10 @@
   <img src="assets/banner.png" alt="stageforge">
 </p>
 
-stageforge is a mod editor for [Courage Rebirthed](https://github.com/Linifadomra/Courage-Rebirthed). Open one of the
-game's stages or start your own, change it, and press Play. The game stays connected to the editor, so most changes
-show up while you're playing.
+stageforge is a mod editor for games. Open one of a game's stages or start your own, change it, and press Play. The game
+stays connected to the editor, so most changes show up while you're playing.
+
+The first game it supports is [Courage Rebirthed](https://github.com/Linifadomra/Courage-Rebirthed).
 
 ![The editor connected to a running game](assets/editor.jpg)
 
@@ -22,14 +23,17 @@ show up while you're playing.
 
 ## Status
 
-Still early, and I work on it on macOS. It has Windows and Linux code too, but that's had a lot less testing. Play is
-turned off on Windows for now, because the game would use your real saves and mods. You can still build and export mods
-there.
+Still early, and I work on it on macOS. It has Windows and Linux code too, but that's had a lot less testing. On
+Windows, Play runs its own copy of the game, so your real saves, mods and settings stay as they are.
+
+The goal is an editor for any game, with games and file formats added as plugins. Today Courage Rebirthed is the only
+game and it's compiled in. Projects, Play and scripts are already kept apart from it, but the stage editor and the asset
+browser still depend on it.
 
 ## Building
 
 You need CMake 3.25, a C++20 compiler and [Bun](https://bun.sh). Everything else is downloaded, including
-[stagekit](assets/../../../../../../../guffelman/stagekit), which does the reading, writing and building of mods.
+[stagekit](https://github.com/guffelman/stagekit), which does the reading, writing and building of mods.
 
 ```sh
 cmake -S . -B build
@@ -72,6 +76,8 @@ The Guide (F1) covers everything else.
 | `F5` | play from here |
 
 ## Plugins
+
+Plugins add to a mod. They can't add a game or a file format yet.
 
 A plugin is a folder with a `plugin.json` and some scripts. A script named `system` runs in every stage, and the others
 can be given to any actor.
