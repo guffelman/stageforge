@@ -117,6 +117,7 @@ struct PackCopied {
 };
 struct FileConverted {
     std::filesystem::path file;
+    std::vector<std::string> lost;
 };
 struct PieceDrawn {};
 struct ProbesRead {

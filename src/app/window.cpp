@@ -205,7 +205,13 @@ void Window::receive(LoadEvent event) {
             attempt([&] { openBlender(blend.file); });
         },
         [&](SoundCopied& copied) { openSound(copied); },
-        [&](FileConverted& made) { ui_->feed().say("Made " + made.file.filename().string()); },
+        [&](FileConverted& made) {
+            std::string text = "Made " + made.file.filename().string();
+            for (const std::string& lost : made.lost) {
+                text += (&lost == &made.lost.front() ? ", without " : ", ") + lost;
+            }
+            ui_->feed().say(text);
+        },
         [&](SoundMade& made) {
             if (!made.problem.empty()) {
                 showFailure(made.name + ": " + made.problem);

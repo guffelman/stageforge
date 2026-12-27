@@ -51,6 +51,8 @@ endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag)
 stageforge_add_effect_source(stageforge)
+set_target_properties(stageforge PROPERTIES
+    BUILD_RPATH $<IF:$<PLATFORM_ID:Darwin>,@loader_path,$ORIGIN>)
 target_link_libraries(stageforge PRIVATE
     stageforge_core luauflow creact::creact creact::stratus creact::module_browser_layout
     creact::module_svg_raster SDL3::SDL3 stratus::stratus stratus_slang nlohmann_json::nlohmann_json

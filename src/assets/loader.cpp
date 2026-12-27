@@ -7,10 +7,10 @@
 #include "assets/asset_copy.hpp"
 #include "assets/model_list.hpp"
 #include "assets/plant_models.hpp"
-#include "courage/import/convert.hpp"
 #include "courage/level/game_stage.hpp"
 #include "courage/level/stage_edits.hpp"
 #include "courage/level/stage_file.hpp"
+#include "games/built_in.hpp"
 #include "scene/level.hpp"
 #include "stagekit/import/blender.hpp"
 #include "stagekit/utility/files.hpp"
@@ -206,8 +206,7 @@ void Loader::makeSound(const std::string& name, const std::optional<SoundEdit>& 
 
 void Loader::convert(const fs::path& from, const fs::path& to) {
     queue_.addQuery([this, from, to](unsigned) {
-        stagekit::convertFile(from, to);
-        queue_.announce(FileConverted{to});
+        queue_.announce(FileConverted{to, stagekit::builtInFormats().convert(from, to, {})});
     });
 }
 
