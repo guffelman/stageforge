@@ -1,8 +1,10 @@
 import Icon, {COLORS, type IconName} from "../controls/Icon";
+import Slider from "../controls/Slider";
 import {Tip, useTip} from "../controls/Tip";
 import {HERO} from "../courage";
 import type {Mode, Send, Tool} from "../state/protocol";
 import {useLatest} from "../state/store";
+import {useOpenPlace} from "./PlacePanel";
 import Rooms from "./Rooms";
 
 const TOOLS: {tool: Tool; title: string; keys: string}[] = [
@@ -10,6 +12,8 @@ const TOOLS: {tool: Tool; title: string; keys: string}[] = [
   {tool: "turn", title: "Turn", keys: "2"},
   {tool: "scale", title: "Scale", keys: "3"},
 ];
+const NEAREST = 1;
+const FARTHEST = 20;
 const SURFACES = [
   ["#ff4038", "Invisible wall"],
   ["#ee5cc8", "Exit"],
@@ -29,7 +33,8 @@ interface ToolButton {
 }
 
 export default function ViewTools({send}: {send: Send}) {
-  const {mode, tool: current, canPick, canShape, solids, paths} = useLatest("state");
+  const {mode, tool: current, canPick, canShape, solids, paths, missing, sight, whole} = useLatest("state");
+  const place = useOpenPlace();
   const {tip, tipProps} = useTip();
   const turnMode = (next: Mode) => () => send({type: "mode", mode: mode === next ? "edit" : next});
   const button = ({icon, title, keys, on, onClick}: ToolButton) => (
@@ -69,11 +74,24 @@ export default function ViewTools({send}: {send: Send}) {
           </div>
         )}
         <Rooms send={send} />
+        {place !== undefined && (
+          <div className="view-group">
+            {button({icon: "stage", title: "Pick whole buildings", on: whole, onClick: () => send({type: "pickWhole", on: true})})}
+            {button({icon: "piece", title: "Pick one piece", on: !whole, onClick: () => send({type: "pickWhole", on: false})})}
+          </div>
+        )}
         <div className="grow" />
-        <div className="view-group">
+        {place !== undefined && (
+          <div className="view-group sight">
+            <span className="quiet">Distance</span>
+            <Slider share={(sight - NEAREST) / (FARTHEST - NEAREST)} onChange={(share) => send({type: "sight", value: NEAREST + share * (FARTHEST - NEAREST)})} />
+            {button({icon: "actor", title: "Show a box where a model is missing", on: missing, onClick: () => send({type: "missing"})})}
+          </div>
+        )}
+        {place === undefined && <div className="view-group">
           {button({icon: "solid", title: "Show what is solid", keys: "B", on: solids, onClick: () => send({type: "solids"})})}
           {button({icon: "path", title: "Show paths", on: paths, onClick: () => send({type: "paths"})})}
-        </div>
+        </div>}
       </div>
       {solids && (
         <div className="legend">

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <set>
 #include <string>
@@ -12,8 +13,8 @@
 
 #include "project/part_editor.hpp"
 #include "project/plugin_sources.hpp"
-#include "stagekit/framework/mod.hpp"
 #include "stagekit/framework/plugin.hpp"
+#include "stagekit/framework/script_place.hpp"
 #include "stagekit/project/extensions.hpp"
 
 namespace stageforge {
@@ -25,6 +26,12 @@ struct InstalledPlugin {
     std::string problem;
     bool isBuiltIn = false;
     bool isOutdated = false;
+};
+
+struct PluginParts {
+    std::map<std::string, stagekit::ModSystem> systems;
+    std::map<std::string, std::string> itemUses;
+    std::map<std::string, stagekit::Bytes> libraries;
 };
 
 class Plugins {
@@ -50,20 +57,20 @@ public:
     void remove(const std::string& name);
     void update(const std::string& name);
     void watch();
-    void addTo(stagekit::Mod& mod) const;
     void addShaders(std::map<std::string, std::string>& shaders) const;
 
     [[nodiscard]] const stagekit::Extensions& extensions() const { return extensions_; }
     [[nodiscard]] PartEditor& part() { return part_; }
     [[nodiscard]] const PartEditor& part() const { return part_; }
     [[nodiscard]] nlohmann::json entries() const;
+    [[nodiscard]] PluginParts parts() const;
     [[nodiscard]] std::vector<InstalledPlugin> list() const;
     [[nodiscard]] std::vector<std::string> namesOn() const;
     [[nodiscard]] const std::set<std::string>& outdated() const { return outdated_; }
 
 private:
     void addLibraries(const std::string& name, std::set<std::string>& added,
-                      stagekit::Mod& mod) const;
+                      PluginParts& parts) const;
     void downloadNext();
     void findOutdated();
     std::filesystem::path setAside(const std::string& name) const;

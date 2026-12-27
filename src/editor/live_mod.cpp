@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "courage/mod/built_mod.hpp"
 #include "editor/start_game.hpp"
 
 namespace stageforge {
@@ -48,26 +49,26 @@ void LiveMod::update() {
         return;
     }
     pending_ = false;
-    const stagekit::Mod draft = document.draft();
-    if (playtest_.holds(draft)) {
+    const stagekit::BuiltMod draft(document.draft());
+    const stagekit::ModChange change = playtest_.changeTo(draft);
+    if (!change.any) {
         return;
     }
-    const bool reload = !playtest_.holdsOverrides(draft);
     playtest_.refresh(draft);
     if (document.isStageRemade()) {
         live_.noteLoaded();
     }
-    if (reload) {
+    if (change.files) {
         live_.reload();
     }
 }
 
 void LiveMod::save() {
-    const stagekit::Mod mod = editor_.document().save();
+    const stagekit::BuiltMod mod(editor_.document().save());
     if (!playing()) {
         return;
     }
-    const bool reload = live_.needsReload() || (pending_ && !playtest_.holdsOverrides(mod));
+    const bool reload = live_.needsReload() || (pending_ && playtest_.changeTo(mod).files);
     playtest_.refresh(mod);
     live_.noteLoaded();
     pending_ = false;

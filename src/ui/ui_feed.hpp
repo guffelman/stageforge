@@ -44,6 +44,7 @@ private:
     [[nodiscard]] static std::string toText(const nlohmann::json& event);
 
     Push push_;
+    std::vector<nlohmann::json> early_;
     std::vector<std::function<void(bool fresh)>> topics_;
     bool started_ = false;
     bool fresh_ = false;

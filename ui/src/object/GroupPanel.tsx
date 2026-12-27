@@ -30,7 +30,7 @@ export default function GroupPanel({objects, send}: Props) {
             </div>
           ))}
       </Section>
-      <KeepPrefab send={send} />
+      {objects.every(({kind}) => kind !== "prop") && <KeepPrefab send={send} />}
     </div>
   );
 }

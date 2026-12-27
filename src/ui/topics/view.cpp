@@ -42,6 +42,14 @@ json pointedMessage(const PointTool& tool) {
     return out;
 }
 
+json weatherNames(const std::shared_ptr<const OpenPlace>& place) {
+    json out = json::array();
+    if (place != nullptr) {
+        std::ranges::transform(place->weathers, std::back_inserter(out), &stagekit::Weather::name);
+    }
+    return out;
+}
+
 json stateMessage(Editor& editor) {
     const Object* object = editor.selection().only();
     return {{"type", "state"},
@@ -54,11 +62,16 @@ json stateMessage(Editor& editor) {
             {"layer", stagekit::orNull(editor.view().layer())},
             {"room", stagekit::orNull(editor.view().rooms().current())},
             {"solids", editor.view().solids()},
+            {"missing", editor.view().showsMissing()},
+            {"sight", editor.view().sight()},
+            {"whole", editor.handles().picksWhole()},
+            {"weather", editor.view().weather()},
+            {"weathers", weatherNames(editor.document().place())},
             {"paths", editor.view().paths()},
             {"probes", editor.view().showsProbes()},
             {"mode", nameOf(editor.mode())},
             {"canPick", editor.canPick()},
-            {"canShape", editor.document().isOpen()},
+            {"canShape", editor.document().isOpen() && editor.document().place() == nullptr},
             {"land", toJson(editor.landTool())},
             {"barrier",
              {{"height", editor.barrierTool().height()},
@@ -110,6 +123,21 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
     });
     ui.commands.add("solids", [&](const json& in) {
         editor.navigator().showSolids(in.value("on", !editor.view().solids()));
+    });
+    ui.commands.add("missing", [&](const json& in) {
+        editor.showMissing(in.value("on", !editor.view().showsMissing()));
+    });
+    ui.commands.add("pickWhole",
+                    [&](const json& in) { editor.handles().pickWhole(in.at("on").get<bool>()); });
+    ui.commands.add("sight", [&](const json& in) {
+        const auto sight = stagekit::checkedNumber<float>(in.at("value"));
+        editor.setSight(std::clamp(sight, kLeastSight, kMostSight));
+    });
+    ui.commands.add("weather", [&](const json& in) {
+        if (const auto& place = editor.document().place()) {
+            const auto weather = in.at("weather").get<std::size_t>();
+            editor.setWeather(std::min(weather, place->weathers.size() - 1));
+        }
     });
     ui.commands.add("show", [&](const json& in) { ui.feed.show(in.at("tab").get<std::string>()); });
     ui.commands.add(

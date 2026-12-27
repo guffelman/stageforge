@@ -259,7 +259,7 @@ void Plugins::update(const std::string& name) {
 }
 
 void Plugins::addLibraries(const std::string& name, std::set<std::string>& added,
-                           stagekit::Mod& mod) const {
+                           PluginParts& parts) const {
     if (!added.insert(name).second) {
         return;
     }
@@ -269,10 +269,10 @@ void Plugins::addLibraries(const std::string& name, std::set<std::string>& added
         stagekit::fail("{}", problem);
     }
     for (const stagekit::PluginNeed& need : plugin.needs) {
-        addLibraries(need.name, added, mod);
+        addLibraries(need.name, added, parts);
     }
     for (auto& [file, data] : stagekit::readLibraries(folder, plugin)) {
-        if (!mod.libraries.emplace(file, std::move(data)).second) {
+        if (!parts.libraries.emplace(file, std::move(data)).second) {
             stagekit::fail("{} has {}, and another plugin has it too", plugin.title, file);
         }
     }
@@ -292,8 +292,8 @@ void Plugins::addShaders(std::map<std::string, std::string>& shaders) const {
     }
 }
 
-void Plugins::addTo(stagekit::Mod& mod) const {
-    addShaders(mod.shaders);
+PluginParts Plugins::parts() const {
+    PluginParts out;
     std::set<std::string> added;
     for (const json& plugin : entries()) {
         if (!plugin.at("on").get<bool>()) {
@@ -303,13 +303,14 @@ void Plugins::addTo(stagekit::Mod& mod) const {
         const fs::path folder = extensions_.folder(name);
         const fs::path script = stagekit::scriptFile(folder, stagekit::kSystemScript);
         if (fs::is_regular_file(script)) {
-            mod.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
+            out.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
         }
         for (const auto& [use, text] : stagekit::readScripts(folder / stagekit::kItemUses)) {
-            mod.itemUses[std::format("{}/{}", name, use)] = text;
+            out.itemUses[std::format("{}/{}", name, use)] = text;
         }
-        addLibraries(name, added, mod);
+        addLibraries(name, added, out);
     }
+    return out;
 }
 
 std::vector<std::string> Plugins::namesOn() const {

@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -71,6 +72,7 @@ struct ActorData {
     GameFile clip;
     std::optional<Plant> plant;
     stagekit::Bounds bounds;
+    std::shared_ptr<const stagekit::Collision> shape;
 
     [[nodiscard]] std::vector<std::vector<stagekit::Matrix>> skinMatrices(
         float seconds, const Wind& wind = {}) const;

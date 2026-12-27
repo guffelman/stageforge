@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 #include "courage/level/angles.hpp"
@@ -12,6 +13,7 @@
 #include "editor/prefab.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
+#include "scene/place.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
 #include "scene/weather.hpp"
@@ -42,6 +44,12 @@ Object modelFrom(const std::filesystem::path& file, std::string name, ModelUse u
     out.model = file.generic_string();
     out.use = use;
     return out;
+}
+
+void requireNoPaths(const std::vector<const Object*>& objects) {
+    if (std::ranges::any_of(objects, &Object::isPathPoint)) {
+        stagekit::fail("a path keeps its number of points, they can only be moved");
+    }
 }
 
 }  // namespace
@@ -144,6 +152,19 @@ void ObjectTools::addPiece(const PieceMade& piece) {
     document_.insert(std::move(planted));
 }
 
+void ObjectTools::addProp(const std::string& model) {
+    const auto props = std::views::values(document_.scene().objects());
+    const auto found = std::ranges::find_if(
+        props, [&](const Object& object) { return object.isProp() && object.model == model; });
+    if (found == props.end()) {
+        stagekit::fail("this place has no {}", model);
+    }
+    Object prop = ownProp(*found, {});
+    prop.angle = {};
+    prop.scale = {1, 1, 1};
+    add(facingView(std::move(prop)));
+}
+
 void ObjectTools::addShape(const Shape& shape) {
     document_.requireOpen();
     const auto file = document_.project().addShape(document_.scene().stage(), shape.file);
@@ -232,7 +253,7 @@ Object ObjectTools::facingView(Object object) const {
     return object;
 }
 
-std::vector<const Object*> ObjectTools::movable() const {
+std::vector<const Object*> ObjectTools::chosen() const {
     std::vector<const Object*> objects = selection_.objects();
     if (std::ranges::any_of(objects, &Object::isExitRow)) {
         stagekit::fail(
@@ -248,10 +269,8 @@ std::vector<const Object*> ObjectTools::movable() const {
 }
 
 std::vector<const Object*> ObjectTools::replaceable() const {
-    std::vector<const Object*> objects = movable();
-    if (std::ranges::any_of(objects, &Object::isPathPoint)) {
-        stagekit::fail("a path keeps its number of points, they can only be moved");
-    }
+    std::vector<const Object*> objects = chosen();
+    requireNoPaths(objects);
     return objects;
 }
 
@@ -300,6 +319,9 @@ void ObjectTools::placeGroup(ObjectGroup group) {
 }
 
 void ObjectTools::keepPrefab(const std::string& title) {
+    if (document_.place() != nullptr) {
+        stagekit::fail("props cannot be kept as a prefab yet");
+    }
     writePrefab(document_.files().root(), title, selectedGroup());
     document_.files().scan();
 }
@@ -311,7 +333,7 @@ void ObjectTools::addPrefab(const std::string& name) {
 void ObjectTools::selectAll() {
     std::vector<ObjectId> ids;
     for (const auto& [id, object] : document_.scene().objects()) {
-        if (!object.isFixed() && view_.shows(object)) {
+        if (!object.isFixed() && !object.isStockProp() && view_.shows(object)) {
             ids.push_back(id);
         }
     }
@@ -327,7 +349,7 @@ std::optional<float> ObjectTools::floorBelow(const Object& object) const {
 
 void ObjectTools::dropToGround() {
     std::vector<Object> dropped;
-    for (const Object* object : movable()) {
+    for (const Object* object : chosen()) {
         const stagekit::Matrix shift = view_.shift(*object);
         Object shown = movedBy(shift, *object);
         if (const auto floor = floorBelow(shown)) {

@@ -21,7 +21,8 @@ json modMessage(const Playtest& playtest, const OtherMod& mod) {
              {"on", mod.on},
              {"groups", json::array()}};
     try {
-        const stagekit::ModInfo info = playtest.framework().readMod(folder);
+        const stagekit::ModInfo info =
+            stagekit::required(playtest.chosenGame().mods(), playtest.chosenGame()).readMod(folder);
         out["name"] = info.name;
         out["version"] = info.version;
         out["author"] = info.author;
@@ -55,7 +56,11 @@ json clashesMessage(const Document& document, const Playtest& playtest) {
         }
     }
     json clashes = json::array();
-    for (const auto& [first, second, shared] : findClashes(playtest.framework(), mods)) {
+    const stagekit::IModBuilder* builder = playtest.chosenGame().mods();
+    if (builder == nullptr) {
+        return {{"type", "clashes"}, {"clashes", std::move(clashes)}};
+    }
+    for (const auto& [first, second, shared] : findClashes(*builder, mods)) {
         clashes.push_back({{"first", first}, {"second", second}, {"shared", shared}});
     }
     return {{"type", "clashes"}, {"clashes", std::move(clashes)}};

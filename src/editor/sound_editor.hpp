@@ -8,7 +8,7 @@
 #include <string>
 
 #include "assets/loader.hpp"
-#include "stagekit/framework/mod.hpp"
+#include "courage/mod/mod.hpp"
 #include "stagekit/import/file_time.hpp"
 
 namespace stageforge {

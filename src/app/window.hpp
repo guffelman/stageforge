@@ -19,6 +19,7 @@
 #include "render/graphics.hpp"
 #include "render/viewport.hpp"
 #include "scene/level.hpp"
+#include "stagekit/plugin/plugin_store.hpp"
 #include "ui/ui.hpp"
 
 namespace stageforge {
@@ -70,6 +71,7 @@ private:
     std::unique_ptr<Graphics> graphics_;
     ActorModels actorModels_;
     std::unique_ptr<RecentProjects> recent_;
+    std::shared_ptr<const stagekit::Loaded> plugins_;
     std::unique_ptr<Loader> loader_;
     std::unique_ptr<Editor> editor_;
     std::unique_ptr<Playtest> playtest_;

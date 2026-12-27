@@ -24,12 +24,20 @@
 #include "project/texture_packs.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
+#include "scene/place.hpp"
 #include "stagekit/import/creature.hpp"
 
 namespace stageforge {
 
 struct StageList {
     std::vector<std::string> names;
+};
+struct PlaceList {
+    std::vector<PlaceEntry> places;
+};
+struct PlaceOpened {
+    std::shared_ptr<const OpenPlace> place;
+    Scene scene;
 };
 struct SoundList {
     std::vector<std::string> names;
@@ -129,11 +137,11 @@ struct LoadFailed {
 };
 
 using LoadEvent =
-    std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
-                 ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
-                 PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade,
-                 ModelBrought, OwnBlendReady, CreatureRead, SkyTaken, TalksMade, ArchivesRead,
-                 EffectsRead, LooksMade, PackCopied, FileConverted, SoundList, SoundMade,
-                 SoundCopied, ProbesRead, StageFinished, LoadFailed>;
+    std::variant<StageList, PlaceList, PlaceOpened, ActorList, Scene, RoomData, SkyData, ActorData,
+                 StageBuilt, AddedBuilt, ClipList, ClipLoaded, ClipImported, ArrivalList,
+                 PiecePicked, PieceMade, PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile,
+                 SourceMade, ModelBrought, OwnBlendReady, CreatureRead, SkyTaken, TalksMade,
+                 ArchivesRead, EffectsRead, LooksMade, PackCopied, FileConverted, SoundList,
+                 SoundMade, SoundCopied, ProbesRead, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

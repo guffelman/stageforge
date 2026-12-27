@@ -32,6 +32,7 @@ public:
     void addModel(const std::filesystem::path& file);
     void useBlend(const OwnBlendReady& blend);
     void addPiece(const PieceMade& piece);
+    void addProp(const std::string& model);
     void addShape(const Shape& shape);
     void addEffect(unsigned number);
     void addReady(const std::string& name);
@@ -69,7 +70,7 @@ private:
     [[nodiscard]] ObjectGroup selectedGroup() const;
     [[nodiscard]] stagekit::Vec3 inView(float distance, float away) const;
     [[nodiscard]] std::string modelPath(const std::filesystem::path& file) const;
-    [[nodiscard]] std::vector<const Object*> movable() const;
+    [[nodiscard]] std::vector<const Object*> chosen() const;
     [[nodiscard]] std::vector<const Object*> replaceable() const;
     [[nodiscard]] std::optional<float> floorBelow(const Object& object) const;
     [[nodiscard]] Object facingView(Object object) const;

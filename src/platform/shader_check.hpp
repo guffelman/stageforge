@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "stagekit/framework/framework.hpp"
+#include "stagekit/plugin/mod_builder.hpp"
 
 namespace stageforge {
 

@@ -21,6 +21,7 @@ export const versionTitle = (stage: string, room: number | null, version: number
 
 export function objectTitle(object: ListedObject): string {
   const {name, tag, arrival, path, exit} = object;
+  if (object.kind === "prop") return `Prop ${name}`;
   if (path !== null) return `Path ${path.path}, point ${path.point + 1} of ${path.count}`;
   if (arrival !== null) return `Arrival point ${arrival}`;
   if (object.ownEffect !== "") return object.ownEffect;

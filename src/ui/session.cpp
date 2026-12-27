@@ -13,7 +13,7 @@ namespace fs = std::filesystem;
 void Session::use(level::Project project) {
     editor_.openProject(std::move(project));
     playtest_.setProject(editor_.document().project().playFolder());
-    editor_.document().useGame(playtest_.framework());
+    editor_.document().useGame(playtest_.chosenGame());
     asking_ = false;
     feed_.send({{"type", "recent"}, {"projects", nullptr}, {"first", false}});
     noteRecent();
@@ -28,8 +28,10 @@ void Session::use(level::Project project) {
 }
 
 void Session::useGame(const std::string& id) {
-    playtest_.setFramework(id);
-    editor_.document().useGame(playtest_.framework());
+    editor_.useGame(playtest_.game(id));
+    feed_.setLoading(false);
+    playtest_.chooseGame(id);
+    tellProblems();
 }
 
 void Session::noteRecent() {
@@ -68,17 +70,20 @@ void Session::save() {
     liveMod_.save();
     editor_.keepView();
     noteRecent();
-    feed_.say("Saved, the mod is in " + editor_.document().modFolder().string());
+    const Document& document = editor_.document();
+    const fs::path made = document.place() != nullptr ? document.mapFolder() : document.modFolder();
+    feed_.say("Saved, your changes are in " + made.string());
 }
 
 void Session::exportMod(const fs::path& file) {
-    const stagekit::IFramework& framework = playtest_.framework();
-    const std::string type = "." + framework.modFileType();
+    const stagekit::IGame& game = playtest_.chosenGame();
+    const stagekit::IModBuilder& builder = stagekit::required(game.mods(), game);
+    const std::string type = "." + builder.modFileType();
     fs::path target = file;
     if (target.extension() != type) {
         target += type;
     }
-    framework.packMod(editor_.document().modFolder(), target);
+    builder.packMod(editor_.document().modFolder(), target);
     feed_.say("Exported " + target.string());
 }
 
@@ -147,7 +152,8 @@ void Session::showStage() {
 
 void Session::tellProblems() {
     for (const std::string& problem :
-         {editor_.shelf().library().problem(), editor_.views().problem()}) {
+         {editor_.shelf().library().problem(), editor_.views().problem(), playtest_.missingGame(),
+          playtest_.gameProblem()}) {
         if (!problem.empty()) {
             feed_.say(problem, true);
         }

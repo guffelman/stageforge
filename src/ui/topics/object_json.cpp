@@ -75,24 +75,25 @@ json listFiles(const std::vector<GameFile>& files) {
 }
 
 json listItem(const Object& object, const Editor& editor) {
-    return {{"id", object.id},
-            {"kind", nameOf(shownKind(object, editor))},
-            {"layer", stagekit::orNull(level::layerOf(object.tag))},
-            {"name", object.name},
-            {"tag", object.tag},
-            {"row", object.isExitRow()},
-            {"room", stagekit::orNull(editor.view().roomOf(object))},
-            {"params", std::format("{:08X}", object.params)},
-            {"angle", object.angle},
-            {"script", object.script},
-            {"scriptSwitches", scriptSwitches(object)},
-            {"ownEffect", ownEffectOf(object, editor.document())},
-            {"live", object.onlyInGame},
-            {"change", changeOf(object, editor.document())},
-            {"placed", editor.view().hasPlace(object)},
-            {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
-            {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
-            {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
+    return {
+        {"id", object.id},
+        {"kind", nameOf(shownKind(object, editor))},
+        {"layer", stagekit::orNull(level::layerOf(object.tag))},
+        {"name", object.name},
+        {"tag", object.tag},
+        {"row", object.isExitRow()},
+        {"room", object.isProp() ? json(nullptr) : stagekit::orNull(editor.view().roomOf(object))},
+        {"params", std::format("{:08X}", object.params)},
+        {"angle", object.angle},
+        {"script", object.script},
+        {"scriptSwitches", scriptSwitches(object)},
+        {"ownEffect", ownEffectOf(object, editor.document())},
+        {"live", object.onlyInGame},
+        {"change", changeOf(object, editor.document())},
+        {"placed", editor.view().hasPlace(object)},
+        {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
+        {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
+        {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
 }
 
 json listMaterials(const std::set<std::string>& names) {
@@ -105,7 +106,10 @@ json listMaterials(const std::set<std::string>& names) {
 
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
-    out["position"] = {object.position.x, object.position.y, object.position.z};
+    const auto& place = editor.document().place();
+    const stagekit::Vec3 position = place ? place->inGame(object.position) : object.position;
+    out["position"] = {position.x, position.y, position.z};
+    out["facts"] = object.isProp() ? json(object.prop->facts) : json::array();
     const stagekit::Vec3 spot = editor.view().shift(object).point(object.position);
     out["spot"] = {spot.x, spot.y, spot.z};
     out["scale"] = nullptr;

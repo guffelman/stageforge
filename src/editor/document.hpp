@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,22 +19,23 @@
 #include "project/undo_log.hpp"
 #include "scene/history.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/framework.hpp"
+#include "scene/place.hpp"
+#include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
 
 class Document {
 public:
-    Document(Loader& loader, const stagekit::IFramework& game, level::Project projects,
+    Document(Loader& loader, const stagekit::IGame& game, level::Project projects,
              std::filesystem::path previews, Animations::Play play);
 
     void open(const std::string& stage);
     void setProject(level::Project projects);
-    void useGame(const stagekit::IFramework& game);
+    void useGame(const stagekit::IGame& game);
     void addDefaultPlugins();
     void setMod(const stagekit::ModInfo& mod);
     void leaveOut();
-    void setScene(Scene scene);
+    void setScene(Scene scene, std::shared_ptr<const OpenPlace> place = nullptr);
     void loadChanges();
     void setCustomStage(const StageBuilt& built) { builder_.setStage(folder(), built); }
     void setAdded(const AddedBuilt& built) { builder_.setProblems(built.problems); }
@@ -109,6 +111,9 @@ public:
     [[nodiscard]] std::filesystem::path folder() const { return project_.folder(scene_.stage()); }
     [[nodiscard]] const level::Project& project() const { return project_; }
     [[nodiscard]] std::filesystem::path modFolder() const { return project_.modFolder(); }
+    [[nodiscard]] const stagekit::IGame& game() const { return files_.game(); }
+    [[nodiscard]] const std::shared_ptr<const OpenPlace>& place() const { return place_; }
+    [[nodiscard]] std::filesystem::path mapFolder() const;
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
     [[nodiscard]] std::shared_ptr<const level::CustomStage> customStage() const {
         return builder_.stage();
@@ -138,6 +143,9 @@ private:
     [[nodiscard]] bool othersUnsaved() const { return contents_.unsaved() || script_.unsaved(); }
     [[nodiscard]] std::vector<std::string> gameStages() const;
     void saveStage();
+    void savePlace();
+    void loadPlace();
+    [[nodiscard]] std::filesystem::path placeFile() const;
     void buildChanged();
     void replaceScript(const std::filesystem::path& file, const std::string& from,
                        const std::string& to);
@@ -157,6 +165,7 @@ private:
     std::optional<unsigned> packsSeen_;
     ScriptEditor script_;
     StageBuilder builder_;
+    std::shared_ptr<const OpenPlace> place_;
     CreatureChecks creatureChecks_;
     std::vector<Object> beforePreview_;
     UndoLog undoLog_;

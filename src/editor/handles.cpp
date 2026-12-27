@@ -7,6 +7,7 @@
 
 #include "courage/level/angles.hpp"
 #include "courage/level/layout_patch.hpp"
+#include "scene/building.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 
@@ -73,10 +74,17 @@ std::vector<Object> Handles::grabbed() const {
 void Handles::pick(const Pointer& pointer) {
     gesture_.emplace<BoxSelect>(pointer);
     const auto id = picker_.pick(pointer.ray);
+    if (!id) {
+        if (!pointer.add) {
+            selection_.clear();
+        }
+        return;
+    }
+    const std::vector<ObjectId> parts = partsOf(document_.scene(), *id, picksWhole_);
     if (!pointer.add) {
-        selection_.set(id);
-    } else if (id) {
-        selection_.toggle(*id);
+        selection_.set(parts);
+    } else {
+        selection_.toggle(parts);
     }
 }
 

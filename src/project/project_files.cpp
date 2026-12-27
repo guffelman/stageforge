@@ -37,6 +37,11 @@ void copyNew(const fs::path& from, const fs::path& to) {
     fs::copy_file(from, to);
 }
 
+fs::path featuresOf(const stagekit::IGame& game) {
+    const stagekit::IModBuilder* mods = game.mods();
+    return mods != nullptr ? mods->featuresFolder() : fs::path();
+}
+
 }  // namespace
 
 std::string typesOf(std::initializer_list<AssetKind> kinds) {
@@ -66,16 +71,19 @@ std::string_view nameOf(AssetKind kind) {
     return {};
 }
 
-void ProjectFiles::open(fs::path root) {
-    extensions_ = {std::move(root), game_->featuresFolder()};
+void ProjectFiles::open(fs::path root) { open(std::move(root), featuresOf(*game_)); }
+
+void ProjectFiles::open(fs::path root, fs::path features) {
+    extensions_ = {std::move(root), std::move(features)};
     found_ = {};
     ++revision_;
     scan();
 }
 
-void ProjectFiles::useGame(const stagekit::IFramework& game) {
+void ProjectFiles::useGame(const stagekit::IGame& game) {
+    fs::path features = featuresOf(game);
     game_ = &game;
-    open(root());
+    open(root(), std::move(features));
 }
 
 fs::path ProjectFiles::stage(const std::string& name) const {

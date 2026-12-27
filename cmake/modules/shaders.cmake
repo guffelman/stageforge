@@ -14,6 +14,8 @@ function(stageforge_add_shaders target)
             DEPENDS "${_source}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/shaders/draw.glsl"
                 "${CMAKE_CURRENT_SOURCE_DIR}/shaders/light.glsl"
+                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/place_light.glsl"
+                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/surface.glsl"
                 "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/embed_shader.cmake"
             VERBATIM)
         target_sources(${target} PRIVATE "${_out}/${_symbol}.hpp")

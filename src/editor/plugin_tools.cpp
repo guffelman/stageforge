@@ -28,7 +28,7 @@ constexpr std::string_view kModels = "models";
 json sceneToJson(const Scene& scene) {
     json objects = json::array();
     for (const auto& [id, object] : scene.objects()) {
-        if (object.isFixed() || object.isPathPoint() || object.onlyInGame) {
+        if (object.isFixed() || object.isStockProp() || object.isPathPoint() || object.onlyInGame) {
             continue;
         }
         Object shown = object;

@@ -24,7 +24,7 @@ struct SkyLayer {
 
 class Sky {
 public:
-    Sky(stratus::Device& device, const SkyData& data);
+    Sky(Pictures& pictures, const SkyData& data);
 
     void update(stratus::CommandList& commands, const SkyFrame& frame);
     [[nodiscard]] std::vector<SkyLayer> layers(const SkyFrame& frame) const;

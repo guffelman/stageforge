@@ -34,7 +34,7 @@ export interface Exit extends Destination {
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp" | "prop";
 
 export type ModelUse = "solid" | "shown" | "water" | "barrier" | "creature";
 
@@ -95,6 +95,26 @@ export interface FlameLook {
   height: number;
 }
 
+export interface Place {
+  stage: string;
+  title: string;
+  objects: number;
+}
+
+export interface Building {
+  id: number;
+  model: string;
+  parts: number;
+  size: Triple;
+}
+
+export interface PropKind {
+  model: string;
+  uses: number;
+  readable: boolean;
+  size: Triple;
+}
+
 export interface ListedObject {
   id: number;
   kind: Kind;
@@ -130,6 +150,7 @@ export interface SceneObject extends ListedObject {
   modelFiles: GameFile[];
   materials: OwnMaterial[];
   model: string;
+  facts: [string, string][];
   isRoom: boolean;
   triggers: boolean;
   sources: number[] | null;
@@ -550,6 +571,11 @@ export interface EditorState {
   solids: boolean;
   paths: boolean;
   probes: boolean;
+  missing: boolean;
+  sight: number;
+  whole: boolean;
+  weather: number;
+  weathers: string[];
   scriptUnsaved: boolean;
   unsaved: boolean;
 }
@@ -574,10 +600,13 @@ export interface Saves {
   chosen: {file: string; name: string; slot: number} | null;
 }
 
+export type GamePart = "mods" | "scripting" | "launcher" | "saves" | "options" | "log" | "worlds";
+
 export interface Play {
   state: "stopped" | "starting" | "playing" | "stopping";
   framework: string;
   frameworks: {id: string; title: string}[];
+  parts: GamePart[];
   program: string;
   problems: string[];
 }
@@ -761,7 +790,9 @@ export type Event =
   | {type: "shortcuts"; shortcuts: Shortcut[]}
   | ({type: "project"} & Project)
   | {type: "recent"; projects: RecentProject[] | null; first: boolean}
-  | {type: "stages"; names: string[]; own: string[]}
+  | {type: "stages"; names: string[]; own: string[]; places: Place[]}
+  | {type: "props"; props: PropKind[]}
+  | {type: "buildings"; buildings: Building[]}
   | {type: "actors"; actors: Actor[]}
   | {type: "pieces"; pieces: Piece[]}
   | {type: "models"; files: GameFile[]}
@@ -955,12 +986,16 @@ export type Command =
   | {type: "addFolder"; parent: string; name: string}
   | {type: "useAsset" | "showAsset" | "convertAsset"; path: string}
   | {type: "placeAt"; x: number; y: number; command: Command}
-  | {type: "snap" | "solids" | "paths" | "probes"; on?: boolean}
+  | {type: "snap" | "solids" | "paths" | "probes" | "missing"; on?: boolean}
+  | {type: "sight"; value: number}
+  | {type: "pickWhole"; on: boolean}
+  | {type: "addProp"; model: string}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}
   | {type: "addShape"; shape: "room" | "doorway" | "block" | "water" | "barrier"}
   | {type: "hour"; hour: number}
+  | {type: "weather"; weather: number}
   | {type: "layer"; layer: number | null}
   | {type: "room"; room: number | null; go?: boolean}
   | {type: "tool"; tool: Tool}

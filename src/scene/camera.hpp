@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <optional>
 
 #include "stagekit/utility/math.hpp"
@@ -47,6 +48,11 @@ struct CameraView {
 
     [[nodiscard]] CameraView within(const stagekit::Matrix& place) const;
     [[nodiscard]] std::optional<ScreenPoint> project(const stagekit::Vec3& point) const;
+    [[nodiscard]] bool sees(const stagekit::Vec3& center, float radius) const;
+
+private:
+    [[nodiscard]] stagekit::Vec3 axis(std::size_t row) const;
+    [[nodiscard]] float along(std::size_t row, const stagekit::Vec3& point) const;
 };
 
 inline constexpr float kUsualLens = 67.38F;

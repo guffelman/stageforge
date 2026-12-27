@@ -7,6 +7,7 @@ import {useProblems} from "../project/useProblems";
 import {inVersion} from "../stage/sceneItems";
 import {turnDrawer} from "../state/layouts";
 import {isModProblem, problemCount} from "../state/log";
+import {useOpenPlace} from "../stage/PlacePanel";
 import type {Play} from "../state/protocol";
 import {clearMessage, useLatest} from "../state/store";
 import Connection, {type ConnectionState} from "./Connection";
@@ -47,6 +48,7 @@ export default function StatusBar() {
   const {state} = useLatest("play");
   const {stage, objects} = useLatest("scene");
   const {layer, room, selectedIds} = useLatest("state");
+  const place = useOpenPlace();
   const log = useLatest("log");
   const found = useProblems().length;
   const count = useMemo(() => inVersion(objects, layer).length, [objects, layer]);
@@ -73,7 +75,7 @@ export default function StatusBar() {
       {selectedIds.length > 0 && <span className="status-part">{`${selectedIds.length} selected`}</span>}
       {stage !== "" && (
         <span className="status-part">
-          {`${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}`}
+          {place === undefined ? `${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}` : `${count.toLocaleString()} changed`}
         </span>
       )}
       <DrawerLink panel={PROBLEMS} count={found} place="project" quiet="No problems" />

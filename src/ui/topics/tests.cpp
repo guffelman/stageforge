@@ -20,7 +20,10 @@ std::string firstTest(const Document& document) {
                             stagekit::jsonText(document.scene().stage()), arrivals.front().room,
                             arrivals.front().spawn);
     }
-    std::string text(document.files().game().templates().test);
+    std::string text(
+        stagekit::required(document.files().game().scripting(), document.files().game())
+            .templates()
+            .test);
     stagekit::replaceAll(text, "@start@", start);
     return text;
 }

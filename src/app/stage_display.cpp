@@ -11,6 +11,12 @@ void StageDisplay::show(const LoadEvent& event) {
             viewport_.addActor(flameData());
             models_.clear();
         },
+        [&](const PlaceOpened&) {
+            viewport_.clear();
+            viewport_.addRoom(0, {});
+            models_.clear();
+            sky_.reset();
+        },
         [&](const StageBuilt& built) { showStage(built); },
         [&](const AddedBuilt& built) { showAdded(*built.added); },
         [&](const RoomData& room) {

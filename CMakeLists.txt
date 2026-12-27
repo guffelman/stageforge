@@ -22,7 +22,7 @@ file(GLOB_RECURSE _core_sources CONFIGURE_DEPENDS
     src/utility/*.cpp)
 add_library(stageforge_core STATIC ${_core_sources})
 target_include_directories(stageforge_core PUBLIC src)
-target_link_libraries(stageforge_core PUBLIC stagekit::games
+target_link_libraries(stageforge_core PUBLIC stagekit::courage
     PRIVATE luauflow nlohmann_json::nlohmann_json)
 
 file(GLOB_RECURSE _app_sources CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp)
@@ -49,7 +49,8 @@ else()
         src/platform/slang_shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
-stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag)
+stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag place.vert place.frag
+    shadow.vert shadow.frag sky.vert sky.frag rain.frag)
 stageforge_add_effect_source(stageforge)
 set_target_properties(stageforge PROPERTIES
     BUILD_RPATH $<IF:$<PLATFORM_ID:Darwin>,@loader_path,$ORIGIN>)

@@ -1,3 +1,4 @@
+#include "scene/building.hpp"
 #include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -18,7 +19,8 @@ namespace {
 
 using nlohmann::json;
 
-Object readEdit(Object object, const json& in, const Scene& scene) {
+Object readEdit(Object object, const json& in, const Document& document) {
+    const Scene& scene = document.scene();
     object.name = in.value("name", object.name);
     if (!nameFits(object)) {
         stagekit::fail("a name in the game has 1 to 7 letters");
@@ -34,7 +36,8 @@ Object readEdit(Object object, const json& in, const Scene& scene) {
         object.exit = level::readExit(in.at("exit"));
     }
     if (in.contains("position")) {
-        object.position = stagekit::readVec3(in.at("position"));
+        const stagekit::Vec3 position = stagekit::readVec3(in.at("position"));
+        object.position = document.place() ? document.place()->inScene(position) : position;
     }
     if (in.contains("scale")) {
         object.scale = fitScale(object, stagekit::readVec3(in.at("scale")));
@@ -71,7 +74,10 @@ json actorsMessage(const Editor& editor) {
 json sceneMessage(const Editor& editor) {
     json objects = json::array();
     for (const auto& [id, object] : editor.scene().objects()) {
-        if (!editor.view().hidden().contains(id)) {
+        const Object* before =
+            object.isStockProp() ? editor.document().original().find(id) : nullptr;
+        const bool isUntouched = before != nullptr && *before == object;
+        if (!isUntouched && !editor.view().hidden().contains(id)) {
             objects.push_back(listItem(object, editor));
         }
     }
@@ -87,6 +93,23 @@ json sceneMessage(const Editor& editor) {
             {"stage", editor.scene().stage()},
             {"objects", std::move(objects)},
             {"removed", std::move(removed)}};
+}
+
+json propsMessage(const std::shared_ptr<const OpenPlace>& place) {
+    json kinds = json::array();
+    if (place != nullptr) {
+        for (const auto& [model, uses, readable] : place->kinds) {
+            const auto size = place->sizes.find(model);
+            const stagekit::Vec3 meters = size != place->sizes.end()
+                                              ? size->second.size() * (1 / kUnitsPerMeter)
+                                              : stagekit::Vec3{};
+            kinds.push_back({{"model", model},
+                             {"uses", uses},
+                             {"readable", readable},
+                             {"size", {meters.x, meters.y, meters.z}}});
+        }
+    }
+    return {{"type", "props"}, {"props", std::move(kinds)}};
 }
 
 json camerasMessage(const Editor& editor) {
@@ -129,6 +152,21 @@ json creaturesMessage(const CreatureChecks& checks) {
     return {{"type", "creatures"}, {"problems", std::move(problems)}};
 }
 
+json buildingsMessage(const Document& document) {
+    json out = json::array();
+    if (document.place() != nullptr) {
+        for (const Building& building : buildingsOf(document.original(), *document.place())) {
+            const stagekit::Vec3 size = building.bounds.size() * (1 / kUnitsPerMeter);
+            const Object* part = document.original().find(building.id);
+            out.push_back({{"id", building.id},
+                           {"model", part->model},
+                           {"parts", building.parts},
+                           {"size", {size.x, size.y, size.z}}});
+        }
+    }
+    return {{"type", "buildings"}, {"buildings", std::move(out)}};
+}
+
 }  // namespace
 
 void addObjects(const UiPorts& ui, Editor& editor) {
@@ -137,14 +175,19 @@ void addObjects(const UiPorts& ui, Editor& editor) {
             editor.selection().toggle(in.at("id").get<ObjectId>());
             return;
         }
-        editor.navigator().reveal(in.at("id").get<ObjectId>());
+        const auto id = in.at("id").get<ObjectId>();
+        editor.navigator().reveal(id);
+        if (editor.document().place() != nullptr && editor.scene().find(id) != nullptr) {
+            editor.selection().set(partsOf(editor.scene(), id, editor.handles().picksWhole()));
+        }
         if (in.value("frame", false)) {
             editor.navigator().frameSelected();
         }
     });
     ui.commands.add("edit", [&](const json& in) {
-        if (const Object* object = editor.scene().find(in.at("id").get<ObjectId>())) {
-            const Object after = readEdit(*object, in, editor.scene());
+        const Object* object = editor.scene().find(in.at("id").get<ObjectId>());
+        if (object != nullptr) {
+            const Object after = readEdit(*object, in, editor.document());
             if (in.value("preview", false)) {
                 editor.document().preview({after});
             } else {
@@ -154,6 +197,9 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("add", [&](const json& in) {
         editor.tools().add(editor.catalogue().actor(in.at("name").get<std::string>()));
+    });
+    ui.commands.add("addProp", [&](const json& in) {
+        editor.tools().addProp(in.at("model").get<std::string>());
     });
     ui.commands.add("addShape", [&](const json& in) {
         editor.tools().addShape(findShape(in.at("shape").get<std::string>()));
@@ -218,6 +264,10 @@ void addObjects(const UiPorts& ui, Editor& editor) {
             return shown;
         },
         [&] { return sceneMessage(editor); });
+    ui.feed.watch([&] { return editor.document().place(); },
+                  [&] { return propsMessage(editor.document().place()); });
+    ui.feed.watch([&] { return editor.document().place(); },
+                  [&] { return buildingsMessage(editor.document()); });
     ui.feed.watch([&] { return editor.document().customStage(); },
                   [&] { return watersMessage(editor); });
     ui.feed.watch([&] { return editor.document().customStage() != nullptr; },

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "stagekit/framework/framework.hpp"
+#include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
 
@@ -30,7 +30,7 @@ public:
     [[nodiscard]] std::optional<stagekit::SaveChoice> chosen() const;
     [[nodiscard]] unsigned revision() const { return revision_; }
 
-    void use(const stagekit::IFramework& framework, const std::filesystem::path& program);
+    void use(const stagekit::IGame& game, const std::filesystem::path& program);
     void scan();
     void choose(const std::optional<stagekit::SaveChoice>& choice);
     void chooseFile(const std::filesystem::path& file);
@@ -51,7 +51,7 @@ private:
 
     std::filesystem::path settings_;
     std::filesystem::path bundled_;
-    const stagekit::IFramework* framework_ = nullptr;
+    const stagekit::IGame* game_ = nullptr;
     std::filesystem::path program_;
     std::map<std::string, Kept> kept_;
     std::vector<SaveFolder> folders_;

@@ -26,6 +26,7 @@ public:
 
     void setTool(Tool tool) { tool_ = tool; }
     void setSnapping(bool on) { snapping_ = on; }
+    void pickWhole(bool on) { picksWhole_ = on; }
 
     void hover(const Pointer& pointer) override;
     void press(const Pointer& pointer) override;
@@ -35,6 +36,7 @@ public:
 
     [[nodiscard]] Tool tool() const { return tool_; }
     [[nodiscard]] bool snapping() const { return snapping_; }
+    [[nodiscard]] bool picksWhole() const { return picksWhole_; }
     [[nodiscard]] bool dragging() const override { return gesture_.index() != 0; }
     [[nodiscard]] std::optional<ScreenBox> box() const;
     [[nodiscard]] std::vector<Instance> instances() const override;
@@ -53,6 +55,7 @@ private:
     const Camera& camera_;
     Tool tool_ = Tool::Move;
     bool snapping_ = false;
+    bool picksWhole_ = true;
     std::optional<Handle> hovered_;
     std::variant<std::monostate, Drag, BoxSelect> gesture_;
 };

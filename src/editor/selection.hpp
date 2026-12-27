@@ -20,7 +20,8 @@ public:
     void set(std::optional<ObjectId> id);
     void set(const std::vector<ObjectId>& ids);
     void add(const std::vector<ObjectId>& ids);
-    void toggle(ObjectId id);
+    void toggle(ObjectId id) { toggle(std::vector{id}); }
+    void toggle(const std::vector<ObjectId>& ids);
     void clear() { set(std::nullopt); }
 
     [[nodiscard]] const std::set<ObjectId>& ids() const { return ids_; }

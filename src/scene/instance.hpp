@@ -23,7 +23,7 @@ struct Instance {
     std::array<float, 4> ambient{};
 };
 
-enum class LightKind { Actor, Grass, Ground, Scenery, Baked };
+enum class LightKind { Actor, Grass, Ground, Scenery, Baked, Place };
 
 struct InstanceGroup {
     std::string key;

@@ -26,9 +26,10 @@ The first game it supports is [Courage Rebirthed](https://github.com/Linifadomra
 Still early, and I work on it on macOS. It has Windows and Linux code too, but that's had a lot less testing. On
 Windows, Play runs its own copy of the game, so your real saves, mods and settings stay as they are.
 
-The goal is an editor for any game, with games and file formats added as plugins. Today Courage Rebirthed is the only
-game and it's compiled in. Projects, Play and scripts are already kept apart from it, but the stage editor and the asset
-browser still depend on it.
+The goal is an editor for any game, with games and file formats added as plugins. Courage Rebirthed is a plugin that
+comes with it and has every tool. The plugin of another game can bring the places of its map: you fly through them, add
+objects, change or remove what is there, and save it as a file for that game. You can set the hour and the weather to see
+it with sun, shadows, lamps, fog and rain. The asset browser and the other tools are still for Courage Rebirthed.
 
 ## Building
 

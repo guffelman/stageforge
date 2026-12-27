@@ -1,15 +1,17 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "assets/room_mesh.hpp"
 #include "render/gpu.hpp"
+#include "render/pictures.hpp"
 
 namespace stageforge {
 
 class Mesh {
 public:
-    Mesh(stratus::Device& device, const MeshData& data);
+    Mesh(Pictures& pictures, const MeshData& data);
 
     void animate(float seconds);
     void writeVertexMaterials(stratus::CommandList& commands);
@@ -23,6 +25,7 @@ public:
     }
 
     [[nodiscard]] stratus::BufferHandle vertices() const { return vertices_.get(); }
+    [[nodiscard]] stratus::BufferHandle triangles() const { return triangles_.get(); }
     [[nodiscard]] const stratus::BufferSlice& vertexMaterialSlice() const {
         return vertexMaterialSlice_;
     }
@@ -31,17 +34,18 @@ public:
     }
     [[nodiscard]] const std::vector<Batch>& batches() const { return batches_; }
     [[nodiscard]] stratus::TextureHandle image(const TextureRef& texture) const {
-        return texture.image ? images_[*texture.image].get() : stratus::TextureHandle{};
+        return texture.image ? images_[*texture.image]->get() : stratus::TextureHandle{};
     }
     [[nodiscard]] bool animated() const { return !uvAnimations_.empty() || !clouds_.empty(); }
 
 private:
     GpuBuffer vertices_;
+    GpuBuffer triangles_;
     GpuBuffer keptVertexMaterials_;
     GpuBuffer keptPixelMaterials_;
     stratus::BufferSlice vertexMaterialSlice_;
     stratus::BufferSlice pixelMaterialSlice_;
-    std::vector<GpuTexture> images_;
+    std::vector<std::shared_ptr<const GpuTexture>> images_;
     std::vector<Batch> batches_;
     std::vector<VertexMaterial> vertexMaterials_;
     std::vector<PixelMaterial> pixelMaterials_;
@@ -49,7 +53,5 @@ private:
     std::vector<std::size_t> clouds_;
     stagekit::Vec2 drift_;
 };
-
-[[nodiscard]] GpuTexture uploadImage(stratus::Device& device, const stagekit::Image& image);
 
 }  // namespace stageforge

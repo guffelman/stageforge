@@ -17,7 +17,7 @@ constexpr float kModelPitch = -0.12F;
 
 }  // namespace
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IFramework& game,
+Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IGame& game,
                level::Project projects, PiecePaths pieces, std::filesystem::path previews,
                Animations::Play play)
     : loader_(loader),
@@ -126,6 +126,25 @@ std::string Editor::create() {
     return name;
 }
 
+void Editor::useGame(const stagekit::IGame& game) {
+    if (document_.place() != nullptr && &game != &document_.game()) {
+        if (document_.unsaved()) {
+            stagekit::fail("save this place first, {} cannot open it", game.title());
+        }
+        keepView();
+        setScene({});
+    }
+    document_.useGame(game);
+}
+
+void Editor::lookAround() {
+    if (const auto& place = document_.place()) {
+        const stagekit::Vec3& eye = navigator_.camera().eye();
+        view_.setEye(eye);
+        loader_.worlds().aim(place->inGame(eye), view_.sight());
+    }
+}
+
 void Editor::useModFiles() {
     loader_.setOwnFiles(document_.modFolder() / stagekit::kModOverrides);
     if (const Object* light = findLight(scene()); light != nullptr && light->light->baked) {
@@ -190,6 +209,8 @@ void Editor::showModel(const ActorData& model) {
 void Editor::receive(LoadEvent event) {
     const Overloaded handler{
         [&](Scene& scene) { setScene(std::move(scene)); },
+        [&](PlaceOpened& opened) { setScene(std::move(opened.scene), opened.place); },
+        [&](PlaceList& list) { catalogue_.setPlaces(std::move(list.places)); },
         [&](StageBuilt& built) { setCustomStage(built); },
         [&](AddedBuilt& built) {
             document_.setAdded(built);
@@ -242,16 +263,19 @@ void Editor::receive(LoadEvent event) {
     std::visit(handler, event);
 }
 
-void Editor::setScene(Scene scene) {
+void Editor::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
     selection_.clear();
     pointerTool().reset();
-    document_.setScene(std::move(scene));
+    document_.setScene(std::move(scene), place);
     view_.reset();
+    view_.setPlace(place, document_.project().firstLight().day);
     document_.loadChanges();
     if (arriving_ && document_.isOpen()) {
         navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
     } else if (const StageView* view = views_.find(document_.scene().stage())) {
         navigator_.goTo(*view);
+    } else if (place != nullptr) {
+        navigator_.lookOver(place->start);
     } else {
         navigator_.goToStart();
     }

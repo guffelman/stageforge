@@ -21,6 +21,7 @@ import LampSection from "./LampSection";
 import LiveState from "./LiveState";
 import PathSection from "./PathSection";
 import Script from "./Script";
+import PutBack from "./PutBack";
 import SelectionActions from "./SelectionActions";
 import SettingsSection from "./SettingsSection";
 import Transform from "./Transform";
@@ -40,11 +41,7 @@ function Head({object, edit, send}: {object: SceneObject; edit: (change: Edit) =
           <TextField value={name} onCommit={(next) => edit({name: next})} />
         </Row>
         {object.change === "changed" && (
-          <Row label="From the game">
-            <button className="link" onClick={() => send({type: "putBack", ids: [object.id]})}>
-              Put it back as it was
-            </button>
-          </Row>
+          <PutBack ids={[object.id]} send={send} />
         )}
         {isOwnModel(object) && (
           <Row label="Shape">

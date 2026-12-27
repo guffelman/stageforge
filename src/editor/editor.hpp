@@ -47,12 +47,17 @@ inline constexpr std::array<std::string_view, 5> kModeNames{"edit", "pieces", "l
 
 class Editor {
 public:
-    Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IFramework& game,
+    Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IGame& game,
            level::Project projects, PiecePaths pieces, std::filesystem::path previews,
            Animations::Play play);
     Editor(const Editor&) = delete;
     Editor& operator=(const Editor&) = delete;
 
+    void useGame(const stagekit::IGame& game);
+    void lookAround();
+    void showMissing(bool on) { view_.showMissing(on); }
+    void setSight(float sight) { view_.setSight(sight); }
+    void setWeather(std::size_t weather) { view_.setWeather(weather); }
     void useModFiles();
     void showBaked(bool on) { view_.showBaked(on); }
     void show(ObjectId id, const std::shared_ptr<const stagekit::LivePose>& pose);
@@ -96,7 +101,9 @@ public:
     [[nodiscard]] PieceShelf& shelf() { return shelf_; }
     [[nodiscard]] const Catalogue& catalogue() const { return catalogue_; }
     [[nodiscard]] Mode mode() const { return mode_; }
-    [[nodiscard]] bool canPick() const { return document_.isOpen() && !document_.isCustom(); }
+    [[nodiscard]] bool canPick() const {
+        return document_.isOpen() && !document_.isCustom() && document_.place() == nullptr;
+    }
     [[nodiscard]] IPointerTool& pointerTool();
     [[nodiscard]] const Scene& scene() const { return document_.scene(); }
     [[nodiscard]] const SceneView& view() const { return view_; }
@@ -108,7 +115,7 @@ public:
 
 private:
     [[nodiscard]] StageView stageView() const;
-    void setScene(Scene scene);
+    void setScene(Scene scene, std::shared_ptr<const OpenPlace> place = nullptr);
     void setCustomStage(const StageBuilt& built);
     void addActor(const ActorData& actor);
     void showModel(const ActorData& model);

@@ -24,10 +24,15 @@ void Selection::add(const std::vector<ObjectId>& ids) {
     }
 }
 
-void Selection::toggle(ObjectId id) {
-    if (ids_.erase(id) == 0) {
-        add({id});
-    } else if (last_ == id) {
+void Selection::toggle(const std::vector<ObjectId>& ids) {
+    if (!ids_.contains(ids.back())) {
+        add(ids);
+        return;
+    }
+    for (const ObjectId id : ids) {
+        ids_.erase(id);
+    }
+    if (last_ && !ids_.contains(*last_)) {
         last_ = ids_.empty() ? std::nullopt : std::optional(*ids_.rbegin());
     }
 }

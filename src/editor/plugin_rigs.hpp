@@ -4,8 +4,8 @@
 #include <string>
 
 #include "courage/level/creature_files.hpp"
+#include "courage/mod/mod.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
 
