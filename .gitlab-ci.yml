@@ -1,0 +1,44 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages: [check, build]
+
+default:
+  tags: [linux, docker]
+  interruptible: true
+
+format:
+  stage: check
+  image: python:3.13-slim
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git > /dev/null
+    - pip install --quiet --root-user-action=ignore clang-format==23.1.8
+    - git ls-files -z '*.cpp' '*.hpp' '*.mm' | xargs -0 clang-format --dry-run -Werror
+
+linux:
+  stage: build
+  image: debian:trixie
+  needs: []
+  timeout: 1h
+  variables:
+    BUN_VERSION: 1.4.5
+    CMAKE_GENERATOR: Ninja
+    CCACHE_DIR: $CI_PROJECT_DIR/.ccache
+    CCACHE_MAXSIZE: 2G
+  cache:
+    key: linux
+    paths: [.ccache]
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates ccache cmake curl g++ git glslc ninja-build pkg-config python3 unzip xz-utils zlib1g-dev libzstd-dev
+      libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl-dev libfontconfig-dev libfreetype-dev libgbm-dev libgl-dev libibus-1.0-dev libpipewire-0.3-dev libpulse-dev libudev-dev libvulkan-dev libwayland-dev libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxkbcommon-dev libxrandr-dev libxss-dev libxtst-dev wayland-protocols > /dev/null
+    - curl -fsSL https://bun.sh/install | bash -s "bun-v$BUN_VERSION" > /dev/null
+    - export PATH="$HOME/.bun/bin:$PATH"
+    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    - cmake --build build -j 6
+  artifacts:
+    paths: [build/stageforge]
+    expire_in: 1 week
