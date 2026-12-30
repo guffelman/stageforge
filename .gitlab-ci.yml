@@ -38,7 +38,7 @@ linux:
     - export PATH="$HOME/.bun/bin:$PATH"
     - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-    - cmake --build build
+    - cmake --build build -j 6
   artifacts:
     paths: [build/stageforge]
     expire_in: 1 week
