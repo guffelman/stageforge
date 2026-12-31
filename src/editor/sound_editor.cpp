@@ -34,6 +34,17 @@ void SoundEditor::setProject(const fs::path& root, SoundEdits edits) {
     }
 }
 
+void SoundEditor::makeAgain() {
+    for (const auto& [name, edit] : edits_) {
+        if (isMusic(name)) {
+            make(name);
+        }
+    }
+    if (isOpen() && isMusic(opened_)) {
+        make(opened_);
+    }
+}
+
 void SoundEditor::save() {
     if (unsaved()) {
         writeSoundEdits(root_ / kSoundEdits, edits_);

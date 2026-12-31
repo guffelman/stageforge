@@ -47,6 +47,7 @@ public:
     void keepOnly(std::set<std::string> sets);
     [[nodiscard]] bool busy() const { return running_ > 0; }
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] unsigned evictions() const { return evictions_; }
     [[nodiscard]] std::vector<std::string> takeNew();
 
 private:
@@ -65,6 +66,7 @@ private:
     std::size_t running_ = 0;
     std::size_t made_ = 0;
     unsigned revision_ = 0;
+    unsigned evictions_ = 0;
 };
 
 struct NamedPicture {

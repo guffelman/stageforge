@@ -21,9 +21,10 @@ namespace {
 using nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr std::string_view kDownload = ".download";
+constexpr std::string_view kIncoming = ".incoming";
 constexpr std::string_view kRemoved = ".removed";
 constexpr std::chrono::seconds kCheckEvery{2};
+constexpr std::chrono::minutes kLongestDownload{15};
 
 void checkPlugins(const json& held) {
     for (const json& plugin : held) {
@@ -47,19 +48,15 @@ bool hasSystem(const fs::path& folder) {
     return fs::is_regular_file(stagekit::scriptFile(folder, stagekit::kSystemScript));
 }
 
-fs::path clone(const std::string& address, const fs::path& target) {
-    fs::remove_all(target);
-    fs::create_directories(target.parent_path());
-    const int code =
-        stagekit::run({.program = "git",
-                       .arguments = {"clone", "--depth", "1", "--", address, target.string()},
-                       .folder = target.parent_path(),
-                       .output = {},
-                       .environment = {{"GIT_TERMINAL_PROMPT", "0"}}});
-    if (code != 0) {
-        stagekit::fail("git could not download {}", address);
-    }
-    return target;
+fs::path cloneIn(const stagekit::TemporaryFolder& folder) { return folder.path() / "plugin"; }
+
+stagekit::Command cloneOf(const std::string& address, const stagekit::TemporaryFolder& folder) {
+    return {.program = "git",
+            .arguments = {"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30", "clone",
+                          "--depth", "1", "--", address, cloneIn(folder).string()},
+            .folder = folder.path(),
+            .output = {},
+            .environment = {{"GIT_TERMINAL_PROMPT", "0"}}};
 }
 
 }  // namespace
@@ -84,7 +81,7 @@ void Plugins::addDefaults() {
     }
     for (const auto& plugin : fs::directory_iterator(defaults_)) {
         if (plugin.is_directory()) {
-            install(plugin.path(), !hasSystem(plugin.path()));
+            install(plugin.path());
         }
     }
 }
@@ -160,42 +157,108 @@ std::string Plugins::missingNeed(const stagekit::Plugin& plugin) const {
     return "";
 }
 
+void Plugins::place(const std::string& name, const fs::path& from) {
+    const fs::path folder = extensions_.plugin(name);
+    const fs::path incoming = extensions_.plugin(kIncoming) / name;
+    fs::remove_all(incoming);
+    fs::create_directories(incoming.parent_path());
+    try {
+        fs::copy(from, incoming, fs::copy_options::recursive);
+        fs::remove_all(incoming / ".git");
+    } catch (const std::exception&) {
+        fs::remove_all(incoming.parent_path());
+        throw;
+    }
+    if (hasSystem(incoming) && !(has(name) && hasSystem(folder))) {
+        turnOff(name);
+    }
+    const std::optional<fs::path> before =
+        fs::exists(folder) ? std::optional(setAside(name)) : std::nullopt;
+    try {
+        fs::rename(incoming, folder);
+    } catch (const std::exception&) {
+        if (before) {
+            fs::rename(*before, folder);
+        }
+        throw;
+    }
+    fs::remove_all(incoming.parent_path());
+}
+
+void Plugins::replace(const std::string& name, const fs::path& from) {
+    const fs::path folder = extensions_.plugin(name);
+    place(name, from);
+    sources_.noteCopies(
+        folder, refreshCopies(extensions_.root(), extensions_.plugin(kRemoved) / name, folder,
+                              sources_.copies(folder)));
+}
+
+void Plugins::turnOff(const std::string& name) {
+    part_.editSaved([&](json& held) {
+        for (json& one : held) {
+            if (one.at("name") == name) {
+                one["on"] = false;
+            }
+        }
+    });
+}
+
+void Plugins::install(const fs::path& from) { install(from, true); }
+
 void Plugins::install(const fs::path& from, bool on) {
     stagekit::requireNoLinks(from);
     const stagekit::Plugin plugin = stagekit::readPlugin(from);
     const fs::path folder = extensions_.plugin(plugin.name);
     if (!fs::exists(folder) || !fs::equivalent(from, folder)) {
-        fs::remove_all(folder);
-        fs::create_directories(folder.parent_path());
-        fs::copy(from, folder, fs::copy_options::recursive);
-        fs::remove_all(folder / ".git");
-        sources_.note(folder, from);
+        if (has(plugin.name) && fs::is_directory(folder)) {
+            replace(plugin.name, from);
+        } else {
+            place(plugin.name, from);
+        }
+        sources_.note(folder, from, defaults_);
         outdated_.erase(plugin.name);
     }
+    removed_.erase(plugin.name);
+    on = on && !hasSystem(folder);
     if (!has(plugin.name)) {
         json held = part_.held();
         held.push_back({{"name", plugin.name}, {"on", on}, {"values", json::object()}});
         part_.edit(std::move(held));
     }
     std::ranges::copy(plugin.needs, std::back_inserter(wanted_));
+    const std::set<std::string> missing = missingCopies(extensions_.root(), folder);
     installed_(folder);
+    sources_.noteCopies(folder, hashesOf(extensions_.root(), missing));
 }
 
 void Plugins::download(const std::string& address) {
-    if (download_.valid()) {
+    if (download_ != nullptr) {
         stagekit::fail("another plugin is still on its way");
     }
-    expected_.clear();
-    download_ = std::async(std::launch::async, clone, address, extensions_.plugin(kDownload));
+    startDownload(address, {});
+}
+
+void Plugins::startDownload(const std::string& address, const std::string& expected) {
+    auto next = std::make_unique<Download>();
+    next->address = address;
+    next->expected = expected;
+    next->began = std::chrono::steady_clock::now();
+    next->git = std::make_unique<stagekit::Process>(cloneOf(address, next->folder));
+    download_ = std::move(next);
+}
+
+void Plugins::dropLostUpdate() {
+    if (download_ != nullptr && download_->isUpdate && !has(download_->expected)) {
+        download_.reset();
+    }
 }
 
 void Plugins::downloadNext() {
-    while (!wanted_.empty() && !download_.valid()) {
+    while (!wanted_.empty() && download_ == nullptr) {
         const stagekit::PluginNeed next = std::move(wanted_.front());
         wanted_.pop_front();
         if (!has(next.name) && !next.address.empty() && !extensions_.feature(next.name)) {
-            download(next.address);
-            expected_ = next.name;
+            startDownload(next.address, next.name);
         }
     }
 }
@@ -209,42 +272,72 @@ void Plugins::findOutdated() {
     outdated_.clear();
     for (const json& plugin : part_.held()) {
         const auto name = plugin.at("name").get<std::string>();
-        if (sources_.newer(extensions_.plugin(name))) {
+        if (sources_.newer(extensions_.plugin(name), defaults_)) {
             outdated_.insert(name);
         }
     }
 }
 
 void Plugins::watch() {
+    followUndo();
     findOutdated();
+    dropLostUpdate();
     downloadNext();
-    if (!download_.valid() ||
-        download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+    finishDownload();
+}
+
+void Plugins::finishDownload() {
+    if (download_ == nullptr) {
         return;
     }
-    const fs::path folder = download_.get();
-    try {
-        const std::string name = stagekit::readPlugin(folder).name;
-        if (!expected_.empty() && name != expected_) {
-            stagekit::fail("the plugin {} was asked for, but {} was downloaded", expected_, name);
+    const std::optional<int> code = download_->git->exitCode();
+    if (!code) {
+        if (std::chrono::steady_clock::now() - download_->began > kLongestDownload) {
+            const std::string address = download_->address;
+            download_.reset();
+            stagekit::fail("git took too long to download {}, so it was stopped", address);
         }
-        install(folder, !isNeeded(name));
-        sources_.forget(extensions_.plugin(name));
-    } catch (const std::exception&) {
-        fs::remove_all(folder);
-        throw;
+        return;
     }
-    fs::remove_all(folder);
+    const std::unique_ptr<Download> done = std::move(download_);
+    if (*code != 0) {
+        stagekit::fail("git could not download {}", done->address);
+    }
+    const fs::path clone = cloneIn(done->folder);
+    const std::string name = stagekit::readPlugin(clone).name;
+    if (!done->expected.empty() && name != done->expected) {
+        stagekit::fail("the plugin {} was asked for, but {} was downloaded", done->expected, name);
+    }
+    install(clone, !isNeeded(name));
+    sources_.noteGit(extensions_.plugin(name), done->address);
+}
+
+void Plugins::followUndo() {
+    for (const json& one : part_.held()) {
+        const auto name = one.at("name").get<std::string>();
+        const fs::path folder = extensions_.plugin(name);
+        const fs::path aside = extensions_.plugin(kRemoved) / name;
+        const bool isLost = removed_.contains(name) || !extensions_.feature(name);
+        if (isLost && !fs::exists(folder) && fs::is_directory(aside)) {
+            fs::rename(aside, folder);
+        }
+    }
+    for (const std::string& name : removed_) {
+        if (!has(name) && fs::is_directory(extensions_.plugin(name))) {
+            setAside(name);
+        }
+    }
 }
 
 void Plugins::remove(const std::string& name) {
+    if (fs::is_directory(extensions_.plugin(name))) {
+        setAside(name);
+        removed_.insert(name);
+    }
     json held = part_.held();
     std::erase_if(held.get_ref<json::array_t&>(),
                   [&](const json& one) { return one.at("name") == name; });
     part_.edit(std::move(held));
-    if (extensions_.feature(name) && fs::is_directory(extensions_.plugin(name))) {
-        setAside(name);
-    }
 }
 
 fs::path Plugins::setAside(const std::string& name) const {
@@ -257,17 +350,22 @@ fs::path Plugins::setAside(const std::string& name) const {
 
 void Plugins::update(const std::string& name) {
     const fs::path folder = extensions_.plugin(name);
-    const auto source = sources_.newer(folder);
+    if (const std::string address = sources_.gitAddress(folder); !address.empty()) {
+        if (download_ != nullptr) {
+            stagekit::fail("another plugin is still on its way");
+        }
+        startDownload(address, name);
+        download_->isUpdate = true;
+        return;
+    }
+    const auto source = sources_.newer(folder, defaults_);
     if (!source) {
         stagekit::fail("{} has no newer version to take", name);
     }
-    stagekit::requireNoLinks(*source);
     if (stagekit::readPlugin(*source).name != name) {
         stagekit::fail("{} now holds another plugin", source->string());
     }
-    const fs::path before = setAside(name);
     install(*source);
-    refreshCopies(extensions_.root(), before, folder);
 }
 
 void Plugins::addLibraries(const std::string& name, std::set<std::string>& added,
@@ -341,7 +439,8 @@ std::vector<InstalledPlugin> Plugins::list() const {
         const auto name = plugin.at("name").get<std::string>();
         try {
             const auto plugin = stagekit::readPlugin(extensions_.folder(name));
-            out.push_back({plugin, missingNeed(plugin), isBuiltIn(name), outdated_.contains(name)});
+            out.push_back({plugin, missingNeed(plugin), isBuiltIn(name), outdated_.contains(name),
+                           !sources_.gitAddress(extensions_.plugin(name)).empty()});
         } catch (const stagekit::Error& error) {
             out.push_back({{.name = name, .title = name}, error.what()});
         }

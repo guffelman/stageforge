@@ -56,6 +56,7 @@ json modelMessage(const ModelEditor& models) {
                     {"triangles", details->triangles},
                     {"joints", details->joints},
                     {"source", edit.source},
+                    {"painted", edit.paint != nullptr},
                     {"pictures", std::move(pictures)},
                     {"materials", std::move(materials)}};
     return out;

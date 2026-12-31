@@ -5,6 +5,7 @@
 #include "scene/material_json.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
@@ -12,18 +13,22 @@ namespace {
 
 using nlohmann::json;
 
-constexpr int kVersion = 1;
+constexpr int kVersion = 2;
 
 json toJson(const GameFile& file, const ModelEdit& edit) {
     json materials = json::object();
     for (const auto& [name, material] : edit.materials) {
         materials[name] = materialToJson(material);
     }
-    return {{"archive", file.archive},
-            {"file", file.file},
-            {"source", edit.source},
-            {"pictures", edit.pictures},
-            {"materials", std::move(materials)}};
+    json out{{"archive", file.archive},
+             {"file", file.file},
+             {"source", edit.source},
+             {"pictures", edit.pictures},
+             {"materials", std::move(materials)}};
+    if (edit.paint != nullptr) {
+        out["paint"] = paintToJson(*edit.paint);
+    }
+    return out;
 }
 
 ModelEdit fromJson(const json& in) {
@@ -37,6 +42,9 @@ ModelEdit fromJson(const json& in) {
     for (const auto& [name, material] : in.at("materials").items()) {
         readMaterial(material, out.materials[name]);
     }
+    if (const auto paint = in.find("paint"); paint != in.end()) {
+        out.paint = std::make_shared<const ModelPaint>(readPaint(*paint));
+    }
     return out;
 }
 
@@ -48,7 +56,7 @@ ModelEdits readModelEdits(const std::filesystem::path& file) {
         return out;
     }
     try {
-        const json in = json::parse(stagekit::readText(file));
+        const json in = stagekit::parseJson(stagekit::readText(file));
         if (in.at("version").get<int>() > kVersion) {
             stagekit::fail("{} was saved by a newer stageforge, update to open it", file.string());
         }

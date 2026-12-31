@@ -6,6 +6,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -22,7 +23,8 @@ void MapSpace::open(std::filesystem::path file) {
     file_ = std::move(file);
     gigabytes_ = kFittingSpace;
     if (std::filesystem::exists(file_)) {
-        const json in = json::parse(stagekit::readText(file_), nullptr, false);
+        const json in =
+            stagekit::parseJson(stagekit::readText(file_), stagekit::DamagedJson::IsDiscarded);
         const auto kept = in.is_object() ? in.value("gigabytes", kFittingSpace) : kFittingSpace;
         gigabytes_ = isOffered(kept) ? kept : kFittingSpace;
     }

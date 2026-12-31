@@ -1,5 +1,7 @@
 include(FetchContent)
 
+set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
+
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -8,12 +10,19 @@ FetchContent_Declare(SDL3
     URL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.22.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
 
+FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7
+    SYSTEM)
+
 set(CREACT_BACKEND_OPENGL OFF CACHE BOOL "" FORCE)
 set(CREACT_BACKEND_SDL3GPU OFF CACHE BOOL "" FORCE)
 set(CREACT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/../creact/patch_creact.cmake" _creact_patch)
 FetchContent_Declare(creact
     URL https://github.com/getcreact/Creact/archive/5b950112028293d480e873e149f19b26afb61f7f.tar.gz
-    PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/../creact/patch_creact.cmake"
+    PATCH_COMMAND "${CMAKE_COMMAND}" "-D_patch=${_creact_patch}"
+        -P "${CMAKE_CURRENT_LIST_DIR}/../creact/patch_creact.cmake"
     DOWNLOAD_EXTRACT_TIMESTAMP OFF SYSTEM)
 
 set(STRATUS_SLANG ON CACHE BOOL "" FORCE)
@@ -33,20 +42,20 @@ FetchContent_Declare(creact_stratus
 
 FetchContent_Declare(stagekit
     GIT_REPOSITORY https://git.gert.me/guffelman/stagekit.git
-    GIT_TAG 21d5d151b404c070900ef51528403b5b1e46f59d)
+    GIT_TAG 75a3bce26ce47397738d7bde01ae662dad6ec160)
 
 FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git
-    GIT_TAG 069504e5913677d68f658a0e9fb35623901066ac)
+    GIT_TAG f2d22bb7d28c62983cc8a8de9ccb86ee195080f1)
 
 FetchContent_Declare(foliage
     GIT_REPOSITORY https://git.gert.me/guffelman/foliage.git
-    GIT_TAG b20ac9a3c2d52f2aeb71430c1d9314ba22d25e94
+    GIT_TAG 811eb6953cc25899ff5bd51e6e89dc3816464618
     SOURCE_SUBDIR scripts)
 
 FetchContent_Declare(luauflow
     GIT_REPOSITORY https://git.gert.me/guffelman/luauflow.git
-    GIT_TAG f253464efd40ec583db68cb8fcd5956423a9cf85)
+    GIT_TAG 4cfa4424d298f5883ca09cab708da9d13a9c1037)
 
 FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit foliage luauflow)
 

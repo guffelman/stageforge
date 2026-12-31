@@ -12,6 +12,7 @@
 #include "assets/clips.hpp"
 #include "assets/edited_files.hpp"
 #include "assets/model_build.hpp"
+#include "assets/paint_base.hpp"
 #include "assets/picture_order.hpp"
 #include "assets/piece_source.hpp"
 #include "assets/room_mesh.hpp"
@@ -36,6 +37,7 @@ struct RegionBlock;
 
 struct StageList {
     std::vector<std::string> names;
+    std::string problem;
 };
 struct PlaceList {
     std::vector<PlaceEntry> places;
@@ -103,6 +105,10 @@ struct ModelList {
 struct ModelOpened {
     ModelDetails details;
 };
+struct PaintOpened {
+    std::shared_ptr<const PaintBase> base;
+    std::string problem;
+};
 struct SourceMade {
     GameFile file;
     std::string picture;
@@ -167,9 +173,9 @@ using LoadEvent =
                  PlantsDropped, ModelMissing, ModelDropped, ErrandDone, ActorList, Scene, RoomData,
                  SkyData, ActorData, StageBuilt, AddedBuilt, ClipList, ClipLoaded, ClipImported,
                  ArrivalList, PiecePicked, PieceMade, PieceDrawn, ModelBuilt, ModelList,
-                 ModelOpened, EditedFile, SourceMade, ModelBrought, OwnBlendReady, CreatureRead,
-                 SkyTaken, TalksMade, ArchivesRead, EffectsRead, LooksMade, PackCopied,
-                 FileConverted, SoundList, SoundMade, SoundCopied, ProbesRead, StageFinished,
-                 LoadFailed, LoadNote>;
+                 ModelOpened, PaintOpened, EditedFile, EditsMade, SourceMade, ModelBrought,
+                 OwnBlendReady, CreatureRead, SkyTaken, TalksMade, ArchivesRead, EffectsRead,
+                 LooksMade, PackCopied, FileConverted, SoundList, SoundMade, SoundCopied,
+                 ProbesRead, StageFinished, LoadFailed, LoadNote>;
 
 }  // namespace stageforge

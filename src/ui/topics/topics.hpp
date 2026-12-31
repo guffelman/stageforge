@@ -45,6 +45,7 @@ void addBuilding(const UiPorts& ui, Editor& editor);
 void addPieces(const UiPorts& ui, Editor& editor);
 void addAnimations(const UiPorts& ui, Editor& editor);
 void addModels(const UiPorts& ui, Editor& editor);
+void addPaint(const UiPorts& ui, Editor& editor);
 void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player);
 void addTalks(const UiPorts& ui, Editor& editor);
 void addCutscenes(const UiPorts& ui, Editor& editor, LiveStage& live);

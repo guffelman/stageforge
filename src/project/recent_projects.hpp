@@ -17,6 +17,7 @@ public:
     [[nodiscard]] const std::string& module() const { return module_; }
 
 private:
+    void read();
     void write() const;
 
     std::filesystem::path file_;

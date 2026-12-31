@@ -1,7 +1,9 @@
-#include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
+#include "courage/level/stage_file.hpp"
+#include "scene/level.hpp"
 #include "stagekit/plugin/plugin_store.hpp"
+#include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
 #include "ui/session.hpp"
 
@@ -18,8 +20,10 @@ const FileChoice kProject{"project", Dialog::OpenOne, kProjects, kProjectType};
 const FileChoice kProjectFolder{"projectFolder", Dialog::OpenFolder};
 const FileChoice kNewProject{"newProject", Dialog::Save, kProjects, kProjectType};
 const FileChoice kProjectCopy{"projectCopy", Dialog::Save, kProjects, kProjectType};
+const FileChoice kDisc{"disc", Dialog::OpenOne, "Game discs", "iso;rvz;gcm;gcz;ciso;wbfs;wia"};
 
-json projectMessage(const level::Project& project) {
+json projectMessage(const Document& document) {
+    const level::Project& project = document.project();
     const stagekit::ModInfo& mod = project.info().mod;
     return {{"type", "project"},
             {"name", mod.name},
@@ -27,10 +31,25 @@ json projectMessage(const level::Project& project) {
             {"author", mod.author},
             {"version", mod.version},
             {"folder", project.root().string()},
+            {"saved", project.isSaved()},
+            {"outdated", document.needsBuild()},
             {"stages", project.info().stages}};
 }
 
-json stagesMessage(const Catalogue& catalogue) {
+json titlesOf(const level::Project& project, const std::vector<std::string>& stages, UiFeed& feed) {
+    json out = json::object();
+    for (const std::string& stage : stages) {
+        try {
+            out[stage] = level::stageTitle(project.folder(stage));
+        } catch (const std::exception& error) {
+            feed.say(error.what(), true);
+        }
+    }
+    return out;
+}
+
+json stagesMessage(const Editor& editor, UiFeed& feed) {
+    const Catalogue& catalogue = editor.catalogue();
     json places = json::array();
     for (const PlaceEntry& place : catalogue.places()) {
         places.push_back({{"stage", place.stage},
@@ -42,6 +61,7 @@ json stagesMessage(const Catalogue& catalogue) {
     return {{"type", "stages"},
             {"names", catalogue.stages()},
             {"own", catalogue.customStages()},
+            {"titles", titlesOf(editor.document().project(), catalogue.customStages(), feed)},
             {"places", std::move(places)}};
 }
 
@@ -77,14 +97,18 @@ void addSwitch(const UiPorts& ui, Playtest& playtest, Session& session, const ch
     });
 }
 
-void addPick(const UiPorts& ui, const char* name, const FileChoice& choice, const char* command) {
-    ui.commands.add(name, [&, command](const json& in) {
-        ui.picker.pick(choice, [&, command, in](const fs::path& file) {
-            json out = in;
-            out["type"] = command;
-            out["path"] = file.string();
-            ui.commands.perform(out);
-        });
+void addPick(const UiPorts& ui, const char* name, const FileChoice& choice, const char* command,
+             const FilePicker::Failed& failed = {}) {
+    ui.commands.add(name, [&, command, failed](const json& in) {
+        ui.picker.pick(
+            choice,
+            [&, command, in](const fs::path& file) {
+                json out = in;
+                out["type"] = command;
+                out["path"] = file.string();
+                ui.commands.perform(out);
+            },
+            failed);
     });
 }
 
@@ -104,7 +128,14 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     addPick(ui, "chooseProject", kProject, "openProject");
     addPick(ui, "chooseProjectFolder", kProjectFolder, "openProject");
     addPick(ui, "saveProjectAs", kProjectCopy, "copyProject");
-    addLeaving(ui, session, "exportMod", [&](const json&) {
+    ui.commands.add("exportMod", [&](const json& in) {
+        if (!session.mayExport(in)) {
+            return;
+        }
+        if (!fs::exists(editor.document().modFolder())) {
+            stagekit::fail("There is nothing to export yet. Change something and save it first");
+        }
+        session.requireBuilt();
         const FileChoice choice{
             "exportMod", Dialog::Save, "Mods",
             stagekit::required(playtest.chosenGame().mods(), playtest.chosenGame()).modFileType()};
@@ -114,6 +145,10 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
                     [&](const json&) { session.showStart(Session::StartStep::Projects); });
     ui.commands.add("chooseModule",
                     [&](const json&) { session.showStart(Session::StartStep::Modules); });
+    addPick(ui, "chooseDisc", kDisc, "useDisc",
+            [&](const std::string& problem) { session.noteDisc(problem); });
+    ui.commands.add("useDisc",
+                    [&](const json& in) { session.useDisc(in.at("path").get<std::string>()); });
     ui.commands.add("allowPlugin", [&](const json& in) {
         session.allowPlugin(in.at("plugin").get<std::string>());
     });
@@ -128,7 +163,8 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     addLeaving(ui, session, "quit", [&](const json& in) { session.quit(in); });
     ui.commands.add("lookAgain", [&](const json&) { session.tryAgain(); });
     ui.feed.watch([&] { return session.modulesRevision(); }, [&] { return session.modules(); });
-    ui.feed.watch([&] { return projectMessage(editor.document().project()); });
+    ui.feed.watch([&] { return projectMessage(editor.document()); });
+    ui.feed.watch([&] { return session.disc(); });
 }
 
 void addStages(const UiPorts& ui, Editor& editor, Session& session) {
@@ -137,14 +173,20 @@ void addStages(const UiPorts& ui, Editor& editor, Session& session) {
         ui.feed.show("view");
         ui.feed.setLoading(true);
     });
-    addLeaving(ui, session, "create", [&](const json&) {
-        editor.create();
+    addLeaving(ui, session, "create", [&](const json& in) {
+        const auto title = in.find("title");
+        if (title == in.end()) {
+            ui.feed.confirm(in, "stageName");
+            return;
+        }
+        editor.create(title->get<std::string>());
         ui.feed.show("view");
         ui.feed.setLoading(true);
     });
+    ui.commands.add("showStages", [&](const json&) { ui.feed.send({{"type", "showStages"}}); });
     ui.commands.add("follow", [&](const json& in) { followExit(ui, editor, session, in); });
     ui.feed.watch([&] { return editor.catalogue().revision(); },
-                  [&] { return stagesMessage(editor.catalogue()); });
+                  [&] { return stagesMessage(editor, ui.feed); });
     ui.feed.always([&] { session.showStage(); });
 }
 

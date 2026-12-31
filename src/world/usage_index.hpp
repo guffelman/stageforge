@@ -64,6 +64,7 @@ private:
     std::shared_ptr<Table> table_ = std::make_shared<Table>();
     State state_ = State::Idle;
     bool looked_ = false;
+    bool isLoading_ = false;
     std::size_t next_ = 0;
     std::size_t done_ = 0;
     std::size_t unread_ = 0;

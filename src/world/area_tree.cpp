@@ -30,6 +30,7 @@ void AreaTree::close() {
     place_.reset();
     markers_.reset();
     words_.clear();
+    turned_.clear();
     contents_.clear();
     rows_.clear();
     selected_.reset();
@@ -47,13 +48,15 @@ void AreaTree::follow(const std::shared_ptr<const MarkerList>& markers) {
 void AreaTree::search(const std::string& words) {
     if (words_ != words && place_ != nullptr) {
         words_ = words;
+        turned_.clear();
         gather();
     }
 }
 
 void AreaTree::turn(const std::string& key) {
-    if (open_.erase(key) == 0) {
-        open_.insert(key);
+    std::set<std::string, std::less<>>& keys = words_.empty() ? open_ : turned_;
+    if (keys.erase(key) == 0) {
+        keys.insert(key);
     }
     lay();
 }
@@ -62,9 +65,13 @@ void AreaTree::select(std::optional<AreaId> area) {
     selected_ = area;
     if (area && place_ != nullptr) {
         const AreaBook& book = place_->world->areas;
-        open_.insert(std::string(kWorld));
+        const auto reveal = [&](const std::string& key) {
+            open_.insert(key);
+            turned_.erase(key);
+        };
+        reveal(std::string(kWorld));
         for (auto above = book.at(*area).parent; above; above = book.at(*above).parent) {
-            open_.insert("area " + book.at(*above).about.id);
+            reveal("area " + book.at(*above).about.id);
         }
     }
     lay();
@@ -156,7 +163,8 @@ bool AreaTree::isOpen(const Row& row) const {
     if (words_.empty()) {
         return open_.contains(keyOf(row));
     }
-    return row.type != Type::Group || group(row).things.size() <= kOpenWhenFound;
+    const bool opensItself = row.type != Type::Group || group(row).things.size() <= kOpenWhenFound;
+    return opensItself != turned_.contains(keyOf(row));
 }
 
 void AreaTree::layInside(std::uint32_t at, const std::vector<AreaId>& below, unsigned depth) {

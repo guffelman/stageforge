@@ -227,6 +227,7 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("addShape", [&](const json& in) {
         editor.tools().addShape(findShape(in.at("shape").get<std::string>()));
+        ui.feed.show("view");
     });
     ui.commands.add("addEffect", [&](const json& in) {
         editor.tools().addEffect(in.at("number").get<unsigned>());
@@ -247,6 +248,7 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     ui.commands.add("newModel", [&](const json&) {
         editor.tools().addShape(findShape("block"));
         editor.document().openInBlender(*editor.selection().object());
+        ui.feed.show("view");
         ui.feed.say("Opening Blender...");
     });
     ui.commands.add("tool", [&](const json& in) {

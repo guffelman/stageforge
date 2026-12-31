@@ -43,6 +43,7 @@ public:
     void watch(const std::filesystem::path& assets, const std::vector<std::string>& gameStages);
     void addTo(stagekit::Mod& mod) const;
     void addSceneParts(stagekit::Mod& mod) const;
+    void makeAgain();
     void requireBuilt() const;
     [[nodiscard]] bool ready() const;
     [[nodiscard]] bool unsaved() const;

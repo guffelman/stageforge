@@ -1,11 +1,14 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "assets/loader.hpp"
@@ -89,6 +92,7 @@ public:
     void forget(ObjectId id);
     void leaveGame();
     [[nodiscard]] ObjectId nextId() { return scene_.nextId(); }
+    void startStep() { undoLog_.startStep(); }
     std::string undo();
     std::string redo();
     [[nodiscard]] bool canUndo() const { return undoLog_.canUndo(); }
@@ -134,6 +138,13 @@ public:
     [[nodiscard]] bool previews(ObjectId id) const;
     [[nodiscard]] bool previewing() const { return !beforePreview_.empty(); }
     [[nodiscard]] bool unsaved() const { return stageUnsaved() || othersUnsaved(); }
+    [[nodiscard]] bool needsBuild() const;
+    [[nodiscard]] bool isWriting() const { return !unwritten_.empty() && !needsBuild(); }
+    void noteOutdated();
+    void noteUnbuilt(const std::string& stage);
+    void afterWork(std::function<void()> done) { loader_.afterWork(std::move(done)); }
+    void finishBuilds();
+    void useNewDisc();
     [[nodiscard]] unsigned revision() const { return revision_; }
     void requireOpen() const;
     void requireCustom(std::string_view name) const;
@@ -144,8 +155,10 @@ private:
     [[nodiscard]] std::filesystem::path editsFile() const {
         return folder() / level::kStageEditsFile;
     }
+    [[nodiscard]] std::filesystem::path outdatedFile() const;
     [[nodiscard]] std::vector<Object> current(const std::vector<Object>& objects) const;
     stagekit::Mod writeMod() const;
+    void remakeMod();
     [[nodiscard]] stagekit::Mod projectMod() const;
     void finish(stagekit::Mod& mod) const;
     [[nodiscard]] bool stageUnsaved() const {
@@ -153,7 +166,14 @@ private:
     }
     [[nodiscard]] bool othersUnsaved() const { return contents_.unsaved() || script_.unsaved(); }
     [[nodiscard]] std::vector<std::string> gameStages() const;
+    [[nodiscard]] stagekit::Mod saveAll(bool savesOthers);
     void saveStage();
+    void settleWrites();
+    void writeOutdated() const;
+    void clearOutdated() const;
+    void setBuilt(const std::string& stage);
+    [[nodiscard]] bool isBeingWritten(const std::string& stage) const;
+    void requirePlacesWritten() const;
     void savePlace();
     void loadPlace();
     void loadStock(const std::vector<stagekit::PlacedObject>& stock);
@@ -189,6 +209,9 @@ private:
     std::string addedPrefix_;
     UndoLog undoLog_;
     bool readable_ = false;
+    bool needsBuild_ = false;
+    std::set<std::string> unbuilt_;
+    std::map<std::filesystem::path, std::string> unwritten_;
     unsigned revision_ = 0;
 };
 

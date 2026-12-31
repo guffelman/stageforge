@@ -278,6 +278,7 @@ export interface PluginAbout {
   problem: string;
   builtIn: boolean;
   outdated: boolean;
+  fromGit: boolean;
 }
 
 export interface PluginTool {
@@ -486,7 +487,7 @@ export interface LogLine {
   mod: string;
   text: string;
 }
-export type Mode = "edit" | "pieces" | "land" | "barrier" | "point";
+export type Mode = "edit" | "pieces" | "land" | "barrier" | "point" | "paint";
 export type Paint = "Grass" | "Dirt" | "Rock" | "Sand" | "Snow";
 
 export interface LandBrush {
@@ -539,8 +540,43 @@ export interface ModelDetails extends GameFile {
   triangles: number;
   joints: number;
   source: string;
+  painted: boolean;
   pictures: ModelPicture[];
   materials: ModelMaterial[];
+}
+
+export interface PaintMaterial {
+  name: string;
+  takesColor: boolean;
+  takesAlpha: boolean;
+  note: string;
+  painted: boolean;
+}
+
+export type PaintView = "model" | "colors" | "alpha";
+
+export interface PaintBrush {
+  action: "paint" | "erase" | "fill" | "pick";
+  color: string;
+  alpha: number;
+  paintsColor: boolean;
+  paintsAlpha: boolean;
+  radius: number;
+  strength: number;
+  softness: number;
+  addsCorners: boolean;
+  staysOnMaterial: boolean;
+}
+
+export interface PaintState extends PaintBrush {
+  ready: boolean;
+  problem: string;
+  smallest: number;
+  largest: number;
+  isFull: boolean;
+  view: PaintView;
+  pointed: number | null;
+  materials: PaintMaterial[];
 }
 
 export interface SoundEdit {
@@ -779,6 +815,8 @@ export interface Project {
   author: string;
   version: string;
   folder: string;
+  saved: boolean;
+  outdated: boolean;
   stages: string[];
 }
 
@@ -798,6 +836,14 @@ export interface Module {
   version: string;
   state: "ready" | "missing" | "needsConsent" | "needsRestart" | "failed";
   reason: string;
+  disc: boolean;
+}
+
+export interface Disc {
+  there: boolean;
+  path: string;
+  problem: string;
+  reading: boolean;
 }
 
 export type StartStep = "modules" | "projects";
@@ -813,6 +859,7 @@ export interface Start {
 export interface Message {
   text: string;
   failed: boolean;
+  hasLog?: boolean;
 }
 
 export interface Menu {
@@ -1174,7 +1221,9 @@ export type Event =
   | {type: "page"; list: keyof PageRows; total: number; from: number; rows: PageRows[keyof PageRows][]}
   | {type: "place"; tab: string}
   | {type: "show"; tab: string}
+  | {type: "finishTyping"}
   | {type: "showSaves"}
+  | {type: "showStages"}
   | ({type: "confirm"} & Question)
   | {type: "menus"; menus: Menu[]}
   | {type: "shortcuts"; shortcuts: Shortcut[]}
@@ -1182,12 +1231,14 @@ export type Event =
   | ({type: "start"; open: true} & Start)
   | {type: "start"; open: false}
   | {type: "modules"; modules: Module[]}
-  | {type: "stages"; names: string[]; own: string[]; places: Place[]}
+  | ({type: "disc"} & Disc)
+  | {type: "stages"; names: string[]; own: string[]; titles: Record<string, string>; places: Place[]}
   | {type: "props"; props: PropKind[]}
   | {type: "buildings"; buildings: Building[]}
   | {type: "actors"; actors: Actor[]}
   | {type: "pieces"; pieces: Piece[]}
   | {type: "models"; files: GameFile[]}
+  | ({type: "paint"} & PaintState)
   | {type: "model"; model: ModelDetails | null; changed: string[]}
   | {type: "sounds"; names: string[]}
   | {type: "sound"; sound: OpenSound | null; changed: string[]}
@@ -1211,6 +1262,7 @@ export type Event =
   | {type: "flow"; text: string; answer: RawAnswer}
   | {type: "worldPointed"; point: Triple | null; object: number | null}
   | {type: "versions"; versions: KeptVersion[]; now: FileChanges}
+  | {type: "versionKept"; kept: boolean}
   | {type: "flowRun"; text: string; run: FlowRun | null}
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
@@ -1242,22 +1294,35 @@ export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "la
 
 export type SwitchCommand = {type: "openProject" | "createProject" | "copyProject"; path: string; module?: string; save?: boolean; sure?: boolean};
 
+export type VersionCommand = ({type: "goBackTo"; id: number} | {type: "bringBack"; id: number; file: string}) & {save?: boolean; sure?: boolean};
+
+export type PlayCommand = {type: "playGame"; sure?: boolean; move?: boolean; choose?: boolean};
+
+export type CreateCommand = {type: "create"; title?: string; save?: boolean};
+
 export type GameCommand =
-  | {type: "playGame" | "stopGame" | "quit"; sure?: boolean; move?: boolean; save?: boolean}
-  | SwitchCommand;
+  | PlayCommand
+  | {type: "stopGame" | "quit"; sure?: boolean; save?: boolean}
+  | SwitchCommand
+  | VersionCommand;
 
 export type Question =
   | {reason: "unsaved"; command: LeaveCommand}
-  | {reason: "running"; command: GameCommand};
+  | {reason: "running"; command: GameCommand}
+  | {reason: "program" | "disc"; command: PlayCommand}
+  | {reason: "stageName"; command: CreateCommand};
 
 export type LeaveCommand =
-  | (({type: "open"; stage: string} | {type: "create" | "follow" | "quit" | "exportMod"}) & {save?: boolean})
-  | SwitchCommand;
+  | (({type: "open"; stage: string} | {type: "follow" | "quit" | "exportMod"}) & {save?: boolean})
+  | CreateCommand
+  | SwitchCommand
+  | VersionCommand;
 
 export type Command =
   | {type: "selectAll" | "copy" | "paste" | "frame" | "deselect"}
   | {type: "show"; tab: string}
   | {type: "putBack"; ids: number[]}
+  | {type: "typingFinished"}
   | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "showMod"}
   | {type: "newScript" | "stageScript"; empty?: boolean}
@@ -1267,6 +1332,10 @@ export type Command =
   | {type: "keepPiece" | "addPiece" | "removePiece"; title: string}
   | ({type: "brush"} & Partial<Pick<LandBrush, "kind" | "paint" | "radius" | "strength">>)
   | {type: "resizeBrush"; by: number}
+  | ({type: "paintBrush"} & Partial<PaintBrush>)
+  | {type: "fillPaint"; material: number}
+  | {type: "clearPaint"}
+  | {type: "paintView"; view: PaintView}
   | {type: "barrierHeight"; height: number}
   | {type: "shapeLand"; form: Landform; seed: number; height: number; cliffs: boolean; preview: boolean}
   | ({type: "plant"; grounds: Paint[]; spacing: number; most: number; seed: number} & PlantChoice)
@@ -1320,7 +1389,7 @@ export type Command =
   | {type: "setField"; name: string; value: string}
   | {type: "useSave"; file?: string; slot?: number}
   | {type: "newProject" | "chooseProject"; module?: string}
-  | {type: "chooseProjectFolder" | "recentProjects" | "saveProjectAs" | "chooseModule" | "showModules" | "lookAgain" | "closeStart"}
+  | {type: "chooseProjectFolder" | "recentProjects" | "saveProjectAs" | "chooseModule" | "showModules" | "lookAgain" | "closeStart" | "chooseDisc"}
   | {type: "allowPlugin"; plugin: string}
   | {type: "turnArea"; key: string}
   | {type: "selectArea"; area: number | null; go?: boolean}
@@ -1364,8 +1433,9 @@ export type Command =
   | {type: "watchFlow"; on: boolean}
   | {type: "showVersions"}
   | {type: "keepVersion"; title: string}
-  | {type: "goBackTo" | "forgetVersion"; id: number}
+  | {type: "goBackTo"; id: number}
   | {type: "bringBack"; id: number; file: string}
+  | {type: "forgetVersion"; id: number}
   | {type: "pauseFlow"; at: number | null}
   | {type: "forceFlow"; first: number; last: number}
   | {type: "tryFlow"; script: string; method: string; given: OptionValue[]}

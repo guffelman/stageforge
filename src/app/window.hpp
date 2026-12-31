@@ -21,6 +21,7 @@
 #include "editor/live_world.hpp"
 #include "play/playtest.hpp"
 #include "project/modules.hpp"
+#include "project/project_lock.hpp"
 #include "project/recent_projects.hpp"
 #include "render/frame_pace.hpp"
 #include "render/graphics.hpp"
@@ -104,6 +105,7 @@ private:
     void receive(LoadEvent event);
     [[nodiscard]] level::Project firstProject(const std::filesystem::path& program,
                                               const std::filesystem::path& unnamed);
+    void startWith(const StageList& list);
     void openFirstStage();
     void openClip(const ClipImported& clip);
     void openSource(const SourceMade& made);
@@ -117,6 +119,7 @@ private:
     ActorModels actorModels_;
     std::unique_ptr<RecentProjects> recent_;
     std::unique_ptr<Modules> modules_;
+    std::unique_ptr<ProjectLock> lock_;
     std::shared_ptr<const stagekit::Loaded> plugins_;
     std::unique_ptr<Loader> loader_;
     Uint64 arrivalTime_ = 6 * SDL_NS_PER_MS;
@@ -150,6 +153,7 @@ private:
     bool viewStale_ = true;
     bool atFullSpeed_ = false;
     bool covered_ = false;
+    bool started_ = false;
     bool loaded_ = false;
     bool failed_ = false;
 };

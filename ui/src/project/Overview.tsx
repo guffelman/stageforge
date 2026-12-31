@@ -9,10 +9,13 @@ import {useStageGroups} from "../stage/StagePicker";
 import {openPanel, openWorkspace, turnDrawer} from "../state/layouts";
 import {problemCount} from "../state/log";
 import type {Module, Send} from "../state/protocol";
-import {useGoTo, useLatest} from "../state/store";
+import {showStages, useGoTo, useLatest} from "../state/store";
+import DiscNotice from "./DiscNotice";
+import {isBuiltIn} from "./plugins";
 import {PROBLEMS} from "./ProblemsPanel";
 import {PROJECT_PAGE} from "./settingsPages";
 import {ModuleReason} from "./ModuleCard";
+import {useMissingDisc} from "./useMissingDisc";
 import {useMissingGame} from "./useMissingGame";
 import {useProblems} from "./useProblems";
 import {VERSIONS_TAB} from "./VersionsPanel";
@@ -68,7 +71,7 @@ export default function Overview({height, send}: PanelProps) {
   const {missions} = useLatest("missions");
   const {items} = useLatest("items");
   const {effects} = useLatest("effects");
-  const {plugins} = useLatest("plugins");
+  const {about} = useLatest("plugins");
   const {scripts} = useLatest("files");
   const {places} = useLatest("stages");
   const {parts: gameParts} = useLatest("play");
@@ -78,6 +81,7 @@ export default function Overview({height, send}: PanelProps) {
   const word = usePlaceWord();
   const problems = useProblems();
   const missing = useMissingGame();
+  const noDisc = useMissingDisc();
   const open = (stage: string) => {
     if (stage === current) openWorkspace("world");
     else send({type: "open", stage});
@@ -91,11 +95,12 @@ export default function Overview({height, send}: PanelProps) {
     {place: "missions", icon: "check", color: COLORS.arrival, title: "Missions", count: missions.length},
     {place: "items", icon: "item", color: COLORS.chest, title: "Items", count: items.length},
     {place: "effects", icon: "weather", color: COLORS.water, title: "Effects", count: effects.length},
-    {place: "script", icon: "script", color: COLORS.door, title: "Scripts", count: scripts.length},
-    {place: "plugins", icon: "add", color: COLORS.area, title: "Plugins", count: plugins.length},
+    {place: "script", icon: "script", color: COLORS.door, title: "Scripts", count: scripts.filter(({stage}) => !isBuiltIn(about, stage)).length},
+    {place: "plugins", icon: "add", color: COLORS.area, title: "Plugins", count: about.filter(({builtIn}) => !builtIn).length},
   ];
   return (
     <div className="overview" style={{height}}>
+      {noDisc !== undefined && <DiscNotice disc={noDisc} send={send} />}
       <div className="overview-head">
         <IconTile icon="project" color={COLORS.chest} size={44} />
         <div className="overview-about">
@@ -123,7 +128,7 @@ export default function Overview({height, send}: PanelProps) {
           </Group>
           <Group title={`Game ${word.many} you changed`}>
             {changed.map((stage) => stageCard(stage, stage))}
-            <Card icon="stage" color={COLORS.stage} title={`Open a game ${word.one}`} note="Change one that is already in the game" onPick={() => goTo("game/stages")} />
+            <Card icon="stage" color={COLORS.stage} title={`Open a game ${word.one}`} note={`Change ${word.a} of the game`} onPick={() => showStages(true)} />
           </Group>
         </>
       )}

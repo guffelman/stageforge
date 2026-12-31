@@ -27,6 +27,7 @@ public:
     Animations(Loader& loader, Play play) : loader_(loader), play_(std::move(play)) {}
 
     void open(std::filesystem::path folder, Swaps swaps);
+    void makeAgain();
 
     void addActor(const ActorModel& model, const ActorData& data);
     void setClipList(const ClipList& list);

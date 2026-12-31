@@ -38,6 +38,7 @@ public:
     void add(Step step);
     void note();
     void settle();
+    void startStep();
     void restart(UndoScope scope);
 
     std::string undo();

@@ -85,7 +85,7 @@ const EFFECT_FOLDERS = Object.entries(EFFECT_KINDS).map(([kind, title]) =>
 export function stageAsset(name: string, own: boolean, inMod: boolean): Asset {
   return {
     key: `stage ${name}`,
-    title: own ? name : stageTitle(name),
+    title: stageTitle(name),
     code: name,
     note: inMod ? "in the mod" : "",
     kind: "stage",

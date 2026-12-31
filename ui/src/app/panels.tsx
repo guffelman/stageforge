@@ -2,6 +2,7 @@ import {useMemo} from "react";
 
 import AssetBrowser from "../assets/AssetBrowser";
 import ModelPanel from "../assets/ModelPanel";
+import PaintPanel from "../assets/PaintPanel";
 import SoundPanel from "../assets/SoundPanel";
 import type {Panel, PanelProps} from "../controls/panel";
 import {MENU_PANEL, PLAYER_PANEL, STORY_PANELS} from "../courage/panels";
@@ -32,7 +33,9 @@ import SidePanel from "./SidePanel";
 
 function InspectorPanel({send}: PanelProps) {
   const {model} = useLatest("model");
+  const {mode} = useLatest("state");
   if (model === null) return <SidePanel send={send} />;
+  if (mode === "paint") return <PaintPanel model={model} send={send} />;
   return <ModelPanel key={`${model.archive}/${model.file}`} model={model} send={send} />;
 }
 

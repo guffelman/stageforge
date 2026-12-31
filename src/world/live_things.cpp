@@ -88,6 +88,10 @@ Bounds boundsOf(const LiveThings::Piece& piece, const ModelTable& models) {
     return {half * -1.0F, half};
 }
 
+bool isBoxed(const LiveThings::Piece& piece, const ModelTable& models) {
+    return !piece.model || models.at(*piece.model).state == ModelTable::State::Missing;
+}
+
 LiveBall ballOf(const LiveThings::Piece& piece, const ModelTable& models) {
     const Bounds bounds = boundsOf(piece, models);
     const float scale =

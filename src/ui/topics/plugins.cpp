@@ -1,5 +1,6 @@
 #include <tuple>
 
+#include "editor/plugin_uses.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -21,7 +22,7 @@ json toolsToJson(const PluginTools& tools) {
 
 json pluginsMessage(const Plugins& plugins, const PluginTools& tools) {
     json about = json::array();
-    for (const auto& [plugin, problem, isBuiltIn, isOutdated] : plugins.list()) {
+    for (const auto& [plugin, problem, isBuiltIn, isOutdated, isFromGit] : plugins.list()) {
         about.push_back({{"name", plugin.name},
                          {"title", plugin.title},
                          {"about", plugin.about},
@@ -29,7 +30,8 @@ json pluginsMessage(const Plugins& plugins, const PluginTools& tools) {
                          {"author", plugin.author},
                          {"problem", problem},
                          {"builtIn", isBuiltIn},
-                         {"outdated", isOutdated}});
+                         {"outdated", isOutdated},
+                         {"fromGit", isFromGit}});
     }
     return {{"type", "plugins"},
             {"plugins", plugins.entries()},
@@ -47,8 +49,11 @@ void addPlugins(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("downloadPlugin",
                     [&](const json& in) { plugins.download(in.at("address").get<std::string>()); });
-    ui.commands.add("removePlugin",
-                    [&](const json& in) { plugins.remove(in.at("name").get<std::string>()); });
+    ui.commands.add("removePlugin", [&](const json& in) {
+        const auto name = in.at("name").get<std::string>();
+        requireUnused(editor.document(), name);
+        plugins.remove(name);
+    });
     ui.commands.add("updatePlugin",
                     [&](const json& in) { plugins.update(in.at("name").get<std::string>()); });
     ui.commands.add("copyFeature",

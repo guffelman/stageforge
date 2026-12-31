@@ -110,6 +110,10 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
             moveGame(editor, playtest, live, live.startPoint());
         } else if (!session.mayStopGame(in)) {
             return;
+        } else if (session.needsDisc()) {
+            ui.feed.confirm(in, "disc");
+        } else if (playtest.program().empty() && !in.value("choose", false)) {
+            ui.feed.confirm(in, "program");
         } else if (playtest.program().empty()) {
             chooseGame(ui, playtest, [&](const fs::path& program) {
                 playtest.setProgram(program);
@@ -148,7 +152,10 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
     ui.feed.always([&playtest, &ui, shown = std::size_t{0}]() mutable {
         const std::vector<std::string>& problems = playtest.game().problems();
         if (problems.size() > shown) {
-            ui.feed.say(problems.back(), true);
+            ui.feed.send({{"type", "message"},
+                          {"text", problems.back()},
+                          {"failed", true},
+                          {"hasLog", playtest.chosenGame().log() != nullptr}});
         }
         shown = problems.size();
     });

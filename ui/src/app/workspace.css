@@ -69,8 +69,6 @@
 
 .area .tab {
   flex-shrink: 1;
-  flex-wrap: wrap;
-  align-content: flex-start;
   min-width: 39px;
   overflow: hidden;
 }
@@ -86,12 +84,15 @@
 
 .area .tab.active {
   flex-shrink: 0;
-  flex-wrap: nowrap;
 }
 
 .area .tab > span {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
   line-height: 28px;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .tab-close {
@@ -213,6 +214,21 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
+}
+
+.disc-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  background: var(--warning-back);
+  border: 1px solid var(--divide);
+  border-radius: 6px;
+}
+
+.disc-notice .action {
   flex-shrink: 0;
 }
 

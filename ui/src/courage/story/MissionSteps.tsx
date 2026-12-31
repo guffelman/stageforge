@@ -109,7 +109,7 @@ export default function MissionSteps({steps, onChange}: Props) {
             at={at}
             count={steps.length}
             onMove={(to) => onChange(swapped(steps, at, to))}
-            onRemove={() => steps.length > 1 && onChange(steps.toSpliced(at, 1))}
+            onRemove={steps.length > 1 ? () => onChange(steps.toSpliced(at, 1)) : null}
           >
             <Row label="Tells the player">
               <TextField value={step.text} onCommit={(text) => change({text: text.trim()})} />

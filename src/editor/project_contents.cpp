@@ -135,6 +135,12 @@ void ProjectContents::requireBuilt() const {
     cutscenes_.requireBuilt();
 }
 
+void ProjectContents::makeAgain() {
+    sounds_.makeAgain();
+    talks_.makeAgain();
+    cutscenes_.makeAgain();
+}
+
 bool ProjectContents::ready() const {
     return models_.ready() && sounds_.ready() && talks_.ready() && shapes_.ready() &&
            cutscenes_.ready();

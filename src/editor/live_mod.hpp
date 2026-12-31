@@ -41,6 +41,7 @@ private:
         bool operator==(const Seen&) const = default;
     };
 
+    void publish(const stagekit::IMod& mod);
     [[nodiscard]] bool playing() const {
         return playtest_.game().state() == GameProcess::State::Playing;
     }
@@ -49,7 +50,7 @@ private:
     Playtest& playtest_;
     LiveStage& live_;
     Seen seen_;
-    Clock::time_point changed_;
+    Clock::time_point due_;
     std::optional<unsigned> restartedAt_;
     bool pending_ = false;
 };

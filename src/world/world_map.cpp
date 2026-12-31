@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <iostream>
 #include <set>
 #include <utility>
 
@@ -24,7 +25,7 @@ constexpr unsigned kMostSteps = 3;
 constexpr unsigned kWideGap = 3;
 constexpr unsigned kMostBack = 2;
 constexpr std::ptrdiff_t kLeastShared = 2;
-constexpr std::uint64_t kPainting = 20;
+constexpr std::uint64_t kPainting = 21;
 constexpr std::size_t kShapeShare = 3;
 constexpr std::size_t kPlantShare = 16;
 constexpr std::size_t kMostRunning = 3;
@@ -77,6 +78,8 @@ void WorldMap::open(std::shared_ptr<const OpenPlace> place) {
 void WorldMap::start(const MapSquare& square, Sets sets, Sets older) {
     square_ = square;
     sets_ = std::move(sets);
+    supplies_.lost = std::make_shared<LostAssets>(
+        (shelf_.folder() / shelf_.keptFile(sets_.land, "lost")).replace_extension("txt"));
     older_ = std::move(older);
     shelf_.keepOnly({sets_.land, sets_.water, older_.land, older_.water});
     for (unsigned level = 0; level <= kBaseLevel; ++level) {
@@ -108,6 +111,8 @@ void WorldMap::close() {
     supplies_ = {};
     casting_.reset();
     isCast_ = false;
+    isStalled_ = false;
+    problem_.clear();
     hasSea_ = false;
     stock_.close();
     surveyedFor_.reset();
@@ -116,6 +121,7 @@ void WorldMap::close() {
     asked_.clear();
     onScreen_ = 0;
     records_.clear();
+    drafts_.clear();
     running_ = 0;
     hasNews_ = false;
     ++revision_;
@@ -175,7 +181,14 @@ const std::string& WorldMap::readyOf(const Names& names) const {
 }
 
 std::string WorldMap::fileOf(const MapTile& tile, std::uint64_t edits) const {
-    return readyOf(namesOf(tile, edits));
+    const Names names = namesOf(tile, edits);
+    const std::string& ready = readyOf(names);
+    const std::string draft = draftOf(names);
+    return shelf_.state(ready) != State::Ready && drafts_.contains(draft) ? draft : ready;
+}
+
+std::string WorldMap::draftOf(const Names& names) const {
+    return shelf_.fileOf(Hash().add("draft").add(names.water).value());
 }
 
 void WorldMap::name(const MapTile& tile, Record& record) {
@@ -227,15 +240,21 @@ void WorldMap::look(std::vector<MapTile> nearestFirst, std::size_t onScreen) {
         }
     }
     forget(standIns);
+    if (std::exchange(isStalled_, false)) {
+        problem_.clear();
+        cast();
+    }
     ++revision_;
 }
 
 bool WorldMap::add(const MapTile& tile) {
-    const auto [found, isNew] = records_.try_emplace(tile);
-    if (isNew) {
-        name(tile, found->second);
+    Record& record = records_[tile];
+    if (record.state == State::Ready && shelf_.state(record.file) != State::Ready) {
+        record = {.isForLater = record.isForLater};
     }
-    const Record& record = found->second;
+    if (record.file.empty()) {
+        name(tile, record);
+    }
     const bool isReady = record.state == State::Ready;
     if (isReady && tile.level > kBaseLevel) {
         shelf_.use(record.file);
@@ -271,7 +290,8 @@ void WorldMap::setEdits(std::vector<MapEdit> edits) {
 
 bool WorldMap::isOpen(const MapTile& tile) const {
     const Record* record = find(tile);
-    return record != nullptr && record->state == State::None && !record->isRunning;
+    return record != nullptr && record->state == State::None && !record->isRunning &&
+           !isStuck(tile);
 }
 
 bool WorldMap::canJoin(const MapTile& tile) const {
@@ -489,9 +509,7 @@ bool WorldMap::isSurveyDue() const {
     const bool needsSea = endlessWater(*supplies_.place->world) != nullptr;
     return surveyedFor_ != shelf_.limit() && !isSurveying_ && (hasSea_ || !needsSea) &&
            std::ranges::none_of(records_, [](const auto& entry) {
-               const State state = entry.second.state;
-               return entry.first.level == kBaseLevel && state != State::Ready &&
-                      state != State::Failed;
+               return entry.first.level == kBaseLevel && entry.second.state != State::Ready;
            });
 }
 
@@ -507,7 +525,17 @@ void WorldMap::survey() {
                    .last = lastLevel(),
                    .hasSea = hasSea_,
                    .disk = shelf_.limit()}](const stagekit::IWorlds&) -> Finish {
-            MapSurvey survey = surveyOf(wish);
+            MapSurvey survey;
+            try {
+                survey = surveyOf(wish);
+            } catch (const std::exception& error) {
+                std::cerr << std::format("the map cannot be drawn ahead: {}\n", error.what());
+                return [this, limit = wish.disk] {
+                    --running_;
+                    isSurveying_ = false;
+                    surveyedFor_ = limit;
+                };
+            }
             return [this, limit = wish.disk, found = std::move(survey)]() mutable {
                 --running_;
                 dropStock(found.land.level());
@@ -581,8 +609,13 @@ void WorldMap::cast() {
     ++running_;
     errands_.whenIdle([this, casting = casting_,
                        supplies = supplies_](const stagekit::IWorlds& worlds) -> Finish {
-        const bool isDone =
-            casting->work(worlds, *supplies.place, *supplies.extents, MapClock::now() + kTurn);
+        bool isDone = false;
+        try {
+            isDone =
+                casting->work(worlds, *supplies.place, *supplies.extents, MapClock::now() + kTurn);
+        } catch (const std::exception& error) {
+            return [this, problem = std::string(error.what())] { stall(problem); };
+        }
         return [this, isDone] {
             --running_;
             isCast_ = isDone;
@@ -593,24 +626,46 @@ void WorldMap::cast() {
     });
 }
 
+void WorldMap::stall(std::string problem) {
+    --running_;
+    isStalled_ = true;
+    problem_ = std::move(problem);
+    hasNews_ = true;
+}
+
 void WorldMap::join(const MapTile& tile) {
     Record& record = records_.at(tile);
+    for (unsigned quarter = 0; quarter < 4; ++quarter) {
+        if (records_.at(tile.down(quarter)).state == State::Failed) {
+            record.state = State::Failed;
+            hasNews_ = true;
+            return;
+        }
+    }
     record.isRunning = true;
     ++running_;
     std::array<std::string, 4> parts;
     bool isLand = true;
+    bool isWhole = true;
     for (unsigned quarter = 0; quarter < 4; ++quarter) {
         const MapTile at = tile.down(quarter);
         const Record& part = records_.at(at);
-        parts[quarter] = part.state == State::Ready ? part.file : std::string();
-        isLand = isLand && parts[quarter] == namesOf(at, part.edits).land;
+        parts[quarter] = part.file;
+        const Names names = namesOf(at, part.edits);
+        isLand = isLand && parts[quarter] == names.land;
+        isWhole = isWhole && names.has(parts[quarter]);
     }
     const Names names = namesOf(tile, record.edits);
-    errands_.whenIdle([this, tile, asked = record.file, file = isLand ? names.land : names.water,
-                       folder = shelf_.folder(),
+    errands_.whenIdle([this, tile, asked = record.file,
+                       file = !isWhole ? draftOf(names)
+                              : isLand ? names.land
+                                       : names.water,
+                       isDraft = !isWhole, folder = shelf_.folder(),
                        parts = std::move(parts)](const stagekit::IWorlds&) -> Finish {
         const State state = savePicture(folder / file, [&] { return joined(folder, parts); });
-        return [this, tile, asked, file, state] { finish(tile, asked, file, state); };
+        return [this, tile, asked, file, state, isDraft] {
+            finish(tile, asked, file, state, isDraft);
+        };
     });
 }
 
@@ -664,28 +719,46 @@ void WorldMap::paint(const MapTile& tile) {
     }
     record.isRunning = true;
     ++running_;
-    errands_.whenIdle([this, tile, painting = std::move(record.painting), asked = record.file,
-                       names = namesOf(tile, record.edits), folder = shelf_.folder()](
-                          const stagekit::IWorlds& worlds) mutable -> Finish {
-        std::string file = asked;
-        State state = State::None;
-        if (painting->work(worlds, MapClock::now() + kTurn)) {
-            state = savePicture([&] {
-                stagekit::Image picture = painting->finish();
-                file = painting->showsWater() ? names.water : names.land;
-                return NamedPicture{folder / file, std::move(picture)};
-            });
-            painting.reset();
-        }
-        return [this, tile, asked, file, state, painting = std::move(painting)] {
-            finish(tile, asked, file, state, painting);
-        };
-    });
+    errands_.whenIdle(
+        [this, tile, painting = std::move(record.painting), asked = record.file,
+         names = namesOf(tile, record.edits), draft = draftOf(namesOf(tile, record.edits)),
+         lost = supplies_.lost,
+         folder = shelf_.folder()](const stagekit::IWorlds& worlds) mutable -> Finish {
+            std::string file = asked;
+            State state = State::None;
+            bool isDone = false;
+            try {
+                isDone = painting->work(worlds, MapClock::now() + kTurn);
+            } catch (const std::exception& error) {
+                return [this, tile, asked, problem = std::string(error.what())] {
+                    problem_ = problem;
+                    finish(tile, asked, asked, State::Failed, false);
+                };
+            }
+            if (isDone) {
+                state = savePicture([&] {
+                    stagekit::Image picture = painting->finish();
+                    file = painting->isPartial()    ? draft
+                           : painting->showsWater() ? names.water
+                                                    : names.land;
+                    return NamedPicture{folder / file, std::move(picture)};
+                });
+                painting.reset();
+                lost->save();
+            }
+            return [this, tile, asked, file, state, isDraft = file == draft,
+                    painting = std::move(painting)] {
+                finish(tile, asked, file, state, isDraft, painting);
+            };
+        });
 }
 
 void WorldMap::finish(const MapTile& tile, const std::string& asked, const std::string& made,
-                      State state, std::shared_ptr<MapPainting> unfinished) {
+                      State state, bool isDraft, std::shared_ptr<MapPainting> unfinished) {
     --running_;
+    if (isDraft && state == State::Ready) {
+        drafts_.insert(made);
+    }
     const std::string& file = state == State::Ready ? made : asked;
     const auto found = records_.find(tile);
     const bool isCurrent = found != records_.end() && found->second.file == asked;
@@ -769,21 +842,25 @@ WorldMap::Progress WorldMap::progress() const {
     Progress out;
     out.later = stock_.left();
     for (const auto& [tile, record] : records_) {
-        const bool isDone = record.state == State::Ready || record.state == State::Failed;
+        const bool isFailed = record.state == State::Failed ||
+                              (record.state == State::None && !record.isRunning && isStuck(tile));
+        const bool isDone = record.state == State::Ready || isFailed;
         if (tile.level == kBaseLevel) {
             ++out.all;
             out.done += isDone ? 1 : 0;
         }
-        out.failed += record.state == State::Failed ? 1 : 0;
+        out.failed += isFailed ? 1 : 0;
     }
     for (std::size_t at = 0; at < onScreen_; ++at) {
-        out.waiting += find(asked_[at])->state == State::None ? 1 : 0;
+        out.waiting += find(asked_[at])->state == State::None && !isStuck(asked_[at]) ? 1 : 0;
     }
     if (supplies_.models) {
         ModelPool::Count count = supplies_.models->count();
         MapPictures::Count pictures = supplies_.pictures->count();
         out.missing = count.missing + pictures.missing;
-        out.problem = std::move(count.problem.empty() ? pictures.problem : count.problem);
+        out.problem = !problem_.empty()        ? problem_
+                      : !count.problem.empty() ? std::move(count.problem)
+                                               : std::move(pictures.problem);
     }
     return out;
 }

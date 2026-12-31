@@ -5,6 +5,7 @@ import Popover from "../controls/Popover";
 import Segments from "../controls/Segments";
 import {saveName} from "../courage";
 import type {Play, Send} from "../state/protocol";
+import {useMissingDisc} from "../project/useMissingDisc";
 import {showSaves, useLatest} from "../state/store";
 import SaveList from "./SaveList";
 
@@ -15,6 +16,7 @@ const titleOf = ({framework, frameworks}: Play) => frameworks.find(({id}) => id 
 function Program({play, send}: {play: Play; send: Send}) {
   const {framework, frameworks, parts, program} = play;
   const title = titleOf(play);
+  const usesDisc = useLatest("modules").some(({id, disc}) => id === framework && disc);
   return (
     <div className="play-foot">
       <div className="play-program">
@@ -31,6 +33,7 @@ function Program({play, send}: {play: Play; send: Send}) {
       {parts.includes("launcher") ? (
         <>
           <button className="action" onClick={() => send({type: "chooseGame"})}>{`Choose ${title}`}</button>
+          {usesDisc && <button className="action" onClick={() => send({type: "chooseDisc"})}>Choose game disc</button>}
           <button className="action" onClick={() => send({type: "connectGame"})}>Connect to an open game</button>
         </>
       ) : (
@@ -66,13 +69,14 @@ export default function PlayMenu({disabled, send}: {disabled: boolean; send: Sen
   const hasLauncher = play.parts.includes("launcher");
   const start = chosen === null ? "New game" : saveName(chosen.name);
   const title = titleOf(play);
+  const noDisc = useMissingDisc();
   return (
     <div className="play">
       <div className="play-buttons">
         {hasLauncher && (
           <button
             className={stopped ? "play-main" : "play-main running"}
-            disabled={disabled || play.state === "stopping"}
+            disabled={(disabled && noDisc === undefined) || play.state === "stopping"}
             onClick={() => send({type: stopped ? "playGame" : "stopGame"})}
           >
             <Icon name={stopped ? "play" : "stop"} size={13} color={COLORS.white} />

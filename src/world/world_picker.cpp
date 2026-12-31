@@ -14,7 +14,8 @@ using stagekit::Vec3;
 struct Near {
     float distance = 0;
     StockRef object;
-    const ModelTable::Model* model = nullptr;
+    stagekit::Bounds bounds;
+    const SolidShape* shape = nullptr;
     const stagekit::Matrix* place = nullptr;
 };
 
@@ -29,17 +30,18 @@ std::optional<float> hitBall(const Ray& ray, const Vec3& middle, float radius) {
     return std::fmax(along - std::sqrt(radius * radius - off), 0.0F) / size;
 }
 
-std::optional<float> hitModel(const Ray& ray, const ModelTable::Model& model) {
-    const auto box = hitBox(ray, model.bounds.center(), model.bounds.size() * 0.5F + Vec3{1, 1, 1});
-    if (!box || model.shape == nullptr) {
-        return model.shape == nullptr ? box : std::nullopt;
-    }
-    return hitShape(ray, *model.shape);
+std::optional<float> hitModel(const Ray& ray, const stagekit::Bounds& bounds,
+                              const SolidShape* shape) {
+    const auto box = hitBox(ray, bounds.center(), bounds.size() * 0.5F + Vec3{1, 1, 1});
+    return box && shape != nullptr ? hitShape(ray, *shape) : box;
+}
+
+bool isDrawn(const LiveThings::Piece& piece, const ModelTable& models) {
+    return isBoxed(piece, models) || models.at(*piece.model).isComplete();
 }
 
 bool isPickable(const ModelTable::Model& model, const StockPick& pick) {
-    return model.state == ModelTable::State::Ready ||
-           (pick.boxes && model.state == ModelTable::State::Missing);
+    return model.isComplete() || (pick.boxes && model.state == ModelTable::State::Missing);
 }
 
 bool isInside(const stagekit::Bounds& bounds, const stagekit::Matrix& place, const ScreenBox& area,
@@ -76,20 +78,23 @@ std::optional<StockHit> hitWorld(WorldStream& stream, const Ray& ray, const Stoc
             }
             const ModelTable::Model& model = stream.models().at(region.models[spot.model]);
             if (isPickable(model, pick)) {
-                near.push_back({*distance, {id, at}, &model, &block.places[at]});
+                near.push_back(
+                    {*distance, {id, at}, model.bounds, model.shape.get(), &block.places[at]});
             }
         }
     }
     for (const auto& [name, ref] : stream.livePlaces()) {
         const LiveThings::Piece* piece = stream.live().find(name);
-        if (piece == nullptr || !piece->model) {
+        if (piece == nullptr || !isDrawn(*piece, stream.models())) {
             continue;
         }
         const auto [middle, radius] = ballOf(*piece, stream.models());
         const auto distance = hitBall(ray, middle, radius);
-        const ModelTable::Model& model = stream.models().at(*piece->model);
-        if (distance && *distance <= pick.farthest && isPickable(model, pick)) {
-            near.push_back({*distance, ref, &model, &piece->place});
+        if (distance && *distance <= pick.farthest) {
+            const SolidShape* shape =
+                piece->model ? stream.models().at(*piece->model).shape.get() : nullptr;
+            near.push_back(
+                {*distance, ref, boundsOf(*piece, stream.models()), shape, &piece->place});
         }
     }
     std::ranges::sort(near, {}, &Near::distance);
@@ -98,7 +103,7 @@ std::optional<StockHit> hitWorld(WorldStream& stream, const Ray& ray, const Stoc
         if (best && one.distance > best->distance) {
             break;
         }
-        const auto hit = hitModel(ray.inside(*one.place), *one.model);
+        const auto hit = hitModel(ray.inside(*one.place), one.bounds, one.shape);
         if (hit && *hit <= pick.farthest && (!best || *hit < best->distance)) {
             best = {*hit, one.object};
         }
@@ -119,7 +124,7 @@ std::vector<StockRef> stockInside(WorldStream& stream, const ScreenBox& area,
             const RegionBlock::Spot& spot = block.spots[at];
             if (region.taken[at] || !camera.sees(spot.middle, spot.radius) ||
                 !stream.isShown(region, at) ||
-                stream.models().at(region.models[spot.model]).state != ModelTable::State::Ready) {
+                !stream.models().at(region.models[spot.model]).isComplete()) {
                 continue;
             }
             const stagekit::Bounds& bounds = stream.models().at(region.models[spot.model]).bounds;
@@ -130,8 +135,7 @@ std::vector<StockRef> stockInside(WorldStream& stream, const ScreenBox& area,
     }
     for (const auto& [name, ref] : stream.livePlaces()) {
         const LiveThings::Piece* piece = stream.live().find(name);
-        if (piece != nullptr && piece->model && out.size() < limit &&
-            stream.models().at(*piece->model).state == ModelTable::State::Ready &&
+        if (piece != nullptr && out.size() < limit && isDrawn(*piece, stream.models()) &&
             isInside(boundsOf(*piece, stream.models()), piece->place, area, camera)) {
             out.push_back(ref);
         }

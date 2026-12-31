@@ -27,6 +27,7 @@ public:
     void draftRooms();
     void watch();
     void remake();
+    void finishRemake() const;
 
     [[nodiscard]] std::shared_ptr<const level::CustomStage> stage() const { return stage_; }
     [[nodiscard]] bool isCustom() const { return stage_ != nullptr; }

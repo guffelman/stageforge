@@ -34,11 +34,13 @@ Menu fileMenu(Editor& editor, const Playtest& playtest, const Session& session) 
     Menu out{"File",
              {{"New " + place, message("create"), Shortcut{SDLK_N, true, false, true},
                [&] { return !session.asking() && playtest.chosenGame().worlds() == nullptr; }},
-              {"Open " + place + "...", showTab("game/stages"), Shortcut{SDLK_O, true, false, true},
+              {"Open " + place + "...", message("showStages"), Shortcut{SDLK_O, true, false, true},
                [&] { return !session.asking(); }},
               {},
-              {"Save", message("save"), Shortcut{SDLK_S, true, false, true},
-               [&] { return editor.document().isOpen() || editor.document().unsaved(); }}}};
+              {"Save", message("save"), Shortcut{SDLK_S, true, false, true}, [&] {
+                   const Document& document = editor.document();
+                   return document.isOpen() || document.unsaved() || document.needsBuild();
+               }}}};
 #ifndef __APPLE__
     out.items.push_back({});
     out.items.push_back({"Exit", message("quit")});
@@ -50,17 +52,18 @@ Menu projectMenu(Editor& editor, const Playtest& playtest, const Session& sessio
     const auto isSaved = [&] { return editor.document().project().isSaved(); };
     const auto isInMod = [&] { return editor.document().project().has(editor.scene().stage()); };
     return {"Project",
-            {{"Choose a Module...", message("chooseModule")},
+            {{"Choose a Game...", message("chooseModule")},
+             {"Choose Game Disc...", message("chooseDisc"), std::nullopt,
+              [&] { return session.asking() || playtest.usesDisc(); }},
              {"New Project...", message("newProject"), Shortcut{SDLK_N, true, true, true}},
              {"Open Project...", message("chooseProject"), Shortcut{SDLK_O, true, true, true}},
              {"Open Project Folder...", message("chooseProjectFolder")},
              {"Open Recent...", message("recentProjects")},
-             {"Save Project As...", message("saveProjectAs"), Shortcut{SDLK_S, true, true, true},
-              isSaved},
+             {"Save Project As...", message("saveProjectAs"), Shortcut{SDLK_S, true, true, true}},
              {},
              {"Project Details...", showTab("settings/project")},
              {kShowProject, message("showProject"), std::nullopt, isSaved},
-             {"Export Mod...", message("exportMod"), Shortcut{SDLK_E, true, true, true}, isSaved},
+             {"Export Mod...", message("exportMod"), Shortcut{SDLK_E, true, true, true}},
              {"Show Mod Folder", message("showMod"), std::nullopt, isSaved},
              {"Leave This " + placeTitle(playtest, session) + " Out of the Mod",
               message("leaveOut"), std::nullopt, isInMod}}};
@@ -131,7 +134,9 @@ MenuItem toolItem(Editor& editor, std::string title, Tool tool, SDL_Keycode key)
 }
 
 Menu toolsMenu(Editor& editor) {
-    const auto isShaping = [&] { return editor.mode() == Mode::Land; };
+    const auto hasBrush = [&] {
+        return editor.mode() == Mode::Land || editor.mode() == Mode::Paint;
+    };
     return {
         "Tools",
         {toolItem(editor, "Move", Tool::Move, SDLK_1),
@@ -146,11 +151,12 @@ Menu toolsMenu(Editor& editor) {
           [&] { return editor.document().isOpen(); },
           [&] { return editor.mode() == Mode::Barrier; }},
          {},
-         {"Larger Brush", resizeBrush(1.25), Shortcut{SDLK_RIGHTBRACKET}, isShaping},
-         {"Smaller Brush", resizeBrush(0.8), Shortcut{SDLK_LEFTBRACKET}, isShaping}}};
+         {"Larger Brush", resizeBrush(1.25), Shortcut{SDLK_RIGHTBRACKET}, hasBrush},
+         {"Smaller Brush", resizeBrush(0.8), Shortcut{SDLK_LEFTBRACKET}, hasBrush}}};
 }
 
-Menu viewMenu(Editor& editor, const FramePace& pace) {
+Menu viewMenu(Editor& editor, const Playtest& playtest, const Session& session,
+              const FramePace& pace) {
     Menu out{"View",
              {{"Find Anything", showTab("search"), Shortcut{SDLK_K, true}},
               {},
@@ -170,6 +176,9 @@ Menu viewMenu(Editor& editor, const FramePace& pace) {
                              json{{"type", "frameRate"}, {"rate", rate}}, std::nullopt,
                              [&pace, rate] { return pace.reaches(rate); },
                              [&pace, rate] { return pace.rate() == rate; }});
+    }
+    if (session.asking() || playtest.chosenGame().worlds() == nullptr) {
+        return out;
     }
     out.items.push_back({});
     for (const unsigned space : kMapSpaces) {
@@ -243,7 +252,7 @@ std::vector<Menu> makeMenus(Editor& editor, const Playtest& playtest, const Sess
             editMenu(editor),
             addMenu(editor),
             toolsMenu(editor),
-            viewMenu(editor, pace),
+            viewMenu(editor, playtest, session, pace),
             playMenu(editor, playtest, session),
             helpMenu()};
 }

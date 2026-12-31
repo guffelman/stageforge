@@ -11,6 +11,7 @@
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
@@ -66,7 +67,7 @@ void writePrefab(const fs::path& root, const std::string& title, ObjectGroup gro
 
 ObjectGroup readPrefab(const fs::path& root, const std::string& name) {
     ObjectGroup out{prefabFolder(root, name), {}};
-    const json in = json::parse(stagekit::readText(out.folder / kPrefabFile));
+    const json in = stagekit::parseJson(stagekit::readText(out.folder / kPrefabFile));
     if (!in.is_array() || in.empty()) {
         stagekit::fail("the prefab {} is empty", name);
     }

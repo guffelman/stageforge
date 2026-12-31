@@ -4,6 +4,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -30,19 +32,21 @@ public:
     [[nodiscard]] std::vector<MapThing> read(const stagekit::IWorlds& worlds, RegionId region,
                                              const OpenPlace& open, ModelPool& models,
                                              const MapLens& lens);
+    [[nodiscard]] std::set<std::string> unreadIn(RegionId region) const;
 
 private:
     using Patches = std::shared_ptr<const std::vector<stagekit::ScatterPatch>>;
 
     [[nodiscard]] Patches patchesOf(const stagekit::IWorlds& worlds, RegionId region,
                                     const OpenPlace& open);
-    [[nodiscard]] stagekit::Bounds sizeOf(const stagekit::IWorlds& worlds, const ModelStep& step,
-                                          ModelPool& models);
+    [[nodiscard]] std::optional<stagekit::Bounds> sizeOf(const stagekit::IWorlds& worlds,
+                                                         const ModelStep& step, ModelPool& models);
 
     std::size_t limit_;
     RegionExtents extents_;
-    std::mutex mutex_;
-    std::unordered_map<ModelStep, stagekit::Bounds, ModelStepHash> sizes_;
+    mutable std::mutex mutex_;
+    std::unordered_map<ModelStep, std::optional<stagekit::Bounds>, ModelStepHash> sizes_;
+    std::unordered_map<RegionId, std::set<std::string>> unread_;
     std::unordered_map<RegionId, Patches> kept_;
     KeepOrder<RegionId> order_;
 };

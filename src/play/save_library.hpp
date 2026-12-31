@@ -1,7 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -47,7 +49,7 @@ private:
                                                const std::filesystem::path& root) const;
     void addFound(const std::string& title, const std::filesystem::path& root);
     void read();
-    void write();
+    void write(const std::function<void(nlohmann::json& kept)>& change);
 
     std::filesystem::path settings_;
     std::filesystem::path bundled_;

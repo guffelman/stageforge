@@ -64,6 +64,7 @@ struct LiveBall {
 };
 
 [[nodiscard]] stagekit::Bounds boundsOf(const LiveThings::Piece& piece, const ModelTable& models);
+[[nodiscard]] bool isBoxed(const LiveThings::Piece& piece, const ModelTable& models);
 [[nodiscard]] LiveBall ballOf(const LiveThings::Piece& piece, const ModelTable& models);
 [[nodiscard]] std::vector<stagekit::Vec3> namelessNear(const LiveThings& things,
                                                        const ModelTable& models,

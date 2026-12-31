@@ -82,8 +82,14 @@ Matrix placeOf(const ScatterPatch& patch, const Scattered& piece, const OpenPlac
             open.inScene(footOf(patch, piece))};
 }
 
-Bounds MapPlants::sizeOf(const stagekit::IWorlds& worlds, const ModelStep& step,
-                         ModelPool& models) {
+std::set<std::string> MapPlants::unreadIn(RegionId region) const {
+    const std::scoped_lock lock(mutex_);
+    const auto found = unread_.find(region);
+    return found != unread_.end() ? found->second : std::set<std::string>();
+}
+
+std::optional<Bounds> MapPlants::sizeOf(const stagekit::IWorlds& worlds, const ModelStep& step,
+                                        ModelPool& models) {
     {
         const std::scoped_lock lock(mutex_);
         if (const auto found = sizes_.find(step); found != sizes_.end()) {
@@ -91,10 +97,11 @@ Bounds MapPlants::sizeOf(const stagekit::IWorlds& worlds, const ModelStep& step,
         }
     }
     const auto loaded = models.get(worlds, step);
-    Bounds size;
-    if (loaded && !loaded->bounds().empty()) {
-        size = {loaded->bounds().low * (1 / kUnitsPerMeter),
-                loaded->bounds().high * (1 / kUnitsPerMeter)};
+    std::optional<Bounds> size;
+    if (loaded) {
+        size = loaded->bounds().empty() ? Bounds()
+                                        : Bounds{loaded->bounds().low * (1 / kUnitsPerMeter),
+                                                 loaded->bounds().high * (1 / kUnitsPerMeter)};
     }
     const std::scoped_lock lock(mutex_);
     return sizes_.insert_or_assign(step, size).first->second;
@@ -133,17 +140,21 @@ std::vector<MapThing> MapPlants::read(const stagekit::IWorlds& worlds, RegionId 
                                       const MapLens& lens) {
     std::vector<MapThing> out;
     Bounds extent;
+    std::set<std::string> unread;
     const Patches patches = patchesOf(worlds, region, open);
     for (const ScatterPatch& patch : *patches) {
         if (patch.pieces.empty() || !isWhole(patch)) {
             continue;
         }
         const ModelName model{patch.model, {}};
-        const Bounds size = sizeOf(worlds, {model, lens.steps}, models);
-        if (size.empty()) {
+        const std::optional<Bounds> size = sizeOf(worlds, {model, lens.steps}, models);
+        if (!size) {
+            unread.insert(patch.model);
+        }
+        if (!size || size->empty()) {
             continue;
         }
-        const Bounds reach = around(patch, size);
+        const Bounds reach = around(patch, *size);
         extent.merge(reach);
         if (!meetsOnMap(reach, lens.shown)) {
             continue;
@@ -153,7 +164,7 @@ std::vector<MapThing> MapPlants::read(const stagekit::IWorlds& worlds, RegionId 
             MapThing thing{.model = model,
                            .place = place,
                            .look = ownLook(colorOf(piece)),
-                           .box = boxAround(footOf(patch, piece), place, size),
+                           .box = boxAround(footOf(patch, piece), place, *size),
                            .nearest = patch.nearest,
                            .farthest = patch.farthest};
             if (isOnMap(thing, lens)) {
@@ -162,6 +173,10 @@ std::vector<MapThing> MapPlants::read(const stagekit::IWorlds& worlds, RegionId 
         }
     }
     extents_.set(region, extent);
+    if (!unread.empty()) {
+        const std::scoped_lock lock(mutex_);
+        unread_[region].merge(unread);
+    }
     return out;
 }
 

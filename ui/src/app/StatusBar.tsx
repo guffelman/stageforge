@@ -12,6 +12,7 @@ import type {Play} from "../state/protocol";
 import {useLatest} from "../state/store";
 import Connection, {type ConnectionState} from "./Connection";
 import Message from "./Message";
+import {useShowsView} from "./Workspace";
 
 const HINTS = [
   ["WASD", "Fly"],
@@ -45,6 +46,7 @@ function DrawerLink({panel, count, place, quiet}: {panel: string; count: number;
 
 export default function StatusBar() {
   const message = useLatest("message");
+  const showsView = useShowsView();
   const {state} = useLatest("play");
   const {connected} = useLatest("live");
   const isLinked = useLatest("liveWorld").state === "connected" || connected;
@@ -62,7 +64,8 @@ export default function StatusBar() {
 
   return (
     <div className="status">
-      {message === null ? <Hints /> : <Message />}
+      {message !== null && <Message />}
+      {message === null && showsView && <Hints />}
       <div className="grow" />
       {selectedIds.length > 0 && <span className="status-part">{`${selectedIds.length} selected`}</span>}
       {stage !== "" && (

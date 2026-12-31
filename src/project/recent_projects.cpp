@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -17,12 +18,15 @@ constexpr std::size_t kMostKept = 10;
 
 }  // namespace
 
-RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) {
+RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) { read(); }
+
+void RecentProjects::read() {
     if (!fs::exists(file_)) {
         return;
     }
+    paths_.clear();
     try {
-        const json in = json::parse(stagekit::readText(file_));
+        const json in = stagekit::parseJson(stagekit::readText(file_));
         for (const json& path : in.at("recent")) {
             paths_.emplace_back(path.get<std::string>());
         }
@@ -35,6 +39,7 @@ RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) {
 
 void RecentProjects::note(const fs::path& root, const fs::path& file) {
     const fs::path& path = fs::exists(file) ? file : root;
+    read();
     if (!paths_.empty() && paths_.front() == path) {
         return;
     }
@@ -46,6 +51,7 @@ void RecentProjects::note(const fs::path& root, const fs::path& file) {
 }
 
 void RecentProjects::noteModule(const std::string& id) {
+    read();
     if (module_ != id) {
         module_ = id;
         write();

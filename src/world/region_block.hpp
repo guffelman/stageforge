@@ -25,6 +25,7 @@ struct RegionBlock {
     };
 
     RegionId region = 0;
+    bool isRead = true;
     std::vector<stagekit::PlacedObject> objects;
     std::vector<Spot> spots;
     std::vector<stagekit::Matrix> places;

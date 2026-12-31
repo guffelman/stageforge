@@ -108,6 +108,12 @@ void StageBuilder::remake() {
                          std::ref(loader_.cache()));
 }
 
+void StageBuilder::finishRemake() const {
+    if (making_.valid()) {
+        making_.wait();
+    }
+}
+
 level::StageFiles StageBuilder::remade(const Scene& saved) {
     if (inGameStage_) {
         return files(saved);

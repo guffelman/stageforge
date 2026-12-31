@@ -222,6 +222,10 @@ void WorldStream::arrange() {
 }
 
 void WorldStream::dropRegions() {
+    std::erase_if(loaded_, [&](const auto& entry) {
+        const Region& at = entry.second;
+        return !at.block->isRead && !at.active && at.used != now_;
+    });
     if (bytes_ <= limits_.regions) {
         return;
     }
@@ -401,7 +405,7 @@ void WorldStream::markWaiting() {
     std::vector<RegionId> late = cut_;
     std::ranges::copy_if(wanted_, std::back_inserter(late), [&](RegionId region) {
         const Region* found = find(region);
-        return found == nullptr || !found->active;
+        return found == nullptr || !found->active || !found->block->isRead;
     });
     for (const RegionId id : active_) {
         const bool waits = std::ranges::any_of(late, [&](RegionId region) {
@@ -460,7 +464,8 @@ bool WorldStream::isGone(std::string_view region, std::string_view id) const {
         return true;
     }
     const Region* loaded = find(*at);
-    return loaded != nullptr ? !loaded->block->ids.contains(id) : lost_.contains(id);
+    return loaded != nullptr && loaded->block->isRead ? !loaded->block->ids.contains(id)
+                                                      : lost_.contains(id);
 }
 
 void WorldStream::markTaken() {
@@ -651,10 +656,12 @@ WorldStream::Progress WorldStream::progress() const {
                  .plantsLeft = plants_.waiting(),
                  .full = full_ || models_.isFull() || plants_.isFull(),
                  .squeezed = models_.pictures().isSqueezed()};
-    out.regions = static_cast<std::size_t>(std::ranges::count_if(wanted_, [&](RegionId region) {
-        const Region* found = find(region);
-        return found != nullptr && found->active;
-    }));
+    for (const RegionId region : wanted_) {
+        if (const Region* found = find(region); found != nullptr && found->active) {
+            ++(found->block->isRead ? out.regions : out.unread);
+        }
+    }
+    out.wanted -= out.unread;
     return out;
 }
 

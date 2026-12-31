@@ -24,10 +24,11 @@ constexpr auto kExtensions = std::to_array<std::pair<std::string_view, AssetKind
     {".usd", AssetKind::Model},    {".usda", AssetKind::Model},  {".usdc", AssetKind::Model},
     {".usdz", AssetKind::Model},   {".png", AssetKind::Picture}, {".jpg", AssetKind::Picture},
     {".jpeg", AssetKind::Picture}, {".tga", AssetKind::Picture}, {".bmp", AssetKind::Picture},
-    {".psd", AssetKind::Picture},  {".fbx", AssetKind::Motion},  {".bvh", AssetKind::Motion},
-    {".bck", AssetKind::Motion},   {".wav", AssetKind::Sound},   {".mp3", AssetKind::Sound},
-    {".flac", AssetKind::Sound},
+    {".fbx", AssetKind::Motion},   {".bvh", AssetKind::Motion},  {".bck", AssetKind::Motion},
+    {".wav", AssetKind::Sound},    {".mp3", AssetKind::Sound},   {".flac", AssetKind::Sound},
 });
+
+bool isHidden(const fs::path& path) { return path.filename().string().starts_with('.'); }
 
 void copyNew(const fs::path& from, const fs::path& to) {
     if (fs::exists(to)) {
@@ -72,6 +73,12 @@ std::string_view nameOf(AssetKind kind) {
 }
 
 void ProjectFiles::open(fs::path root) { open(std::move(root), featuresOf(*game_)); }
+
+ProjectFiles ProjectFiles::openedAt(fs::path root) const {
+    ProjectFiles out = *this;
+    out.open(std::move(root));
+    return out;
+}
 
 void ProjectFiles::open(fs::path root, fs::path features) {
     extensions_ = {std::move(root), std::move(features)};
@@ -124,7 +131,7 @@ void ProjectFiles::findAssets(Found& out) const {
     }
     for (const auto& entry : fs::recursive_directory_iterator(assets())) {
         const std::string path = entry.path().lexically_relative(assets()).generic_string();
-        if (entry.path().filename().string().starts_with('.')) {
+        if (isHidden(entry.path())) {
             continue;
         }
         if (entry.is_directory()) {
@@ -169,7 +176,9 @@ std::set<std::string> ProjectFiles::extensionNames() const {
     std::set<std::string> out;
     if (fs::is_directory(root() / stagekit::kPlugins)) {
         for (const auto& entry : fs::directory_iterator(root() / stagekit::kPlugins)) {
-            out.insert(entry.path().filename().string());
+            if (!isHidden(entry.path())) {
+                out.insert(entry.path().filename().string());
+            }
         }
     }
     for (const std::string& name : extensions_.featureNames()) {
@@ -217,6 +226,9 @@ void ProjectFiles::findPluginFiles(Found& out) const {
         }
     };
     for (const auto& plugin : fs::directory_iterator(root() / stagekit::kPlugins)) {
+        if (isHidden(plugin.path())) {
+            continue;
+        }
         for (const fs::path& folder :
              {plugin.path(), plugin.path() / stagekit::kTools, plugin.path() / stagekit::kRigs}) {
             if (fs::is_directory(folder)) {

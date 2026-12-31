@@ -14,7 +14,7 @@ interface CardProps {
   at: number;
   count: number;
   onMove: (to: number) => void;
-  onRemove: () => void;
+  onRemove: (() => void) | null;
   children: ReactNode;
 }
 
@@ -31,7 +31,7 @@ export default function StepCard({look: {title, icon, color}, at, count, onMove,
         <button className="tool-button" disabled={at === count - 1} onClick={() => onMove(at + 1)}>
           <Icon name="down" size={11} />
         </button>
-        <button className="tool-button" onClick={onRemove}>
+        <button className="tool-button" disabled={onRemove === null} onClick={() => onRemove?.()}>
           <Icon name="remove" size={12} color={COLORS.remove} />
         </button>
       </div>

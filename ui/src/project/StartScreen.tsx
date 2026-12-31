@@ -6,6 +6,7 @@ import IconTile from "../controls/IconTile";
 import OnOff from "../controls/OnOff";
 import type {Module, RecentProject, Send, Start} from "../state/protocol";
 import {useLatest} from "../state/store";
+import {CHOOSE_DISC, discText, PICK_DISC, WHY_DISC} from "./DiscNotice";
 import ModuleCard, {keyOf} from "./ModuleCard";
 
 interface StepProps {
@@ -23,8 +24,8 @@ const titleOf = (modules: Module[], id: string) => modules.find((module) => modu
 const ANOTHER = "Choose another project";
 
 function question({asks}: Start) {
-  if (asks === null) return {title: "Load a StageForge Module", note: "A module brings the game you want to work on"};
-  return {title: `Which module is ${asks.name} for?`, note: "The project does not say it. Your choice is kept in the project"};
+  if (asks === null) return {title: "Which game do you want to make a mod for?", note: "Each one comes with its own stages, actors and sounds"};
+  return {title: `Which game is ${asks.name} for?`, note: "The project does not say it. Your choice is kept in the project"};
 }
 
 interface ListProps {
@@ -56,15 +57,15 @@ function MissingStep({name, module, modules, onClose, onOther, send}: {name: str
     <Dialog
       icon="warning"
       color={COLORS.chest}
-      title={`${name} needs a module that is not loaded`}
-      note={`The project was made with "${module}"`}
+      title={`${name} is for a game that is not loaded`}
+      note={`The project was made for "${module}"`}
       actions={[{title: ANOTHER, onPick: onOther}, {title: "Show the plugins folder", onPick: () => send({type: "showModules"})}]}
       onClose={onClose}
       wide
     >
       <div className="module-help">
-        {waiting.length > 0 && <span>One of these may be the missing module. They are installed, but not loaded.</span>}
-        {waiting.length === 0 && <span>Put the module into the plugins folder and start Stageforge again. The project stays as it is until then.</span>}
+        {waiting.length > 0 && <span>One of these may be the missing game. They are installed, but not loaded.</span>}
+        {waiting.length === 0 && <span>Put the plugin of the game into the plugins folder and start Stageforge again. The project stays as it is until then.</span>}
       </div>
       {waiting.length > 0 && <Cards modules={waiting} send={send} />}
     </Dialog>
@@ -79,7 +80,36 @@ function ModuleStep({start, modules, chosen, onClose, onPick, onOther, send}: St
   return (
     <Dialog icon="layers" color={COLORS.door} {...question(start)} actions={[...next, ...again, ...other]} onClose={onClose} wide>
       <Cards modules={modules} chosen={chosen} onPick={onPick} send={send} />
-      {modules.length === 0 && <span className="module-help">No module is installed</span>}
+      {modules.length === 0 && <span className="module-help">No game is installed</span>}
+    </Dialog>
+  );
+}
+
+function DiscStep({game, onClose, onBack, onLater, send}: {game: string; onClose?: () => void; onBack: () => void; onLater: () => void; send: Send}) {
+  const disc = useLatest("disc");
+  const {problem, reading} = disc;
+  return (
+    <Dialog
+      icon="disc"
+      color={COLORS.chest}
+      title={CHOOSE_DISC}
+      note={WHY_DISC}
+      actions={[
+        {title: PICK_DISC, disabled: reading, onPick: () => send({type: "chooseDisc"})},
+        {title: "Not now", disabled: reading, onPick: onLater},
+      ]}
+      onClose={onClose}
+      wide
+    >
+      <div className="module-bar">
+        <button className="action" disabled={reading} onClick={onBack}>Change game</button>
+        <span className="strong line-name">{game}</span>
+      </div>
+      <div className="module-help">
+        {!reading && problem !== "" && <span className="module-reason">{discText(disc)}</span>}
+        {!reading && problem === "" && <span className="quiet">Choose the .iso or .rvz file of your own disc. Stageforge remembers it and never changes it</span>}
+        {reading && <span className="quiet">{discText(disc)}</span>}
+      </div>
     </Dialog>
   );
 }
@@ -109,7 +139,7 @@ function ProjectStep({start, modules, chosen, onClose, onBack, send}: StepProps 
   const shown = all ? projects : own;
   const others = projects.length - own.length;
   const tagOf = ({module}: RecentProject) => {
-    if (module === "") return "No module yet";
+    if (module === "") return "No game yet";
     return all ? titleOf(modules, module) : "";
   };
   const open = ({path, module}: RecentProject) => {
@@ -130,10 +160,10 @@ function ProjectStep({start, modules, chosen, onClose, onBack, send}: StepProps 
       wide
     >
       <div className="module-bar">
-        <button className="action" onClick={onBack}>Change module</button>
+        <button className="action" onClick={onBack}>Change game</button>
         <span className="strong line-name">{chosen?.title}</span>
         <div className="filler" />
-        {others > 0 && <span className="quiet">{`All modules, ${others} more`}</span>}
+        {others > 0 && <span className="quiet">{`All games, ${others} more`}</span>}
         {others > 0 && <OnOff on={all} onChange={setAll} />}
       </div>
       {shown.length > 0 && (
@@ -152,6 +182,8 @@ function Steps({start: told, send}: {start: Start; send: Send}) {
   const modules = useLatest("modules");
   const [step, setStep] = useState(told.step);
   const [picked, setPicked] = useState(last);
+  const [later, setLater] = useState(false);
+  const {there} = useLatest("disc");
   useEffect(() => setStep(told.step), [told]);
   const usable = modules.filter(canPick);
   const chosen = usable.find(({id}) => id === picked) ?? (usable.length === 1 ? usable[0] : undefined);
@@ -170,6 +202,9 @@ function Steps({start: told, send}: {start: Start; send: Send}) {
   }
   if (step === "modules" || chosen === undefined) {
     return <ModuleStep start={start} modules={modules} chosen={asks === null ? chosen : undefined} onClose={onClose} onPick={pick} onOther={other} send={send} />;
+  }
+  if (first && asks === null && chosen.disc && !there && !later) {
+    return <DiscStep game={chosen.title} onClose={onClose} onBack={() => setStep("modules")} onLater={() => setLater(true)} send={send} />;
   }
   return <ProjectStep start={start} modules={modules} chosen={chosen} onClose={onClose} onBack={() => setStep("modules")} send={send} />;
 }

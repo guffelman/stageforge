@@ -79,7 +79,7 @@ function MapProgress({share, waiting, failed, missing, problem}: MapTiles) {
   return (
     <>
       {share < 1 ? <span>{percentOf(share)}</span> : waiting > 0 && <span className="quiet">Drawing</span>}
-      {failed > 0 && <span className="quiet">{`${countOf(failed, "square")} could not be drawn`}</span>}
+      {failed > 0 && <span className="quiet map-problem" {...tipProps(problem)}>{`${countOf(failed, "square")} could not be drawn`}</span>}
       {missing > 0 && <span className="quiet map-problem" {...tipProps(problem)}>{`${countOf(missing, "model")} could not be read`}</span>}
       <Tip tip={tip} />
     </>

@@ -98,6 +98,7 @@ private:
     [[nodiscard]] bool isSurveyDue() const;
     [[nodiscard]] bool isViewWaiting() const;
     [[nodiscard]] std::string fileOf(const MapTile& tile, std::uint64_t edits) const;
+    [[nodiscard]] std::string draftOf(const Names& names) const;
     void name(const MapTile& tile, Record& record);
     void refresh();
     bool add(const MapTile& tile);
@@ -120,11 +121,15 @@ private:
     [[nodiscard]] bool isOpen(const MapTile& tile) const;
     [[nodiscard]] const Record* find(const MapTile& tile) const;
     void cast();
+    void stall(std::string problem);
     void join(const MapTile& tile);
     void joinStock(const MapTile& tile);
     void paint(const MapTile& tile);
     void finish(const MapTile& tile, const std::string& asked, const std::string& made, State state,
-                std::shared_ptr<MapPainting> unfinished = nullptr);
+                bool isDraft, std::shared_ptr<MapPainting> unfinished = nullptr);
+    [[nodiscard]] bool isStuck(const MapTile& tile) const {
+        return isStalled_ && tile.level <= kBaseLevel;
+    }
     void tell();
 
     IErrands& errands_;
@@ -136,6 +141,8 @@ private:
     MapSupplies supplies_;
     std::shared_ptr<MapCasting> casting_;
     bool isCast_ = false;
+    bool isStalled_ = false;
+    std::string problem_;
     bool hasSea_ = false;
     MapStock stock_;
     std::optional<std::size_t> surveyedFor_;
@@ -145,6 +152,7 @@ private:
     std::vector<MapTile> asked_;
     std::size_t onScreen_ = 0;
     std::map<MapTile, Record> records_;
+    std::set<std::string> drafts_;
     std::size_t running_ = 0;
     bool hasNews_ = false;
     MapClock::time_point told_;

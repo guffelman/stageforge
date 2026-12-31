@@ -69,15 +69,16 @@ std::uintmax_t keptBytes(const fs::path& folder) {
     return total;
 }
 
-void dropOldest(const fs::path& folder, std::size_t limit) {
+bool dropOldest(const fs::path& folder, std::size_t limit) {
     std::vector<Kept> files = filesIn(folder);
     std::uintmax_t total = keptBytes(folder);
     for (const Kept& file : files) {
         total += file.size;
     }
     if (total <= limit) {
-        return;
+        return false;
     }
+    bool isLess = false;
     std::ranges::sort(files, {}, &Kept::used);
     const auto wanted = static_cast<std::uintmax_t>(static_cast<double>(limit) * kKeptShare);
     for (const Kept& file : files) {
@@ -87,8 +88,10 @@ void dropOldest(const fs::path& folder, std::size_t limit) {
         std::error_code gone;
         if (fs::remove(file.path, gone)) {
             total -= file.size;
+            isLess = true;
         }
     }
+    return isLess;
 }
 
 }  // namespace
@@ -121,9 +124,14 @@ void PictureShelf::close() {
 
 void PictureShelf::tidy() {
     made_ = 0;
-    errands_.later([folder = folder_, limit = limit_](const stagekit::IWorlds&) -> Finish {
-        dropOldest(folder, limit);
-        return {};
+    errands_.later([this, folder = folder_, limit = limit_](const stagekit::IWorlds&) -> Finish {
+        if (!dropOldest(folder, limit)) {
+            return {};
+        }
+        return [this] {
+            ++evictions_;
+            ++revision_;
+        };
     });
 }
 
@@ -211,8 +219,12 @@ PictureShelf::State savePicture(const fs::path& path,
 
 PictureShelf::State PictureShelf::state(const std::string& file) {
     State& state = states_[file];
-    if (state == State::None && fs::is_regular_file(folder_ / file)) {
-        state = State::Ready;
+    if (state == State::None || state == State::Ready) {
+        std::error_code problem;
+        state = fs::is_regular_file(folder_ / file, problem) ? State::Ready : State::None;
+        if (state == State::None) {
+            used_.erase(file);
+        }
     }
     return state;
 }

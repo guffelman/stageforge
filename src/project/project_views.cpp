@@ -1,10 +1,12 @@
 #include "project/project_views.hpp"
 
 #include <format>
+#include <iostream>
 #include <utility>
 
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -50,7 +52,7 @@ void ProjectViews::read() {
     if (!std::filesystem::exists(file_)) {
         return;
     }
-    const json in = json::parse(stagekit::readText(file_));
+    const json in = stagekit::parseJson(stagekit::readText(file_));
     if (in.at("version") != kVersion) {
         stagekit::fail("it was saved by another version of stageforge");
     }
@@ -66,8 +68,8 @@ void ProjectViews::keep(const std::string& stage, const StageView& view) {
     stage_ = stage;
 }
 
-void ProjectViews::write() const {
-    if (!problem_.empty()) {
+void ProjectViews::write() {
+    if (!problem_.empty() || !canWrite_) {
         return;
     }
     json stages = json::object();
@@ -76,7 +78,12 @@ void ProjectViews::write() const {
     }
     const json out{
         {"version", kVersion}, {"stage", stage_}, {"tab", tab_}, {"stages", std::move(stages)}};
-    stagekit::replaceText(file_, out.dump(2) + "\n");
+    try {
+        stagekit::replaceText(file_, out.dump(2) + "\n");
+    } catch (const std::exception& error) {
+        canWrite_ = false;
+        std::cerr << "your last view is not kept: " << error.what() << '\n';
+    }
 }
 
 const StageView* ProjectViews::find(const std::string& stage) const {

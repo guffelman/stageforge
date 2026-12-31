@@ -6,6 +6,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <system_error>
 #include <utility>
 
 #include "assets/layer_pictures.hpp"
@@ -22,6 +23,8 @@
 
 namespace stageforge {
 namespace {
+
+namespace fs = std::filesystem;
 
 constexpr float kAimStep = 5;
 constexpr float kAhead = 40;
@@ -120,18 +123,43 @@ void dropExtraDirt(stagekit::ModelAsset& asset) {
     }
 }
 
+fs::path oldOf(fs::path folder) { return folder += ".old"; }
+
+void swapIn(const fs::path& draft, const fs::path& folder) {
+    const fs::path old = oldOf(folder);
+    const bool hadFiles = fs::exists(folder);
+    if (hadFiles) {
+        fs::remove_all(old);
+        fs::rename(folder, old);
+    }
+    std::error_code problem;
+    fs::rename(draft, folder, problem);
+    if (problem) {
+        std::error_code lost;
+        if (hadFiles) {
+            fs::rename(old, folder, lost);
+        }
+        stagekit::fail("the new files could not be moved to {}: {}{}", folder.string(),
+                       problem.message(),
+                       lost ? ". The files from before are in " + old.string() : std::string());
+    }
+    fs::remove_all(old, problem);
+}
+
 void writeMap(const stagekit::IWorlds& worlds, const std::string& place,
-              const stagekit::PlaceEdits& edits, const std::filesystem::path& folder) {
-    const std::filesystem::path draft = folder.string() + ".draft";
-    std::filesystem::remove_all(draft);
-    if (!edits.empty()) {
-        std::filesystem::create_directories(draft);
-        worlds.write(place, edits, draft);
+              const stagekit::PlaceEdits& edits, const fs::path& folder) {
+    if (edits.empty()) {
+        fs::remove_all(folder);
+        fs::remove_all(oldOf(folder));
+        return;
     }
-    std::filesystem::remove_all(folder);
-    if (!edits.empty()) {
-        std::filesystem::rename(draft, folder);
+    fs::create_directories(folder.parent_path());
+    const stagekit::TemporaryFolder draft(folder.parent_path());
+    worlds.write(place, edits, draft.path());
+    if (!fs::is_directory(draft.path())) {
+        stagekit::fail("the plugin left no files for {}", folder.filename().string());
     }
+    swapIn(draft.path(), folder);
 }
 
 }  // namespace
@@ -158,7 +186,6 @@ void WorldLoader::use(const stagekit::IGame& game) {
         game_ = game.id();
         ++listing_;
         lists_.clear();
-        writeProblem_.clear();
         lists_.emplace_back(PlaceList{});
         if (worlds_ == nullptr) {
             return;
@@ -238,6 +265,7 @@ void WorldLoader::close() {
     lostPictures_ = {};
     partialModels_ = {};
     lostPlants_ = {};
+    lostRegions_ = {};
     events_.clear();
     queued_ = 0;
     place_.reset();
@@ -298,9 +326,22 @@ void WorldLoader::sort() {
 }
 
 void WorldLoader::write(const PlaceName& name, const stagekit::PlaceEdits& edits,
-                        const std::filesystem::path& folder) const {
+                        const std::filesystem::path& folder) {
     requireGame(name);
-    writeMap(*worlds_, name.place, edits, folder);
+    writeNow(*worlds_, name.place, edits, folder);
+}
+
+void WorldLoader::writeNow(const stagekit::IWorlds& worlds, const std::string& place,
+                           const stagekit::PlaceEdits& edits, const std::filesystem::path& folder) {
+    try {
+        writeMap(worlds, place, edits, folder);
+    } catch (const std::exception& error) {
+        const std::scoped_lock lock(mutex_);
+        writeProblems_.insert_or_assign(folder, error.what());
+        throw;
+    }
+    const std::scoped_lock lock(mutex_);
+    writeProblems_.erase(folder);
 }
 
 void WorldLoader::writeLater(const PlaceName& name, stagekit::PlaceEdits edits,
@@ -311,12 +352,9 @@ void WorldLoader::writeLater(const PlaceName& name, stagekit::PlaceEdits edits,
         writes_.push_back([this, worlds = worlds_, place = name.place, edits = std::move(edits),
                            folder = std::move(folder)] {
             try {
-                writeMap(*worlds, place, edits, folder);
-                const std::scoped_lock lock(mutex_);
-                writeProblem_.clear();
+                writeNow(*worlds, place, edits, folder);
             } catch (const std::exception& error) {
                 const std::scoped_lock lock(mutex_);
-                writeProblem_ = error.what();
                 lists_.emplace_back(LoadFailed{
                     std::format("your changes are safe in the project, but the game's files "
                                 "could not be written: {}",
@@ -332,9 +370,10 @@ void WorldLoader::finishWrites() {
     written_.wait(lock, [&] { return writes_.empty() && writers_ == 0; });
 }
 
-std::string WorldLoader::writeProblem() {
+std::string WorldLoader::writeProblem(const std::filesystem::path& folder) {
     const std::scoped_lock lock(mutex_);
-    return writeProblem_;
+    const auto found = writeProblems_.find(folder);
+    return found != writeProblems_.end() ? found->second : std::string();
 }
 
 bool WorldLoader::writing() {
@@ -630,6 +669,7 @@ void WorldLoader::reportFailures() {
                         count, first)});
     }
     report(lostPlants_, "patches of plants");
+    report(lostRegions_, "parts of the world");
 }
 
 std::shared_ptr<const WorldInfo> WorldLoader::infoOf(const stagekit::IWorlds& worlds) {
@@ -718,17 +758,21 @@ void WorldLoader::readRegion(const stagekit::IWorlds& worlds, const OpenPlace& p
                              RegionId region, unsigned request) {
     const std::string& id = place.world->regions.at(region).id;
     std::shared_ptr<const RegionBlock> block;
+    std::string problem;
     try {
         block = buildBlock(region, worlds.read(id), place);
     } catch (const std::exception& error) {
-        stagekit::Place empty;
-        empty.problems.push_back(std::format("region {} could not be read: {}", id, error.what()));
-        block = buildBlock(region, std::move(empty), place);
+        problem = std::format("region {} could not be read: {}", id, error.what());
+        block = std::make_shared<const RegionBlock>(RegionBlock{.region = region, .isRead = false});
     }
     const std::scoped_lock lock(mutex_);
-    if (request == request_) {
-        queue(RegionRead{std::move(block)});
+    if (request != request_) {
+        return;
     }
+    if (!block->isRead && lostRegions_.count++ == 0) {
+        lostRegions_.first = problem;
+    }
+    queue(RegionRead{std::move(block)});
 }
 
 void WorldLoader::readScatter(const stagekit::IWorlds& worlds, const OpenPlace& place,

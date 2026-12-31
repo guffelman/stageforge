@@ -2,6 +2,7 @@
 
 #include "editor/project_module.hpp"
 #include "scene/level.hpp"
+#include "stagekit/utility/error.hpp"
 
 #include <array>
 #include <iostream>
@@ -18,7 +19,7 @@ namespace {
 constexpr std::array<std::string_view, 5> kModuleStates{"ready", "missing", "needsConsent",
                                                         "needsRestart", "failed"};
 
-json modulesList(const Modules& modules) {
+json modulesList(const Modules& modules, const Playtest& playtest) {
     json out = json::array();
     for (const Module& module : modules.list()) {
         out.push_back({{"id", module.id},
@@ -27,7 +28,9 @@ json modulesList(const Modules& modules) {
                        {"about", module.about},
                        {"version", module.version},
                        {"state", kModuleStates[static_cast<std::size_t>(module.state)]},
-                       {"reason", module.reason}});
+                       {"reason", module.reason},
+                       {"disc", playtest.hasGame(module.id) &&
+                                    playtest.game(module.id).worlds() == nullptr}});
     }
     return out;
 }
@@ -35,7 +38,10 @@ json modulesList(const Modules& modules) {
 }  // namespace
 
 void Session::use(level::Project project, const std::string& module) {
-    editor_.openProject(std::move(project));
+    const fs::path root = project.root();
+    const auto before = lock_.held();
+    lock_.open(root, [&] { editor_.openProject(std::move(project)); });
+    editor_.document().afterWork([before] {});
     playtest_.setProject(editor_.document().project().playFolder());
     if (playtest_.chosenGame().id() != module) {
         playtest_.chooseGame(module);
@@ -48,11 +54,60 @@ void Session::use(level::Project project, const std::string& module) {
     restoresTab_ = true;
     feed_.setLoading(false);
     tellProblems();
-    if (editor_.openLast()) {
+    if (openLast()) {
         feed_.setLoading(true);
     } else {
         feed_.place("game/stages");
     }
+}
+
+bool Session::openLast() {
+    try {
+        return editor_.openLast();
+    } catch (const std::exception& error) {
+        feed_.say(error.what(), true);
+        return false;
+    }
+}
+
+void Session::useDisc(const fs::path& disc) {
+    if (std::exchange(readsDisc_, true)) {
+        stagekit::fail("wait until the other disc is read");
+    }
+    const fs::path chosen = fs::absolute(disc);
+    feed_.say("Reading your game disc");
+    editor_.useDisc(chosen,
+                    [this, chosen, openings = editor_.openings()](const std::string& problem) {
+                        readsDisc_ = false;
+                        noteDisc(problem);
+                        if (!problem.empty()) {
+                            stagekit::fail("{}", problem);
+                        }
+                        finishDisc(chosen, openings);
+                    });
+}
+
+void Session::finishDisc(const fs::path& disc, unsigned openings) {
+    editor_.document().useNewDisc();
+    const bool isUntouched = openings == editor_.openings();
+    if (editor_.document().isOpen() ? editor_.openAgain() : isUntouched && !asking_ && openLast()) {
+        feed_.setLoading(true);
+    }
+    playtest_.setDisc(disc);
+    feed_.say("Your game disc is ready");
+}
+
+bool Session::needsDisc() const {
+    const bool cannotOpen = !editor_.document().isOpen() && !editor_.hasDisc();
+    return playtest_.needsDisc() || (playtest_.usesDisc() && cannotOpen);
+}
+
+json Session::disc() const {
+    return {{"type", "disc"},
+            {"there", editor_.hasDisc()},
+            {"path", playtest_.disc().string()},
+            {"problem", discProblem_},
+            {"reading", readsDisc_}};
 }
 
 void Session::useGame(const std::string& id) {
@@ -111,9 +166,18 @@ void Session::allowPlugin(const std::string& plugin) {
 }
 
 void Session::copyProject(const fs::path& path) {
-    editor_.keepView();
     const std::string module = playtest_.chosenGame().id();
-    use(editor_.document().project().copyTo(path), module);
+    if (!fs::exists(editor_.document().project().root())) {
+        createProject(path, module);
+        return;
+    }
+    const Document& document = editor_.document();
+    const bool hasMod = document.needsBuild() || fs::exists(document.modFolder());
+    editor_.keepView();
+    use(document.project().copyTo(path), module);
+    if (hasMod) {
+        editor_.document().noteOutdated();
+    }
     editor_.document().setGame(module);
 }
 
@@ -133,7 +197,8 @@ void Session::leaveOut() {
 }
 
 void Session::save() {
-    if (!editor_.document().isOpen() && !editor_.document().unsaved()) {
+    if (!editor_.document().isOpen() && !editor_.document().unsaved() &&
+        !editor_.document().needsBuild()) {
         feed_.say("There is nothing to save yet");
         return;
     }
@@ -146,10 +211,22 @@ void Session::save() {
     noteRecent();
     const Document& document = editor_.document();
     const fs::path made = document.place() != nullptr ? document.mapFolder() : document.modFolder();
-    feed_.say("Saved, your changes are in " + made.string());
+    feed_.say(document.isWriting()
+                  ? "Saved. The game's files are still being written to " + made.string()
+                  : "Saved, your changes are in " + made.string());
+}
+
+void Session::requireBuilt() {
+    editor_.document().finishWrites();
+    if (editor_.document().needsBuild()) {
+        stagekit::fail(
+            "The last save did not finish, so there is nothing whole to export. Save "
+            "again first");
+    }
 }
 
 void Session::exportMod(const fs::path& file) {
+    requireBuilt();
     const stagekit::IGame& game = playtest_.chosenGame();
     const stagekit::IModBuilder& builder = stagekit::required(game.mods(), game);
     const std::string type = "." + builder.modFileType();
@@ -168,10 +245,14 @@ void Session::quit(const json& in) {
     }
 }
 
-bool Session::mayLeave(const json& in) {
-    if (!editor_.document().unsaved()) {
-        return true;
-    }
+bool Session::mayLeave(const json& in) { return !editor_.document().unsaved() || isSettled(in); }
+
+bool Session::mayExport(const json& in) {
+    const Document& document = editor_.document();
+    return (!document.unsaved() && !document.needsBuild()) || isSettled(in);
+}
+
+bool Session::isSettled(const json& in) {
     const auto wanted = in.find("save");
     if (wanted == in.end()) {
         feed_.confirm(in, "unsaved");
@@ -223,7 +304,7 @@ void Session::lookAgain() {
     }
     editor_.document().useGame(game);
     feed_.say("The files of " + game.title() + " are here again");
-    if (!asking_ && editor_.scene().stage().empty() && editor_.openLast()) {
+    if (!asking_ && editor_.scene().stage().empty() && openLast()) {
         feed_.setLoading(true);
     }
 }
@@ -256,7 +337,9 @@ void Session::showStart(StartStep step) const {
     feed_.send(out);
 }
 
-json Session::modules() const { return {{"type", "modules"}, {"modules", modulesList(modules_)}}; }
+json Session::modules() const {
+    return {{"type", "modules"}, {"modules", modulesList(modules_, playtest_)}};
+}
 
 void Session::closeStart() {
     if (!asking_) {
@@ -269,7 +352,9 @@ void Session::start() {
     stage_.clear();
     feed_.start();
     if (asking_) {
-        showStart(StartStep::Modules);
+        modules_.read();
+        const bool hasOneGame = !asked_ && modules_.list().size() == 1;
+        showStart(hasOneGame ? StartStep::Projects : StartStep::Modules);
     }
 }
 

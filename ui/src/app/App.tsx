@@ -81,7 +81,7 @@ export default function App() {
       <div className="filler" />
       <Workspace whole={whole} send={send} />
       {low !== undefined && (
-        <Dock tabs={DRAWER.flatMap((key) => panels.get(key) ?? [])} active={low.key} onPick={turnDrawer} style={{height: DRAWER_HEIGHT, marginLeft: RAIL}}>
+        <Dock tabs={DRAWER.flatMap((key) => panels.get(key) ?? [])} active={low.key} onPick={turnDrawer} onClose={() => turnDrawer(low.key)} style={{height: DRAWER_HEIGHT, marginLeft: RAIL}}>
           <low.Panel width={width - RAIL} height={DRAWER_HEIGHT - TAB_HEIGHT} send={send} />
         </Dock>
       )}

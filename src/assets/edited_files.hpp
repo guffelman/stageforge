@@ -5,6 +5,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -19,17 +20,29 @@ struct EditedFile {
     std::optional<stagekit::Bytes> data;
 };
 
+struct EditsMade {
+    unsigned request = 0;
+};
+
+struct EditedFilesMade {
+    std::vector<EditedFile> files;
+    std::optional<EditsMade> made;
+};
+
 class EditedFiles {
 public:
     using Report = std::function<void(const std::string&)>;
 
-    void set(std::filesystem::path root, ModelEdits edits);
-    [[nodiscard]] std::vector<EditedFile> apply(stagekit::GameData& game, const Report& report);
+    void set(std::filesystem::path root, ModelEdits edits, unsigned request);
+    void startAgain();
+    [[nodiscard]] EditedFilesMade apply(stagekit::GameData& game, const Report& report);
 
 private:
     struct Wanted {
         std::filesystem::path root;
         ModelEdits edits;
+        std::set<GameFile> dropped;
+        unsigned request = 0;
     };
     struct Applied {
         ModelEdit edit;
@@ -41,8 +54,10 @@ private:
 
     std::mutex mutex_;
     std::optional<Wanted> wanted_;
+    std::set<GameFile> asked_;
     std::filesystem::path root_;
     std::map<GameFile, Applied> applied_;
+    unsigned request_ = 0;
 };
 
 [[nodiscard]] std::vector<stagekit::FileTime> fileTimes(const std::filesystem::path& root,

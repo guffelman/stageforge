@@ -8,6 +8,7 @@
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -15,6 +16,21 @@ namespace {
 using nlohmann::json;
 
 json toJson(const stagekit::Vec3& value) { return {value.x, value.y, value.z}; }
+
+void readColor(const json& in, stagekit::PlacedObject& out) {
+    if (const auto row = in.find("paletteRow"); row != in.end()) {
+        out.paletteRow = stagekit::checkedNumber<std::uint16_t>(*row);
+    }
+    if (const auto color = in.find("ownColor"); color != in.end()) {
+        auto& [red, green, blue] = out.ownColor.emplace();
+        red = stagekit::checkedNumber<float>(color->at(0));
+        green = stagekit::checkedNumber<float>(color->at(1));
+        blue = stagekit::checkedNumber<float>(color->at(2));
+    }
+    if (const auto strength = in.find("ownColorStrength"); strength != in.end()) {
+        out.ownColorStrength = stagekit::checkedNumber<float>(*strength);
+    }
+}
 
 stagekit::PlacedObject readObject(const json& in) {
     stagekit::PlacedObject out{.id = in.value("id", std::string()),
@@ -30,6 +46,7 @@ stagekit::PlacedObject readObject(const json& in) {
     for (std::size_t part = 0; part < out.turn.size(); ++part) {
         out.turn[part] = stagekit::checkedNumber<float>(in.at("turn").at(part));
     }
+    readColor(in, out);
     for (const json& fact : in.at("facts")) {
         out.facts.emplace_back(fact.at(0).get<std::string>(), fact.at(1).get<std::string>());
     }
@@ -63,6 +80,16 @@ json toJson(const stagekit::PlacedObject& object) {
     if (!object.parent.empty()) {
         out["parent"] = object.parent;
     }
+    if (object.paletteRow) {
+        out["paletteRow"] = *object.paletteRow;
+    }
+    if (object.ownColor) {
+        const auto& [red, green, blue] = *object.ownColor;
+        out["ownColor"] = {red, green, blue};
+    }
+    if (object.ownColorStrength != stagekit::PlacedObject().ownColorStrength) {
+        out["ownColorStrength"] = object.ownColorStrength;
+    }
     return out;
 }
 
@@ -78,7 +105,7 @@ json toJson(const std::vector<stagekit::PlacedObject>& objects) {
 
 SavedPlace readPlaceFile(const std::filesystem::path& file) {
     try {
-        const json in = json::parse(stagekit::readText(file));
+        const json in = stagekit::parseJson(stagekit::readText(file));
         return {{.added = readObjects(in, "added"),
                  .changed = readObjects(in, "changed"),
                  .removed = readObjects(in, "removed")},

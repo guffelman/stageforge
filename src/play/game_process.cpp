@@ -54,8 +54,11 @@ void GameProcess::update() {
             process_.reset();
             setState(State::Stopped);
             if (*code != 0 && !crashed_) {
-                addProblem(std::format("The game stopped by itself with code {}, its log is {}",
-                                       *code, log_.string()));
+                addProblem(std::format("The game stopped by itself, with code {}", *code));
+                lines_.push_back(
+                    {.level = stagekit::LogLine::Level::Error,
+                     .text = std::format("The game stopped by itself with code {}, its log is {}",
+                                         *code, log_.string())});
             }
         }
     }

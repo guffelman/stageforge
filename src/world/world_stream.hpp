@@ -51,6 +51,7 @@ public:
     struct Progress {
         std::size_t regions = 0;
         std::size_t wanted = 0;
+        std::size_t unread = 0;
         std::size_t models = 0;
         std::size_t regionBytes = 0;
         std::size_t modelBytes = 0;

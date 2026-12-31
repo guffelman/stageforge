@@ -16,6 +16,7 @@
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -105,7 +106,7 @@ void PluginTools::run(const std::string& plugin, const std::string& tool, const 
     shown["plugins"] = pluginNames(document_.plugins().list());
     shown["items"] = document_.items().held();
     const json arguments = json::array({values, std::move(shown)});
-    const json answer = json::parse(
+    const json answer = stagekit::parseJson(
         stagekit::runTool(script, arguments.dump(), document_.files().extensions().reader()));
 
     std::vector<Object> objects;

@@ -9,6 +9,7 @@
 #include "play/play_settings.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 
@@ -60,14 +61,30 @@ void Playtest::setProject(const fs::path& folder) {
     ++revision_;
 }
 
+void Playtest::readChoices() {
+    const fs::path file = paths_.data / kPlaySettings;
+    programs_.clear();
+    disc_.clear();
+    if (!fs::is_regular_file(file)) {
+        return;
+    }
+    try {
+        const json in = stagekit::parseJson(stagekit::readText(file));
+        disc_ = in.value("disc", std::string());
+        programs_ = in.at("programs").get<std::map<std::string, std::string>>();
+    } catch (const std::exception& error) {
+        std::cerr << file.string() << ": " << error.what() << '\n';
+    }
+}
+
 void Playtest::readSettings() {
+    readChoices();
     const fs::path own = project_ / kPlaySettings;
     const fs::path file = fs::is_regular_file(own) ? own : paths_.data / kPlaySettings;
     const stagekit::IGame* before = chosen_;
     try {
         read(file);
     } catch (const std::exception& error) {
-        programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
     }
     if (chosen_ != before) {
@@ -109,6 +126,7 @@ void Playtest::chooseGame(const std::string& id) {
     wanted_ = id;
     readGame();
     ++revision_;
+    writeChoice([&](json& choices) { choices["framework"] = id; });
     write();
 }
 
@@ -156,12 +174,27 @@ void Playtest::setRestartOnChange(bool on) {
 }
 
 void Playtest::setProgram(const fs::path& chosen) {
-    programs_[chosen_->id()] =
+    const std::string found =
         stagekit::required(chosen_->launcher(), *chosen_).findProgram(chosen).string();
+    programs_[chosen_->id()] = found;
     paths_.program.clear();
     readGame();
     ++revision_;
-    write();
+    writeChoice([&](json& choices) { choices["programs"][chosen_->id()] = found; });
+}
+
+void Playtest::setDisc(const fs::path& chosen) {
+    disc_ = chosen;
+    paths_.disc.clear();
+    ++revision_;
+    writeChoice([&](json& choices) { choices["disc"] = chosen.string(); });
+}
+
+bool Playtest::needsDisc() const {
+    if (!usesDisc()) {
+        return false;
+    }
+    return disc().empty() ? !fs::is_directory(gameFiles()) : !fs::exists(disc());
 }
 
 void Playtest::start(const stagekit::IMod& mod, const std::string& stage, const StartPoint& from,
@@ -184,7 +217,7 @@ void Playtest::launch(const stagekit::IMod& mod, stagekit::StartPlace place,
                            .otherMods = otherMods_.inUse(),
                            .start = std::move(place),
                            .program = program,
-                           .disc = paths_.disc,
+                           .disc = disc(),
                            .home = home(),
                            .gameFiles = gameFiles(),
                            .projectFiles = changedMaps_,
@@ -336,8 +369,9 @@ void Playtest::refresh(const stagekit::IMod& mod) {
         return;
     }
     const bool newTextures = changeTo(mod).textures;
-    held_ = watched(mod);
-    stagekit::required(chosen_->launcher(), *chosen_).refresh(*held_, home());
+    std::shared_ptr<const stagekit::IMod> next = watched(mod);
+    stagekit::required(chosen_->launcher(), *chosen_).refresh(*next, home());
+    held_ = std::move(next);
     if (newTextures) {
         link_.reloadTextures();
     }
@@ -353,8 +387,7 @@ void Playtest::read(const fs::path& file) {
     if (!fs::is_regular_file(file)) {
         return;
     }
-    const json in = json::parse(stagekit::readText(file));
-    programs_ = in.at("programs").get<std::map<std::string, std::string>>();
+    const json in = stagekit::parseJson(stagekit::readText(file));
     const auto found =
         std::ranges::find(games_, in.at("framework").get<std::string>(), &stagekit::IGame::id);
     wanted_ = in.at("framework").get<std::string>();
@@ -368,9 +401,22 @@ void Playtest::read(const fs::path& file) {
     otherMods_.set(std::move(mods), in.value("restartOnChange", false));
 }
 
+void Playtest::writeChoice(const std::function<void(json& choices)>& change) const {
+    const fs::path file = paths_.data / kPlaySettings;
+    json choices{{"framework", wanted_}, {"programs", programs_}, {"disc", disc_.string()}};
+    if (fs::is_regular_file(file)) {
+        try {
+            choices.update(stagekit::parseJson(stagekit::readText(file)));
+        } catch (const std::exception& error) {
+            std::cerr << file.string() << ": " << error.what() << '\n';
+        }
+    }
+    change(choices);
+    writeSettings(paths_.data, choices);
+}
+
 void Playtest::write() const {
-    json out{{"framework", wanted_}, {"programs", programs_}};
-    writeSettings(paths_.data, out);
+    json out{{"framework", wanted_}};
     out["mods"] = out["modsOff"] = json::array();
     for (const auto& [folder, on] : otherMods_.list()) {
         out[on ? "mods" : "modsOff"].push_back(folder.string());

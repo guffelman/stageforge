@@ -61,6 +61,9 @@ struct Batch {
     std::size_t count = 0;
     std::size_t material = 0;
     std::size_t shape = 0;
+    std::size_t joint = 0;
+    std::size_t turn = 0;
+    bool isDrawnLate = false;
     std::array<TextureRef, stagekit::kTextureSlots> textures{};
     RenderState state;
     bool translucent = false;

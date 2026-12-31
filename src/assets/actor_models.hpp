@@ -80,17 +80,24 @@ struct ActorData {
         float seconds, const Wind& wind = {}) const;
     [[nodiscard]] std::vector<std::vector<stagekit::Matrix>> skinMatrices(
         std::span<const stagekit::Matrix> joints) const;
+    [[nodiscard]] std::vector<std::vector<stagekit::Vec3>> jointPoints(float seconds) const;
+    [[nodiscard]] std::vector<std::vector<stagekit::Vec3>> jointPoints(
+        std::span<const stagekit::Matrix> joints) const;
     [[nodiscard]] bool fits(std::span<const stagekit::Matrix> joints) const {
         return !joints.empty() && !bodies.empty() &&
                joints.size() == bodies.front().skeleton.joints.size();
     }
     [[nodiscard]] bool animated() const { return animation || plant; }
+
+private:
+    [[nodiscard]] std::vector<stagekit::Matrix> joints(float seconds) const;
 };
 
 [[nodiscard]] GameFile resolveFile(const std::string& name, const std::string& archive,
                                    const std::string& stage);
 inline constexpr const char* kAssetKey = "asset";
 
+[[nodiscard]] ActorData actorOf(const std::string& key, const stagekit::Model& model);
 [[nodiscard]] ActorData loadAsset(stagekit::GameData& game, const GameFile& file);
 [[nodiscard]] std::string creatureKey(const std::filesystem::path& file);
 [[nodiscard]] ActorData loadCreature(const std::string& key, const stagekit::Creature& creature);

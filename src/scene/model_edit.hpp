@@ -8,6 +8,7 @@
 
 #include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
+#include "scene/model_paint.hpp"
 #include "stagekit/formats/material_look.hpp"
 
 namespace stageforge {
@@ -28,9 +29,10 @@ struct ModelEdit {
     std::string source;
     std::map<std::string, std::string> pictures;
     std::map<std::string, MaterialEdit> materials;
+    SharedPaint paint;
 
     [[nodiscard]] bool empty() const {
-        return source.empty() && pictures.empty() && materials.empty();
+        return source.empty() && pictures.empty() && materials.empty() && paint == nullptr;
     }
     bool operator==(const ModelEdit&) const = default;
 };

@@ -34,6 +34,11 @@ function useShownAreas() {
   };
 }
 
+export function useShowsView() {
+  const shownIn = useShownAreas();
+  return AREAS.some((area) => shownIn(area).shown === "view");
+}
+
 function useViewport(box: Box | undefined, send: Send) {
   const {x, y, width, height} = box ?? NOWHERE;
   useEffect(() => send({type: "viewport", x, y, width, height}), [send, x, y, width, height]);

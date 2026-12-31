@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 
 import Icon, {COLORS} from "../controls/Icon";
 import type {PanelProps} from "../controls/panel";
@@ -65,17 +65,26 @@ function Version({version, isFirst, send}: {version: KeptVersion; isFirst: boole
 }
 
 export default function VersionsPanel({height, send}: PanelProps) {
-  const {folder} = useLatest("project");
+  const {folder, saved} = useLatest("project");
   const {unsaved, scriptUnsaved} = useLatest("state");
   const {versions, now} = useLatest("versions");
   const [title, setTitle] = useState("");
-  useEffect(() => send({type: "showVersions"}), [folder, unsaved, scriptUnsaved]);
+  const answer = useLatest("versionKept");
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (answer.kept && title.trim() === sent.current) setTitle("");
+    sent.current = null;
+  }, [answer]);
+  useEffect(() => send({type: "showVersions"}), [folder, saved, unsaved, scriptUnsaved]);
   const changes = changesIn(now);
   const keep = () => {
-    if (title.trim() === "") return;
-    send({type: "keepVersion", title: title.trim()});
-    setTitle("");
+    if (!saved || title.trim() === "" || sent.current !== null) return;
+    sent.current = title.trim();
+    send({type: "keepVersion", title: sent.current});
   };
+  const first = saved
+    ? "A version keeps the whole mod as it is now: everything you made and every setting. You can always go back to it"
+    : "Save your mod first, then you can keep versions of it";
   const waiting = changes.length === 0 ? "Nothing changed since the last version" : `${count(changes.length)} changed since the last version: ${changeWords(changes)}`;
   return (
     <div className="versions-panel" style={{height}}>
@@ -83,15 +92,16 @@ export default function VersionsPanel({height, send}: PanelProps) {
         <input
           className="input"
           value={title}
+          disabled={!saved}
           placeholder="What did you just get working?"
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") keep();
           }}
         />
-        <button className="action primary" disabled={title.trim() === ""} onClick={keep}>Keep this version</button>
+        <button className="action primary" disabled={!saved || title.trim() === ""} onClick={keep}>Keep this version</button>
       </div>
-      <span className="note">{versions.length === 0 ? "A version keeps the whole mod as it is now: everything you made and every setting. You can always go back to it" : waiting}</span>
+      <span className="note">{versions.length === 0 ? first : waiting}</span>
       {versions.map((version, at) => <Version key={version.id} version={version} isFirst={at === versions.length - 1} send={send} />)}
     </div>
   );

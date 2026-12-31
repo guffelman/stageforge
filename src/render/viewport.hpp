@@ -12,6 +12,7 @@
 #include "assets/actor_models.hpp"
 #include "render/effect_layer.hpp"
 #include "render/frame.hpp"
+#include "render/game_order.hpp"
 #include "render/material_effects.hpp"
 #include "render/mesh.hpp"
 #include "render/picture_compose.hpp"
@@ -112,6 +113,7 @@ private:
         ActorData data;
         std::vector<Mesh> meshes;
         std::vector<std::vector<stagekit::Matrix>> pose;
+        std::vector<std::vector<stagekit::Vec3>> joints;
         std::optional<std::size_t> firstBody;
     };
     struct Draw {
@@ -124,6 +126,7 @@ private:
         bool actor = false;
         std::uint32_t firstInstance = 0;
         std::uint32_t instanceCount = 1;
+        bool isOrdered = false;
     };
 
     [[nodiscard]] stratus::PipelineHandle pipeline(const Batch& batch, std::uint32_t samples);
@@ -137,9 +140,10 @@ private:
     void updatePoses(const Frame& frame, const View& view);
     void buildDraws(const Frame& frame, const View& view, bool isSmall);
     void addSky(const Frame& frame, const View& view, std::vector<Instance>& instances);
-    void addRooms(const View& view);
+    void addRooms(const View& view, GameOrder& order);
     void addSolids(const View& view, std::vector<Instance>& instances);
-    [[nodiscard]] PropDraws addGroups(const View& view, std::vector<Instance>& instances);
+    [[nodiscard]] PropDraws addGroups(const View& view, std::vector<Instance>& instances,
+                                      GameOrder& order);
     [[nodiscard]] std::vector<PlantLot> plantLots(stratus::CommandList& commands,
                                                   const View& view) const;
     [[nodiscard]] Draw addBoxes(const Mesh& mesh, std::span<const Instance> boxes,
@@ -152,6 +156,9 @@ private:
     void bindTextures(stratus::CommandList& commands, const Mesh& mesh, const Batch& batch) const;
     void drawMesh(stratus::CommandList& commands, const Draw& draw, bool translucent,
                   std::uint32_t samples);
+    void drawBatch(stratus::CommandList& commands, const Draw& draw, const Batch& batch,
+                   std::uint32_t samples, std::uint32_t firstInstance, std::uint32_t instanceCount);
+    void drawLater(stratus::CommandList& commands, std::uint32_t samples);
     void beginPass(const Frame& frame, const View& view, const stratus::RenderPassDesc& pass);
     void drawOpen(const Frame& frame, const View& view);
     void drawScene(const Frame& frame, const View& view);
@@ -179,6 +186,7 @@ private:
     stratus::BufferSlice bones_;
     std::map<const LightState*, stratus::BufferSlice> lightSlices_;
     std::vector<std::uint32_t> bodyBones_;
+    std::vector<std::vector<stagekit::Vec3>> bodyJoints_;
     std::vector<std::size_t> groupBodies_;
     Targets targets_;
     Targets sharp_;
@@ -199,6 +207,7 @@ private:
     std::map<unsigned, RoomLight> lights_;
     RoomLight defaultLight_;
     std::vector<Draw> draws_;
+    std::vector<LaterDraw> later_;
     std::vector<Draw> backdrop_;
     std::optional<Draw> markers_;
     Draw handles_;

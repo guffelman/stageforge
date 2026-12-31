@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <utility>
 
 #include "render/glass_order.hpp"
 #include "render/pipeline.hpp"
@@ -290,15 +291,18 @@ void Viewport::updatePoses(const Frame& frame, const View& view) {
         actor.firstBody.reset();
     }
     bodyBones_.clear();
+    bodyJoints_.clear();
     groupBodies_.clear();
     const Wind& wind = mainLight(view).wind;
     std::vector<stagekit::Matrix> bones;
-    const auto addPose = [&](const std::vector<std::vector<stagekit::Matrix>>& pose) {
+    const auto addPose = [&](const std::vector<std::vector<stagekit::Matrix>>& pose,
+                             const std::vector<std::vector<stagekit::Vec3>>& joints) {
         const std::size_t firstBody = bodyBones_.size();
         for (const auto& matrices : pose) {
             bodyBones_.push_back(static_cast<std::uint32_t>(bones.size()));
             bones.insert(bones.end(), matrices.begin(), matrices.end());
         }
+        bodyJoints_.insert(bodyJoints_.end(), joints.begin(), joints.end());
         return firstBody;
     };
     for (const InstanceGroup& group : view.groups) {
@@ -312,14 +316,16 @@ void Viewport::updatePoses(const Frame& frame, const View& view) {
         }
         Actor& actor = found->second;
         if (actor.data.fits(group.bones)) {
-            firstBody = addPose(actor.data.skinMatrices(group.bones));
+            firstBody =
+                addPose(actor.data.skinMatrices(group.bones), actor.data.jointPoints(group.bones));
             continue;
         }
         if (!actor.firstBody) {
             if (actor.pose.empty() || actor.data.animated()) {
                 actor.pose = actor.data.skinMatrices(view.seconds, wind);
+                actor.joints = actor.data.jointPoints(view.seconds);
             }
-            actor.firstBody = addPose(actor.pose);
+            actor.firstBody = addPose(actor.pose, actor.joints);
         }
         firstBody = *actor.firstBody;
     }
@@ -346,10 +352,12 @@ void Viewport::addSky(const Frame& frame, const View& view, std::vector<Instance
     }
 }
 
-void Viewport::addRooms(const View& view) {
+void Viewport::addRooms(const View& view, GameOrder& order) {
     for (const auto& [room, mesh] : rooms_) {
         if (view.rooms.contains(room)) {
-            draws_.push_back({.mesh = &mesh, .light = &roomLight(room).ground, .room = room});
+            order.addRoom(draws_.size(), mesh.batches(), kAllShapes, 1);
+            draws_.push_back(
+                {.mesh = &mesh, .light = &roomLight(room).ground, .room = room, .isOrdered = true});
         }
     }
 }
@@ -370,7 +378,8 @@ void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
     instances.push_back({.tint = {1, 1, 1, kSurfaceMode}});
 }
 
-PropDraws Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
+PropDraws Viewport::addGroups(const View& view, std::vector<Instance>& instances,
+                              GameOrder& order) {
     PropDraws out;
     GlassOrder glass(view.camera);
     for (std::size_t at = 0; at < view.groups.size(); ++at) {
@@ -395,15 +404,24 @@ PropDraws Viewport::addGroups(const View& view, std::vector<Instance>& instances
         instances.insert(instances.end(), group.instances.begin(), group.instances.end());
         const bool isActor = group.light != LightKind::Ground && group.light != LightKind::Baked;
         for (std::size_t index = 0; index < actor.meshes.size(); ++index) {
+            const std::vector<Batch>& batches = actor.meshes[index].batches();
+            const std::size_t body = groupBodies_[at] + index;
+            if (isActor) {
+                order.addActor(draws_.size(), batches, group.visibleShapes, bodyJoints_[body],
+                               group.instances);
+            } else {
+                order.addRoom(draws_.size(), batches, group.visibleShapes, count);
+            }
             draws_.push_back({.mesh = &actor.meshes[index],
                               .light = &groupLight(group),
                               .room = group.room,
-                              .firstBone = bodyBones_[groupBodies_[at] + index],
+                              .firstBone = bodyBones_[body],
                               .visibleShapes = group.visibleShapes,
                               .skinned = isActor,
                               .actor = isActor,
                               .firstInstance = first,
-                              .instanceCount = count});
+                              .instanceCount = count,
+                              .isOrdered = true});
         }
     }
     out.glass = glass.finish(instances);
@@ -454,8 +472,10 @@ void Viewport::buildDraws(const Frame& frame, const View& view, bool isSmall) {
     backdrop_.clear();
     std::vector<Instance> instances(1);
     addSky(frame, view, instances);
-    addRooms(view);
-    PropDraws props = addGroups(view, instances);
+    GameOrder order(view.camera);
+    addRooms(view, order);
+    PropDraws props = addGroups(view, instances, order);
+    later_ = order.finish();
     props.plants = plantLots(*frame.commands, view);
     addSolids(view, instances);
     if (!view.markers.empty()) {
@@ -539,23 +559,46 @@ void Viewport::drawMesh(stratus::CommandList& commands, const Draw& draw, bool t
             bind(commands, draw);
             bound = true;
         }
-        commands.setPipeline(pipeline(batch, samples));
-        bindTextures(commands, *draw.mesh, batch);
-        const DrawConstants constants{.material = static_cast<std::uint32_t>(batch.material),
-                                      .firstBone = draw.firstBone,
-                                      .skinned = draw.skinned ? 1U : 0U,
-                                      .ground = batch.ambient,
-                                      .actor = draw.actor ? 1U : 0U,
-                                      .seconds = seconds_,
-                                      .viewCorner = {area_.x, area_.y},
-                                      .viewSize = {area_.width, area_.height}};
-        commands.setConstants(std::as_bytes(std::span(&constants, 1)));
-        const auto count = static_cast<std::uint32_t>(batch.count);
-        const auto first = static_cast<std::uint32_t>(batch.first);
-        if (draw.mesh->triangles()) {
-            commands.drawIndexed(count, draw.instanceCount, first, 0, draw.firstInstance);
-        } else {
-            commands.draw(count, draw.instanceCount, first, draw.firstInstance);
+        drawBatch(commands, draw, batch, samples, draw.firstInstance, draw.instanceCount);
+    }
+}
+
+void Viewport::drawBatch(stratus::CommandList& commands, const Draw& draw, const Batch& batch,
+                         std::uint32_t samples, std::uint32_t firstInstance,
+                         std::uint32_t instanceCount) {
+    commands.setPipeline(pipeline(batch, samples));
+    bindTextures(commands, *draw.mesh, batch);
+    const DrawConstants constants{.material = static_cast<std::uint32_t>(batch.material),
+                                  .firstBone = draw.firstBone,
+                                  .skinned = draw.skinned ? 1U : 0U,
+                                  .ground = batch.ambient,
+                                  .actor = draw.actor ? 1U : 0U,
+                                  .seconds = seconds_,
+                                  .viewCorner = {area_.x, area_.y},
+                                  .viewSize = {area_.width, area_.height}};
+    commands.setConstants(std::as_bytes(std::span(&constants, 1)));
+    const auto count = static_cast<std::uint32_t>(batch.count);
+    const auto first = static_cast<std::uint32_t>(batch.first);
+    if (draw.mesh->triangles()) {
+        commands.drawIndexed(count, instanceCount, first, 0, firstInstance);
+    } else {
+        commands.draw(count, instanceCount, first, firstInstance);
+    }
+}
+
+void Viewport::drawLater(stratus::CommandList& commands, std::uint32_t samples) {
+    const Draw* bound = nullptr;
+    for (const LaterDraw& later : later_) {
+        const Draw& draw = draws_[later.draw];
+        if (std::exchange(bound, &draw) != &draw) {
+            bind(commands, draw);
+        }
+        drawBatch(commands, draw, draw.mesh->batches()[later.batch], samples,
+                  draw.firstInstance + later.instance, 1);
+    }
+    for (const Draw& draw : draws_) {
+        if (!draw.isOrdered) {
+            drawMesh(commands, draw, true, samples);
         }
     }
 }
@@ -629,9 +672,7 @@ void Viewport::drawScene(const Frame& frame, const View& view) {
         place_.drawWater(*frame.commands, WaterPass::Surface);
         place_.draw(*frame.commands, Layer::Blended);
     }
-    for (const Draw& draw : draws_) {
-        drawMesh(*frame.commands, draw, true, samples);
-    }
+    drawLater(*frame.commands, samples);
     if (drawsPlace) {
         place_.drawGlass(*frame.commands);
     }

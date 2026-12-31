@@ -14,7 +14,7 @@ namespace fs = std::filesystem;
 
 constexpr std::size_t kBatch = 48;
 constexpr std::size_t kMostRunning = 2;
-constexpr std::string_view kMagic = "SFUSES01";
+constexpr std::string_view kMagic = "SFUSES02";
 
 void addUse(UsageIndex::Table& table, const std::string& model, RegionId region) {
     ModelUses& uses = table[model];
@@ -103,6 +103,7 @@ void UsageIndex::close() {
     table_ = std::make_shared<Table>();
     state_ = State::Idle;
     looked_ = false;
+    isLoading_ = false;
     next_ = 0;
     done_ = 0;
     unread_ = 0;
@@ -127,7 +128,7 @@ void UsageIndex::start() {
     ++revision_;
     if (!std::exchange(looked_, true)) {
         load();
-    } else {
+    } else if (!isLoading_) {
         readMore();
     }
 }
@@ -140,16 +141,19 @@ void UsageIndex::stop() {
 }
 
 void UsageIndex::load() {
+    isLoading_ = true;
     errands_.later([this, file = file_, regions = total()](const stagekit::IWorlds&) -> Finish {
         std::shared_ptr<Table> table;
-        if (fs::is_regular_file(file)) {
+        std::error_code problem;
+        if (fs::is_regular_file(file, problem)) {
             try {
                 table = std::make_shared<Table>(readUsage(stagekit::readFile(file), regions));
             } catch (const std::exception&) {
-                fs::remove(file);
+                fs::remove(file, problem);
             }
         }
         return [this, table = std::move(table)] {
+            isLoading_ = false;
             if (table != nullptr) {
                 table_ = table;
                 done_ = total();

@@ -64,6 +64,15 @@
   padding: 0 16px;
 }
 
+.dialog-field {
+  display: flex;
+  padding: 0 18px 16px;
+}
+
+.dialog-field .input {
+  flex: 1;
+}
+
 .recent {
   display: flex;
   flex-direction: column;

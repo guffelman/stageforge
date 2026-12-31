@@ -18,7 +18,7 @@ export default function LiveBar({send}: {send: Send}) {
   if (!live.connected) return null;
   const {here, stage, camera, frozen, reason, canKeep} = live;
   return (
-    <>
+    <div className="live-place">
       {reason !== "" && <div className="view-group pause-reason">{`Paused by ${reason}`}</div>}
       <div className="view-group live">
         <div className="dot live-dot" />
@@ -49,6 +49,6 @@ export default function LiveBar({send}: {send: Send}) {
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }

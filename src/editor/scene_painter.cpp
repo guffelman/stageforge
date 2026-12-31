@@ -9,6 +9,7 @@
 #include <tuple>
 #include <utility>
 
+#include "assets/paint_base.hpp"
 #include "assets/piece_source.hpp"
 #include "courage/game/actor_settings.hpp"
 #include "courage/game/scenery_actors.hpp"
@@ -172,7 +173,7 @@ void moveInto(std::vector<InstanceGroup>& out, Batches<Key> batches) {
 std::vector<InstanceGroup> ScenePainter::groups(std::span<const Object* const> near,
                                                 const std::set<ObjectId>& selected) const {
     if (view_.showsAsset()) {
-        return {{.key = kAssetKey, .instances = {Instance{}}}};
+        return {{.key = view_.showsPaint() ? kPaintKey : kAssetKey, .instances = {Instance{}}}};
     }
     Batches<std::string_view> models;
     Batches<Plant> plants;

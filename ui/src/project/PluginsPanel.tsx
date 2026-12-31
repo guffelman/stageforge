@@ -84,7 +84,7 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
           <button className="link" onClick={() => send({type: "copyFeature", name})}>Copy to my project</button>
         ) : (
           <>
-            {about.outdated && <button className="link" onClick={() => send({type: "updatePlugin", name})}>Update</button>}
+            {(about.outdated || about.fromGit) && <button className="link" onClick={() => send({type: "updatePlugin", name})}>Update</button>}
             <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
           </>
         )}
@@ -112,7 +112,7 @@ function UnusedModules({send}: {send: Send}) {
   if (unused.length === 0) return null;
   return (
     <div className="unused-modules">
-      <span className="form-title">Modules not used</span>
+      <span className="form-title">Games not used</span>
       {unused.map((module) => (
         <div key={keyOf(module)} className="value">
           <span className="strong">{module.title}</span>
@@ -148,13 +148,15 @@ export default function PluginsPanel({height, send}: PanelProps) {
     <div className="settings grow">
       <div className="settings-pages">
         {pagesOf(false)}
-        <button className="action" onClick={() => send({type: "addPlugin"})}>
-          <Icon name="add" size={12} />
-          <span>Add from a folder</span>
-        </button>
-        <NameButton icon="open" title="Add from Git" hint="Address of the repository" onName={(address) => send({type: "downloadPlugin", address})} />
         <span className="form-title">Built in</span>
         {pagesOf(true)}
+        <div className="plugin-adds">
+          <button className="action" onClick={() => send({type: "addPlugin"})}>
+            <Icon name="add" size={12} />
+            <span>Add from a folder</span>
+          </button>
+          <NameButton icon="open" title="Add from Git" hint="Address of the repository" onName={(address) => send({type: "downloadPlugin", address})} />
+        </div>
       </div>
       {shown === undefined ? (
         <Empty icon="add" text="Plugins add systems and behaviors to your mod, such as grass that bends and lanterns that swing" height={height} />

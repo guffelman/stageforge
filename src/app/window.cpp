@@ -12,9 +12,11 @@
 #include "editor/project_module.hpp"
 #include "platform/full_speed.hpp"
 #include "platform/shader_check.hpp"
+#include "project/project_links.hpp"
 #include "render/gpu.hpp"
 #include "scene/level.hpp"
 #include "scene/place.hpp"
+#include "stagekit/import/blender.hpp"
 #include "stagekit/utility/error.hpp"
 #include "ui/open_file.hpp"
 #include "utility/overloaded.hpp"
@@ -53,9 +55,9 @@ std::filesystem::path unnamedProject(const std::filesystem::path& data) {
            "My Mod";
 }
 
-std::filesystem::path freeName(const std::filesystem::path& wanted) {
+std::filesystem::path freeName(const std::filesystem::path& wanted, ProjectLock& lock) {
     std::filesystem::path out = wanted;
-    for (int number = 2; std::filesystem::exists(out); ++number) {
+    for (int number = 2; std::filesystem::exists(out) || !lock.tryTake(out); ++number) {
         out = wanted;
         out += std::format(" {}", number);
     }
@@ -91,13 +93,14 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     const std::filesystem::path program = SDL_GetBasePath();
     actorModels_ = ActorModels::read(program / "data/actor_models.json");
     plugins_ = stagekit::loadPlugins(stagekit::installedPlugins());
-    loader_ = std::make_unique<Loader>(options_.disc, actorModels_, wake, plugins_->formats);
     const auto data = options_.data.empty() ? dataFolder() : options_.data;
     recent_ = std::make_unique<RecentProjects>(data / "projects.json");
+    lock_ = std::make_unique<ProjectLock>(data / "locks");
     modules_ = std::make_unique<Modules>(plugins_, stagekit::installedPlugins());
     playtest_ = std::make_unique<Playtest>(
         plugins_->games, PlayPaths{options_.disc, data, options_.game, program / "data/saves"},
         wake);
+    loader_ = std::make_unique<Loader>(playtest_->disc(), actorModels_, wake, plugins_->formats);
     pace_ = std::make_unique<FramePace>(window_, data / "window.json");
     viewport_ = std::make_unique<Viewport>(graphics_->device());
     loader_->worlds().takeBlocks(blockFormats(graphics_->device()));
@@ -134,7 +137,7 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);
     ui_ = std::make_unique<Ui>(
         window_, graphics_->device(), *editor_, *playtest_, *live_, *liveWorld_, *liveMod_,
-        *recent_, *modules_, *pace_, *quality_, program / "ui",
+        *recent_, *modules_, *lock_, *pace_, *quality_, program / "ui",
         std::map<std::string, std::filesystem::path>{{kPiecePictures, data / "pieces"},
                                                      {kAssetPictures, data / "pictures"},
                                                      {kWorldPictures, data / "worlds"}},
@@ -160,19 +163,27 @@ level::Project Window::firstProject(const std::filesystem::path& program,
     const std::filesystem::path shapes = program / "data/shapes";
     const StageLight light = level::readFirstLight(program / "data/skies.json");
     if (!options_.projects.empty()) {
-        return level::Project(options_.projects, shapes, light);
+        level::Project project(options_.projects, shapes, light);
+        lock_->open(project.root(), [] {});
+        return project;
     }
     try {
         level::Project project(unnamed, shapes, light);
-        (void)readProjectEdits(project.root());
+        lock_->open(project.root(), [&] {
+            refuseLinks(project);
+            (void)readProjectEdits(project.root());
+            (void)ProjectFiles(project.root(), playtest_->chosenGame());
+        });
         return project;
     } catch (const std::exception& error) {
         projectProblem_ = error.what();
     }
-    return level::Project(freeName(unnamed), shapes, light);
+    return level::Project(freeName(unnamed, *lock_), shapes, light);
 }
 
 Window::~Window() {
+    stagekit::stopBlender();
+    attempt([&] { editor_->document().finishBuilds(); });
     loader_.reset();
     graphics_->device().waitIdle();
     viewport_.reset();
@@ -240,7 +251,10 @@ void Window::handle(const SDL_Event& event) {
     watchCover(event);
     quiet_.handle(event);
     switch (event.type) {
-        case SDL_EVENT_QUIT: return ui_->commands().perform(nlohmann::json{{"type", "quit"}});
+        case SDL_EVENT_QUIT:
+            return ui_->afterTyping(
+                [this] { ui_->commands().perform(nlohmann::json{{"type", "quit"}}); });
+        case SDL_EVENT_DROP_TEXT:
         case SDL_EVENT_DROP_FILE: return attempt([&] { ui_->drop(event.drop); });
         case SDL_EVENT_WINDOW_FOCUS_GAINED: attempt([&] { ui_->session().lookAgain(); }); break;
         case SDL_EVENT_WINDOW_RESIZED:
@@ -288,7 +302,7 @@ void Window::receive() {
 void Window::receive(LoadEvent event) {
     display_->show(event);
     const Overloaded handler{
-        [&](StageList&) { openFirstStage(); },
+        [&](StageList& list) { startWith(list); },
         [&](ClipImported& clip) { openClip(clip); },
         [&](SourceMade& made) { openSource(made); },
         [&](OwnBlendReady& blend) {
@@ -316,6 +330,17 @@ void Window::receive(LoadEvent event) {
     };
     std::visit(handler, event);
     editor_->receive(std::move(event));
+}
+
+void Window::startWith(const StageList& list) {
+    if (std::exchange(started_, true)) {
+        return;
+    }
+    attempt([&] { openFirstStage(); });
+    if (!list.problem.empty()) {
+        ui_->session().noteDisc(list.problem);
+        showFailure(list.problem);
+    }
 }
 
 void Window::openFirstStage() {

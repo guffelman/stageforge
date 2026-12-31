@@ -133,9 +133,11 @@ public:
     void showPiece(std::optional<unsigned> room) { change(pieceRoom_, room); }
     void showBaked(bool on) { change(baked_, on); }
     void showAsset(bool on) { change(asset_, on); }
+    void showPaint(bool on) { change(paint_, on); }
 
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
     [[nodiscard]] bool showsAsset() const { return asset_; }
+    [[nodiscard]] bool showsPaint() const { return paint_; }
     [[nodiscard]] std::vector<GameFile> modelFiles(const Object& object) const;
     [[nodiscard]] std::set<std::string> ownMaterials(const Object& object) const;
     [[nodiscard]] std::set<unsigned> shownRooms() const {
@@ -237,6 +239,7 @@ private:
     stagekit::ProbeGrid probes_;
     bool paths_ = false;
     bool asset_ = false;
+    bool paint_ = false;
     bool baked_ = false;
     std::optional<unsigned> pieceRoom_;
     unsigned revision_ = 0;

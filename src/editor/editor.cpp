@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <format>
+#include <nlohmann/json.hpp>
 #include <utility>
 
 #include "courage/level/stage_light.hpp"
 #include "scene/level.hpp"
 #include "stagekit/utility/error.hpp"
+#include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "utility/overloaded.hpp"
 #include "world/world_info.hpp"
 
@@ -25,6 +28,13 @@ StartPoint inGame(StartPoint start, const OpenPlace& place) {
         start.camera = cameraBehind(start.position, start.facing, 1);
     }
     return start;
+}
+
+void nameStage(const std::filesystem::path& folder, const std::string& title) {
+    const std::filesystem::path file = folder / "models.json";
+    nlohmann::json settings = stagekit::parseJson(stagekit::readText(file));
+    settings["title"] = title;
+    stagekit::replaceText(file, settings.dump(2) + "\n");
 }
 
 }  // namespace
@@ -50,7 +60,8 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::I
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
       shelf_(loader, document_, std::move(pieces)),
       pieceTool_(loader, document_, view_, shelf_),
-      landTool_(loader, document_) {
+      landTool_(loader, document_),
+      paintTool_(loader, document_) {
     catalogue_.setCustomStages(document_.project().customStages());
 }
 
@@ -60,6 +71,7 @@ IPointerTool& Editor::pointerTool() {
         case Mode::Land: return landTool_;
         case Mode::Barrier: return barrierTool_;
         case Mode::Point: return pointTool_;
+        case Mode::Paint: return paintTool_;
         case Mode::Edit: break;
     }
     return handles_;
@@ -83,26 +95,40 @@ void Editor::setMode(Mode mode) {
     if (mode == mode_) {
         return;
     }
+    if (mode == Mode::Paint) {
+        paintTool_.start();
+    }
     pointerTool().reset();
     selection_.clear();
+    stopPaint();
     mode_ = mode;
+}
+
+void Editor::stopPaint() {
+    if (mode_ == Mode::Paint) {
+        paintTool_.stop();
+        view_.showPaint(false);
+    }
 }
 
 void Editor::finishTool() {
     if (mode_ != Mode::Edit) {
         pointerTool().reset();
+        stopPaint();
         mode_ = Mode::Edit;
     }
 }
 
 void Editor::openProject(level::Project projects) {
     keepView();
+    ProjectViews views(projects.root());
+    std::vector<std::string> customStages = projects.customStages();
+    document_.setProject(std::move(projects));
     arriving_.reset();
     setMode(Mode::Edit);
-    document_.setProject(std::move(projects));
     setScene({});
-    views_ = ProjectViews(document_.project().root());
-    catalogue_.setCustomStages(document_.project().customStages());
+    views_ = std::move(views);
+    catalogue_.setCustomStages(std::move(customStages));
     shelf_.openLibrary();
 }
 
@@ -113,6 +139,15 @@ bool Editor::openLast() {
         return false;
     }
     open(last);
+    return true;
+}
+
+bool Editor::openAgain() {
+    if (!document_.isOpen() || document_.place() != nullptr || document_.unsaved() ||
+        document_.models().isOpen()) {
+        return false;
+    }
+    open(std::string(scene().stage()));
     return true;
 }
 
@@ -169,8 +204,11 @@ void Editor::follow(const stagekit::ExitRecord& exit) {
     arriving_ = arrival;
 }
 
-std::string Editor::create() {
+std::string Editor::create(const std::string& title) {
     const std::string name = document_.project().createStage();
+    if (!title.empty()) {
+        nameStage(document_.project().folder(name), title);
+    }
     catalogue_.setCustomStages(document_.project().customStages());
     open(name);
     return name;
@@ -271,6 +309,9 @@ void Editor::openModel(const GameFile& file) {
 }
 
 void Editor::closeModel() {
+    if (mode_ == Mode::Paint) {
+        setMode(Mode::Edit);
+    }
     document_.models().close();
     if (view_.showsAsset()) {
         view_.showAsset(false);
@@ -334,7 +375,9 @@ void Editor::receive(LoadEvent event) {
         [&](ActorList& list) { catalogue_.setActors(std::move(list.actors)); },
         [&](ModelList& list) { catalogue_.setModels(std::move(list.files)); },
         [&](ModelOpened& opened) { document_.models().show(opened); },
+        [&](PaintOpened& opened) { paintTool_.show(opened); },
         [&](EditedFile& edited) { document_.models().setBuilt(edited); },
+        [&](EditsMade& made) { document_.models().noteMade(made); },
         [&](SoundList& list) { catalogue_.setSounds(std::move(list.names)); },
         [&](SoundMade& made) { document_.sounds().show(made); },
         [&](SoundCopied& copied) { document_.sounds().useSource(copied); },
@@ -400,6 +443,10 @@ void Editor::setCustomStage(const StageBuilt& built) {
 void Editor::addActor(const ActorData& actor) {
     if (actor.key == kAssetKey) {
         showModel(actor);
+        return;
+    }
+    if (actor.key == kPaintKey) {
+        view_.showPaint(mode_ == Mode::Paint);
         return;
     }
     view_.addActor(actor);

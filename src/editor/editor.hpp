@@ -23,6 +23,7 @@
 #include "editor/move_table.hpp"
 #include "editor/navigator.hpp"
 #include "editor/object_tools.hpp"
+#include "editor/paint_tool.hpp"
 #include "editor/picker.hpp"
 #include "editor/piece_shelf.hpp"
 #include "editor/piece_tool.hpp"
@@ -50,9 +51,9 @@ struct ShownMarks {
     bool operator==(const ShownMarks&) const = default;
 };
 
-enum class Mode { Edit, Pieces, Land, Barrier, Point };
-inline constexpr std::array<std::string_view, 5> kModeNames{"edit", "pieces", "land", "barrier",
-                                                            "point"};
+enum class Mode { Edit, Pieces, Land, Barrier, Point, Paint };
+inline constexpr std::array<std::string_view, 6> kModeNames{"edit",    "pieces", "land",
+                                                            "barrier", "point",  "paint"};
 [[nodiscard]] inline Mode readMode(std::string_view name) {
     return stagekit::fromName<Mode>(kModeNames, "mode", name);
 }
@@ -86,12 +87,18 @@ public:
     void hide(std::set<ObjectId> objects) { view_.hide(std::move(objects)); }
     void openProject(level::Project projects);
     [[nodiscard]] bool openLast();
+    [[nodiscard]] bool openAgain();
+    void useDisc(const std::filesystem::path& disc, Loader::DiscUsed used) {
+        loader_.useDisc(disc, std::move(used));
+    }
+    [[nodiscard]] bool hasDisc() const { return loader_.hasGame(); }
+    [[nodiscard]] unsigned openings() const { return loader_.openings(); }
     void keepView();
     [[nodiscard]] StartPoint startPoint() const;
     [[nodiscard]] StartPoint inFrontOf(const Object& object) const;
     void open(const std::string& stage);
     void follow(const stagekit::ExitRecord& exit);
-    std::string create();
+    std::string create(const std::string& title = {});
     void receive(LoadEvent event);
     void setMode(Mode mode);
 
@@ -109,6 +116,7 @@ public:
     [[nodiscard]] ObjectTools& tools() { return tools_; }
     [[nodiscard]] PieceTool& pieceTool() { return pieceTool_; }
     [[nodiscard]] LandTool& landTool() { return landTool_; }
+    [[nodiscard]] PaintTool& paintTool() { return paintTool_; }
     [[nodiscard]] BarrierTool& barrierTool() { return barrierTool_; }
     [[nodiscard]] const PointTool& pointTool() const { return pointTool_; }
     [[nodiscard]] Landscaper& landscaper() { return landscaper_; }
@@ -143,6 +151,7 @@ private:
     void addActor(const ActorData& actor);
     void showModel(const ActorData& model);
     void finishTool();
+    void stopPaint();
     void lookAroundWorld();
 
     Loader& loader_;
@@ -169,6 +178,7 @@ private:
     PieceShelf shelf_;
     PieceTool pieceTool_;
     LandTool landTool_;
+    PaintTool paintTool_;
     BarrierTool barrierTool_{document_, view_, picker_};
     PointTool pointTool_{document_.scene(), view_, picker_};
     Landscaper landscaper_{loader_, document_, shelf_};

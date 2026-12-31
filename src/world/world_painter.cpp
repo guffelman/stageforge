@@ -162,7 +162,7 @@ WorldPicture paintLive(const WorldStream& stream, const WorldLook& look) {
         if (!look.camera.sees(middle, radius) && !castsIntoView(middle, radius, look)) {
             continue;
         }
-        if (model == nullptr || model->state == ModelTable::State::Missing) {
+        if (isBoxed(piece, stream.models())) {
             out.boxes.push_back(boxAround(piece.place, boundsOf(piece, stream.models())));
         } else if (model->isComplete()) {
             const auto [found, isNew] = groups.try_emplace(*piece.model, out.groups.size());

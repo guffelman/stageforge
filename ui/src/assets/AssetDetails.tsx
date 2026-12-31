@@ -1,5 +1,6 @@
 import Icon, {COLORS} from "../controls/Icon";
 import Subject from "../controls/Subject";
+import SureButton from "../controls/SureButton";
 import type {Send} from "../state/protocol";
 import type {Asset} from "./assets";
 import ModelFiles from "./ModelFiles";
@@ -23,10 +24,10 @@ export default function AssetDetails({asset, height, send}: {asset: Asset; heigh
           </button>
         ))}
         {remove !== undefined && (
-          <button className="action wide" onClick={() => send(remove)}>
+          <SureButton key={title} className="action wide" sure="Remove for good" onSure={() => send(remove)}>
             <Icon name="remove" size={12} color={COLORS.remove} />
             <span>Remove</span>
-          </button>
+          </SureButton>
         )}
       </div>
       {models.length > 1 && <ModelFiles files={models} send={send} />}

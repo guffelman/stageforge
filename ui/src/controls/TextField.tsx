@@ -1,19 +1,14 @@
-import {useState} from "react";
+import {useDraft} from "../state/typing";
 
 export default function TextField({value, onCommit}: {value: string; onCommit: (value: string) => void}) {
-  const [draft, setDraft] = useState<string | null>(null);
-
-  const commit = () => {
-    setDraft(null);
-    if (draft !== null && draft !== value) onCommit(draft);
-  };
+  const {shown, setDraft, commit} = useDraft(value, onCommit);
 
   return (
     <input
       className="input"
-      value={draft ?? value}
+      value={shown}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
+      onBlur={() => commit()}
       onKeyDown={(event) => {
         if (event.key === "Enter") commit();
       }}

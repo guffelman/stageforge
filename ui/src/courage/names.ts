@@ -10,7 +10,12 @@ const actors: Record<string, string> = table.actors;
 const soundNames: Record<string, string> = music;
 
 export const USES = "uses";
-export const stageTitle = (stage: string) => stages[stage] ?? stage;
+let ownTitles: Record<string, string> = {};
+
+export const nameStages = (titles: Record<string, string>) => {
+  ownTitles = titles;
+};
+export const stageTitle = (stage: string) => ownTitles[stage] ?? stages[stage] ?? stage;
 export const scriptsTitle = (stage: string) =>
   ({"": "Every actor of a kind", [USES]: "Uses of items"})[stage] ?? stageTitle(stage);
 export const actorTitle = (name: string) => actors[name] ?? name;

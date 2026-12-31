@@ -7,6 +7,7 @@
 
 #include "play/play_settings.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 
@@ -19,7 +20,7 @@ std::string moduleOf(const level::Project& project) {
         return {};
     }
     try {
-        return nlohmann::json::parse(stagekit::readText(played)).at("framework").get<std::string>();
+        return stagekit::parseJson(stagekit::readText(played)).at("framework").get<std::string>();
     } catch (const std::exception& error) {
         std::cerr << played.string() << ": " << error.what() << '\n';
         return {};

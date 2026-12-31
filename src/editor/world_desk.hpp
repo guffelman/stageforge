@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "editor/document.hpp"
 #include "editor/object_seeker.hpp"
@@ -107,7 +108,7 @@ private:
     MarkerBook markers_;
     MarkerPictures markerPictures_;
     MarkerDetails markerDetails_;
-    std::optional<unsigned> picturedFor_;
+    std::optional<std::pair<unsigned, unsigned>> picturedFor_;
     UsageIndex usage_;
     UseFinder uses_;
     Outline outline_;

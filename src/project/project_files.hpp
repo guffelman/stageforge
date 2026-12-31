@@ -58,6 +58,7 @@ public:
     }
 
     void open(std::filesystem::path root);
+    [[nodiscard]] ProjectFiles openedAt(std::filesystem::path root) const;
     void useGame(const stagekit::IGame& game);
     void setShaderCheck(ShaderCheck check);
     void scan();

@@ -5,8 +5,10 @@ import type {Aim, Example, Pointed, RawAnswer} from "luauflow/editor";
 import {openPanel, setFinding} from "./layouts";
 import {addLines, type ShownLine} from "./log";
 import {addProfile} from "./profile";
+import {finishFields} from "./typing";
 import type {
   Areas,
+  Disc,
   Module,
   Triple,
   Actor,
@@ -70,6 +72,7 @@ import type {
   StageCamera,
   Water,
   PageRows,
+  PaintState,
   World,
   WorldMap,
   WorldLayer,
@@ -83,6 +86,7 @@ import type {
   ViewMarker,
   ViewThing,
 } from "./protocol";
+import {nameStages} from "../courage";
 import {panelOf, SEARCH, type WorkspaceKey} from "./workspaces";
 
 export interface Pointing {
@@ -153,6 +157,7 @@ interface Latest {
   areas: Areas;
   area: {area: number | null; row: number | null};
   borders: {borders: [number, number][][][] | null};
+  paint: PaintState;
   pages: Partial<Record<keyof PageRows, Page>>;
   actors: {actors: Actor[]};
   arrivals: Record<string, Arrival[]>;
@@ -167,6 +172,7 @@ interface Latest {
   flow: {text: string; answer: RawAnswer | null};
   flowRun: {text: string; run: FlowRun | null};
   versions: {versions: KeptVersion[]; now: FileChanges};
+  versionKept: {kept: boolean};
   files: ProjectFiles;
   folder: string;
   flags: {flags: GameFlags | null};
@@ -194,14 +200,16 @@ interface Latest {
   question: Question | null;
   start: Start | null;
   modules: Module[];
+  disc: Disc;
   saves: Saves;
   otherMods: OtherMods;
   savesShown: boolean;
+  stagesShown: boolean;
   scene: {stage: string; objects: ListedObject[]; removed: ListedObject[]};
   script: {script: OpenScript | null};
   sound: {sound: OpenSound | null; changed: string[]};
   sounds: {names: string[]};
-  stages: {names: string[]; own: string[]; places: Place[]};
+  stages: {names: string[]; own: string[]; titles: Record<string, string>; places: Place[]};
   props: {props: PropKind[]};
   buildings: {buildings: Building[]};
   state: EditorState;
@@ -247,6 +255,26 @@ let latest: Latest = {
   areas: {levels: [], areas: []},
   area: {area: null, row: null},
   borders: {borders: null},
+  paint: {
+    ready: false,
+    problem: "",
+    action: "paint",
+    color: "#e03c31",
+    alpha: 1,
+    paintsColor: true,
+    paintsAlpha: false,
+    radius: 0,
+    smallest: 0,
+    largest: 0,
+    strength: 1,
+    softness: 0.5,
+    addsCorners: false,
+    isFull: false,
+    staysOnMaterial: false,
+    view: "model",
+    pointed: null,
+    materials: [],
+  },
   pages: {},
   actors: {actors: []},
   arrivals: {},
@@ -261,6 +289,7 @@ let latest: Latest = {
   flow: {text: "", answer: null},
   flowRun: {text: "", run: null},
   versions: {versions: [], now: {added: [], changed: [], removed: []}},
+  versionKept: {kept: false},
   files: {folders: [], assets: [], scripts: [], shaders: [], packs: [], prefabs: []},
   folder: "game/stages",
   flags: {flags: null},
@@ -284,10 +313,11 @@ let latest: Latest = {
   places: {},
   play: {state: "stopped", framework: "", frameworks: [], parts: [], program: "", problems: []},
   player: {status: null},
-  project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
+  project: {name: "", id: "", author: "", version: "", folder: "", saved: false, outdated: false, stages: []},
   question: null,
   start: null,
   modules: [],
+  disc: {there: true, path: "", problem: "", reading: false},
   saves: {folders: [], chosen: null},
   clashes: {clashes: []},
   waters: {waters: []},
@@ -299,11 +329,12 @@ let latest: Latest = {
   moveFrame: {frame: 0, playing: false},
   otherMods: {mods: [], changed: false, restartsGame: false},
   savesShown: false,
+  stagesShown: false,
   scene: {stage: "", objects: [], removed: []},
   script: {script: null},
   sound: {sound: null, changed: []},
   sounds: {names: []},
-  stages: {names: [], own: [], places: []},
+  stages: {names: [], own: [], titles: {}, places: []},
   props: {props: []},
   buildings: {buildings: []},
   talks: {talks: [], problem: ""},
@@ -362,6 +393,7 @@ export function useLatest<Name extends Topic>(name: Name): Latest[Name] {
 
 export const clearLog = () => update({log: []});
 export const showSaves = (savesShown: boolean) => update({savesShown});
+export const showStages = (stagesShown: boolean) => update({stagesShown});
 export const closeQuestion = () => update({question: null});
 export const usePlace = (panel: string) => useLatest("places")[panel] ?? panel;
 export const setShowsFlow = (showsFlow: boolean) => update({showsFlow});
@@ -386,6 +418,11 @@ function receive(event: Event) {
     case "profile": return event.profile && update({profiles: addProfile(latest.profiles, event.profile)});
     case "confirm": return update({question: event});
     case "showSaves": return showSaves(true);
+    case "showStages": return showStages(true);
+    case "stages":
+      nameStages(event.titles);
+      return update({stages: event});
+    case "finishTyping":
     case "show":
     case "place": return;
     default: return update({[event.type]: event});
@@ -415,6 +452,11 @@ export function useGoTo(): (place: string) => void {
   );
 }
 
+function finishTyping(send: Send) {
+  finishFields();
+  send({type: "typingFinished"});
+}
+
 export function useEditorMessages() {
   const send = useSend();
   const goTo = useGoTo();
@@ -422,6 +464,7 @@ export function useEditorMessages() {
     switch (event.type) {
       case "show": return goTo(event.tab);
       case "place": return keepPlace(event.tab, send);
+      case "finishTyping": return finishTyping(send);
       default: return receive(event);
     }
   });

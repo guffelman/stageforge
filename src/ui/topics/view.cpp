@@ -100,7 +100,7 @@ json stateMessage(Editor& editor) {
               {"highest", BarrierTool::kHighest}}},
             {"pickedParts", editor.pieceTool().chosen().parts.size()},
             {"scriptUnsaved", editor.document().script().unsaved()},
-            {"unsaved", editor.document().unsaved()}};
+            {"unsaved", editor.document().unsaved() || editor.document().needsBuild()}};
 }
 
 }  // namespace

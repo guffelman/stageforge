@@ -24,6 +24,7 @@ public:
     void open(const std::string& name);
     void close();
     void show(SoundMade& made);
+    void makeAgain();
     void useSource(const SoundCopied& copied);
 
     void setEdit(const SoundEdit& edit);

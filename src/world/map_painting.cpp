@@ -15,6 +15,8 @@ constexpr std::size_t kReadAtOnce = 4;
 constexpr float kFillingPixels = 8;
 constexpr float kLonePixels = 4;
 constexpr float kLeastRoom = 0.5F;
+constexpr const char* kModel = "model ";
+constexpr const char* kPicture = "picture ";
 constexpr SketchSize kTile{kTilePixels, kTilePixels};
 
 stagekit::Matrix viewOf(const MapLens& lens, const OpenPlace& place) {
@@ -70,10 +72,24 @@ void MapPainting::readNext(const stagekit::IWorlds& worlds) {
         supplies_.extents->set(
             region, near_.add(worlds.read(regions.at(region).id), *supplies_.place, lens_));
     }
-    if (lens_.isClose() && isNeeded(supplies_.plants->extentOf(region))) {
+    if (!lens_.isClose()) {
+        return;
+    }
+    if (isNeeded(supplies_.plants->extentOf(region))) {
         near_.add(
             supplies_.plants->read(worlds, region, *supplies_.place, *supplies_.models, lens_));
     }
+    for (const std::string& model : supplies_.plants->unreadIn(region)) {
+        isPartial_ = isPassing(kModel + model, false) || isPartial_;
+    }
+}
+
+bool MapPainting::isPassing(const std::string& asset, bool isRead) const {
+    if (isRead) {
+        supplies_.lost->find(asset);
+        return false;
+    }
+    return supplies_.lost->lose(asset) == LostAssets::Loss::New;
 }
 
 bool MapPainting::isNeeded(const std::optional<stagekit::Bounds>& extent) const {
@@ -167,8 +183,9 @@ MapPainting::Drawable MapPainting::read(const stagekit::IWorlds& worlds, const S
     const std::span things = thingsOf(share);
     Drawable out{.share = share,
                  .model = supplies_.models->get(worlds, {things.front()->model, lens_.steps})};
+    out.isPartial = isPassing(kModel + keyOf(things.front()->model), out.model != nullptr);
     if (out.model) {
-        out.pictures = picturesFor(worlds, *out.model, things);
+        addPictures(worlds, things, out);
     }
     return out;
 }
@@ -190,7 +207,8 @@ void MapPainting::drawNext(const stagekit::IWorlds& worlds) {
 }
 
 void MapPainting::draw(const Drawable& drawable) {
-    const auto& [share, model, pictures] = drawable;
+    const auto& [share, model, pictures, isPartial] = drawable;
+    isPartial_ = isPartial_ || isPartial;
     const std::span things = thingsOf(share);
     for (std::uint32_t at = 0; at < share.count; ++at) {
         done_.insert(things[at]->id);
@@ -200,12 +218,13 @@ void MapPainting::draw(const Drawable& drawable) {
     }
 }
 
-PictureLevels MapPainting::picturesFor(const stagekit::IWorlds& worlds, const SketchModel& model,
-                                       std::span<const MapThing* const> things) const {
-    PictureLevels out = model.levels();
+void MapPainting::addPictures(const stagekit::IWorlds& worlds,
+                              std::span<const MapThing* const> things, Drawable& out) const {
+    const SketchModel& model = *out.model;
+    out.pictures = model.levels();
     const std::span<const KeyedPicture> keyed = model.keyed();
     if (keyed.empty()) {
-        return out;
+        return;
     }
     std::vector<PictureDemand> demands(keyed.size());
     for (const MapThing* thing : things) {
@@ -217,11 +236,12 @@ PictureLevels MapPainting::picturesFor(const stagekit::IWorlds& worlds, const Sk
         if (side <= 0) {
             continue;
         }
-        if (auto levels = supplies_.pictures->get(worlds, {key, cut, side, isWhole})) {
-            out.put(*image, cut, std::move(levels));
+        auto levels = supplies_.pictures->get(worlds, {key, cut, side, isWhole});
+        out.isPartial = isPassing(kPicture + key, levels != nullptr) || out.isPartial;
+        if (levels) {
+            out.pictures.put(*image, cut, std::move(levels));
         }
     }
-    return out;
 }
 
 void MapPainting::endRound() {
@@ -248,9 +268,10 @@ MapCasting::MapCasting(const OpenPlace& place, const MapLens& lens)
 bool MapCasting::work(const stagekit::IWorlds& worlds, const OpenPlace& place,
                       RegionExtents& extents, MapClock::time_point until) {
     while (next_ < regions_.size() && MapClock::now() < until) {
-        const RegionId region = regions_[next_++];
+        const RegionId region = regions_[next_];
         extents.set(region,
                     cast_->add(worlds.read(place.world->regions.at(region).id), place, lens_));
+        ++next_;
     }
     return next_ >= regions_.size();
 }

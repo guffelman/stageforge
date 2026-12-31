@@ -103,7 +103,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
         {!isModel && hasRooms && <Row label="Room"><span className="line-name">{roomTitle(stage, room)}</span></Row>}
         {isActor && (
           <Row label="Shown in">
-            <span>{version === null ? "Every version" : `Version ${version}  ${versionTitle(stage, room, version)}`}</span>
+            <span>{version === null ? "Every layer" : `Layer ${version}  ${versionTitle(stage, room, version)}`}</span>
           </Row>
         )}
       </Section>

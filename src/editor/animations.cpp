@@ -35,6 +35,12 @@ void Animations::open(fs::path folder, Swaps swaps) {
     }
 }
 
+void Animations::makeAgain() {
+    for (const auto& [clip, swap] : swaps_) {
+        load(clip);
+    }
+}
+
 void Animations::load(const GameFile& clip) {
     const Swap& swap = swaps_.at(clip);
     if (!swap.source.starts_with(kGameSource)) {

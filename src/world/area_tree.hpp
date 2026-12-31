@@ -69,6 +69,7 @@ private:
     std::string words_;
     std::vector<Contents> contents_;
     std::set<std::string, std::less<>> open_;
+    std::set<std::string, std::less<>> turned_;
     std::vector<Row> rows_;
     std::optional<AreaId> selected_;
     std::optional<std::size_t> shown_;

@@ -9,7 +9,7 @@ interface Props {
   color: string;
   title: string;
   note: string;
-  actions: {title: string; onPick: () => void}[];
+  actions: {title: string; onPick: () => void; disabled?: boolean}[];
   onClose?: () => void;
   wide?: boolean;
   children?: ReactNode;
@@ -35,7 +35,7 @@ export default function Dialog({icon, color, title, note, actions, onClose, wide
         {children}
         {actions.length > 0 && <div className="dialog-foot">
           {actions.map((action, index) => (
-            <button key={action.title} className={index === 0 ? "action primary" : "action"} onClick={action.onPick}>
+            <button key={action.title} className={index === 0 ? "action primary" : "action"} disabled={action.disabled} onClick={action.onPick}>
               {action.title}
             </button>
           ))}

@@ -6,6 +6,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
@@ -46,12 +47,16 @@ std::vector<PackEntry> packsIn(const fs::path& root) {
     if (!fs::is_regular_file(list)) {
         return out;
     }
-    for (const json& pack : json::parse(stagekit::readText(list))) {
-        PackEntry entry{pack.at("name").get<std::string>(), pack.at("on").get<bool>(),
-                        pack.at("pictures").get<std::size_t>()};
-        if (fs::is_directory(packFolder(root, entry.name))) {
-            out.push_back(std::move(entry));
+    try {
+        for (const json& pack : stagekit::parseJson(stagekit::readText(list))) {
+            PackEntry entry{pack.at("name").get<std::string>(), pack.at("on").get<bool>(),
+                            pack.at("pictures").get<std::size_t>()};
+            if (fs::is_directory(packFolder(root, entry.name))) {
+                out.push_back(std::move(entry));
+            }
         }
+    } catch (const json::exception& error) {
+        stagekit::fail("{} is damaged and was left as it is: {}", list.string(), error.what());
     }
     return out;
 }

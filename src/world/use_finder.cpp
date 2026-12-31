@@ -1,6 +1,9 @@
 #include "world/use_finder.hpp"
 
 #include <algorithm>
+#include <exception>
+#include <format>
+#include <iostream>
 #include <utility>
 
 namespace stageforge {
@@ -8,6 +11,16 @@ namespace {
 
 constexpr std::size_t kMostRegions = 40;
 constexpr std::size_t kGrowth = 2;
+
+void addUses(stagekit::Place read, RegionId region, const std::string& model,
+             const stagekit::Vec3& from, std::vector<FoundUse>& found) {
+    for (stagekit::PlacedObject& object : read.objects) {
+        if (object.model == model) {
+            found.push_back({region, std::move(object.id), object.position,
+                             stagekit::length(object.position - from)});
+        }
+    }
+}
 
 }  // namespace
 
@@ -75,12 +88,11 @@ void UseFinder::read(const ModelUses& uses) {
                     order = std::move(order)](const stagekit::IWorlds& worlds) -> Finish {
         std::vector<FoundUse> found;
         for (const auto& [distance, region] : order) {
-            for (stagekit::PlacedObject& object :
-                 worlds.read(place->world->regions.at(region).id).objects) {
-                if (object.model == model) {
-                    found.push_back({region, std::move(object.id), object.position,
-                                     stagekit::length(object.position - from)});
-                }
+            const std::string& id = place->world->regions.at(region).id;
+            try {
+                addUses(worlds.read(id), region, model, from, found);
+            } catch (const std::exception& error) {
+                std::cerr << std::format("{} could not be searched: {}\n", id, error.what());
             }
         }
         std::ranges::sort(found, {}, &FoundUse::distance);

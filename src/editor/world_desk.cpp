@@ -103,10 +103,11 @@ void WorldDesk::goToObject(ObjectSeeker::Sought sought, const std::string& title
 }
 
 void WorldDesk::wantMarkerPictures() {
-    if (markers_.list() == nullptr || picturedFor_ == markers_.mapRevision()) {
+    const std::pair now(markers_.mapRevision(), shelf_.evictions());
+    if (markers_.list() == nullptr || picturedFor_ == now) {
         return;
     }
-    picturedFor_ = markers_.mapRevision();
+    picturedFor_ = now;
     std::vector<MarkerId> shown;
     for (const MarkerGroup& group : markers_.onMap()) {
         shown.push_back(group.marker);

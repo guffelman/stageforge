@@ -7,6 +7,7 @@
 #include "project/shaders.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "stagekit/project/scripts.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "ui/open_file.hpp"
 
 namespace stageforge {
@@ -49,7 +50,7 @@ json scriptMessage(const ScriptEditor& editor) {
 json flowMessage(const std::string& text) {
     const std::unique_ptr<const char, decltype(&luauflow_free)> answer(
         luauflow_read(text.data(), text.size()), &luauflow_free);
-    return {{"type", "flow"}, {"text", text}, {"answer", json::parse(answer.get())}};
+    return {{"type", "flow"}, {"text", text}, {"answer", stagekit::parseJson(answer.get())}};
 }
 
 stagekit::ScriptTemplates templatesOf(const Playtest& playtest) {

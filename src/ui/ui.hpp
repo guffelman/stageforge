@@ -4,6 +4,7 @@
 #include <creact/creact.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,7 +21,7 @@ class Ui final : public creact::IBridgeRouter {
 public:
     Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
        LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
-       Modules& modules, FramePace& pace, ViewQuality& quality,
+       Modules& modules, ProjectLock& lock, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
        const std::filesystem::path& shaders, const std::filesystem::path& storage);
 
@@ -31,6 +32,7 @@ public:
     void resize(int width, int height, float scale) { host_->resize(width, height, scale); }
     [[nodiscard]] bool handle(const SDL_Event& event);
     void runShortcut(const SDL_KeyboardEvent& key);
+    void afterTyping(std::function<void()> action);
     void tick(float seconds);
     void draw(const Frame& frame);
     void drop(const SDL_DropEvent& event);
@@ -50,6 +52,7 @@ private:
                   const std::filesystem::path& storage);
     void setTyping(bool active, const SDL_Rect& area);
     void run(const MenuItem& item);
+    void runWaiting();
     void showMenus();
     [[nodiscard]] std::string shownGame() const;
 
@@ -72,6 +75,7 @@ private:
     std::vector<Menu> menus_;
     std::unique_ptr<IMenuBar> menuBar_;
     bool typing_ = false;
+    std::vector<std::function<void()>> waiting_;
 };
 
 }  // namespace stageforge

@@ -6,10 +6,12 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <unordered_set>
 #include <vector>
 
 #include "assets/sketch.hpp"
+#include "world/lost_assets.hpp"
 #include "world/map_edits.hpp"
 #include "world/map_pictures.hpp"
 #include "world/map_plants.hpp"
@@ -27,6 +29,7 @@ struct MapSupplies {
     std::shared_ptr<ModelPool> models;
     std::shared_ptr<MapPictures> pictures;
     std::shared_ptr<MapPlants> plants;
+    std::shared_ptr<LostAssets> lost = std::make_shared<LostAssets>();
 };
 
 class MapPainting {
@@ -36,6 +39,7 @@ public:
 
     [[nodiscard]] bool work(const stagekit::IWorlds& worlds, MapClock::time_point until);
     [[nodiscard]] stagekit::Image finish() { return sketch_.finish(); }
+    [[nodiscard]] bool isPartial() const { return isPartial_; }
     [[nodiscard]] bool showsWater() const { return sketch_.showsWater(); }
 
 private:
@@ -47,6 +51,7 @@ private:
         Share share;
         std::shared_ptr<const SketchModel> model;
         PictureLevels pictures;
+        bool isPartial = false;
     };
 
     void readNext(const stagekit::IWorlds& worlds);
@@ -58,9 +63,9 @@ private:
     [[nodiscard]] Drawable read(const stagekit::IWorlds& worlds, const Share& share) const;
     void drawNext(const stagekit::IWorlds& worlds);
     void draw(const Drawable& drawable);
-    [[nodiscard]] PictureLevels picturesFor(const stagekit::IWorlds& worlds,
-                                            const SketchModel& model,
-                                            std::span<const MapThing* const> things) const;
+    void addPictures(const stagekit::IWorlds& worlds, std::span<const MapThing* const> things,
+                     Drawable& out) const;
+    [[nodiscard]] bool isPassing(const std::string& asset, bool isRead) const;
     void endRound();
     [[nodiscard]] std::size_t quickest() const;
     [[nodiscard]] bool isNeeded(const std::optional<stagekit::Bounds>& extent) const;
@@ -79,6 +84,7 @@ private:
     std::size_t round_ = 0;
     std::size_t region_ = 0;
     bool isChosen_ = false;
+    bool isPartial_ = false;
     std::vector<const MapThing*> chosen_;
     std::vector<Share> left_;
     std::unordered_set<std::uint64_t> done_;

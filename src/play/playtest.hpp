@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -58,6 +59,12 @@ public:
     [[nodiscard]] std::string missingGame() const;
     [[nodiscard]] const std::string& gameProblem() const { return gameProblem_; }
     void setProgram(const std::filesystem::path& chosen);
+    [[nodiscard]] const std::filesystem::path& disc() const {
+        return paths_.disc.empty() ? disc_ : paths_.disc;
+    }
+    void setDisc(const std::filesystem::path& chosen);
+    [[nodiscard]] bool usesDisc() const { return chosen_->worlds() == nullptr; }
+    [[nodiscard]] bool needsDisc() const;
     void start(const stagekit::IMod& mod, const std::string& stage, const StartPoint& from,
                const std::filesystem::path& program, const std::filesystem::path& changedMaps);
     void move(const std::string& stage, const StartPoint& to);
@@ -85,6 +92,8 @@ private:
     void updateRunning();
     void launch(const stagekit::IMod& mod, stagekit::StartPlace place,
                 const std::filesystem::path& program);
+    void readChoices();
+    void writeChoice(const std::function<void(nlohmann::json& choices)>& change) const;
     void readSettings();
     void readGame();
     void readOptions();
@@ -101,6 +110,7 @@ private:
     std::string wanted_;
     std::string gameProblem_;
     std::map<std::string, std::string> programs_;
+    std::filesystem::path disc_;
     SaveLibrary saves_;
     OtherMods otherMods_;
     GameProcess game_;

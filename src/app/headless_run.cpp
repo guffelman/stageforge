@@ -26,7 +26,7 @@ int HeadlessRun::run() {
         return play();
     }
     shoot();
-    return 0;
+    return window_.failed() ? 1 : 0;
 }
 
 void HeadlessRun::applyOptions() {

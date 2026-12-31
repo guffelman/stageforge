@@ -7,7 +7,9 @@ import Popover from "../controls/Popover";
 import Search from "../controls/Search";
 import {stageGroupsOf, stageTitle} from "../courage";
 import type {Place, Send} from "../state/protocol";
-import {useLatest} from "../state/store";
+import DiscNotice from "../project/DiscNotice";
+import {useMissingDisc} from "../project/useMissingDisc";
+import {showStages, useLatest} from "../state/store";
 import AreaTree from "../world/AreaTree";
 import {useOpenPlace} from "./PlacePanel";
 import {usePlaceWord} from "./placeWord";
@@ -50,7 +52,7 @@ export default function StagePicker({send}: {send: Send}) {
     () => places.filter(({stage, inWorld}) => !inWorld || stage === current || changedPlaces.includes(stage)),
     [places, current, changedPlaces],
   );
-  const [open, setOpen] = useState(false);
+  const open = useLatest("stagesShown");
   const [words, setWords] = useState("");
   const rows = useMemo(() => {
     const matches = matcher(words);
@@ -63,15 +65,16 @@ export default function StagePicker({send}: {send: Send}) {
     ];
   }, [own, changed, names, offered, hasPlaces, word, words]);
   const isOwn = own.includes(current);
+  const noDisc = useMissingDisc();
   const hasAreas = areas.length > 0;
   const [byFile, setByFile] = useState(false);
   const close = () => {
-    setOpen(false);
+    showStages(false);
     setWords("");
   };
   return (
     <div className="stage-picker">
-      <button className={open ? "tool-text open" : "tool-text"} onClick={() => setOpen(!open)}>
+      <button className={open ? "tool-text open" : "tool-text"} onClick={() => showStages(!open)}>
         <Icon name="stage" size={16} color={COLORS.stage} />
         <span className="stage-name">{current === "" ? `Open ${word.a}` : hasAreas && here !== "" ? here : place?.title ?? stageTitle(current)}</span>
         {current !== "" && !isOwn && place === undefined && stageTitle(current) !== current && <span className="code">{current}</span>}
@@ -79,6 +82,7 @@ export default function StagePicker({send}: {send: Send}) {
       </button>
       {open && (
         <Popover className="menu-items stages" onClose={close}>
+          {noDisc !== undefined && <DiscNotice disc={noDisc} send={send} />}
           {hasAreas && (
             <div className="jump-groups">
               <div className={byFile ? "chip" : "chip on"} onClick={() => setByFile(false)}><span>Areas</span></div>
@@ -86,7 +90,7 @@ export default function StagePicker({send}: {send: Send}) {
             </div>
           )}
           {hasAreas && !byFile && <AreaTree height={LIST_HEIGHT} send={send} />}
-          {(!hasAreas || byFile) && <Search hint={`Search ${hasPlaces ? offered.length : own.length + names.length} ${word.many}`} value={words} onChange={setWords} />}
+          {(!hasAreas || byFile) && <Search hint={`Search ${hasPlaces ? offered.length : own.length + names.length} ${word.many}`} value={words} focused onChange={setWords} />}
           {(!hasAreas || byFile) && <List items={rows} height={LIST_HEIGHT} keyOf={({key}) => key}>
             {(row) =>
               "heading" in row ? (

@@ -23,7 +23,7 @@ constexpr std::uint64_t kScriptMemory = 512ULL * 1024 * 1024;
 
 Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
        LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
-       Modules& modules, FramePace& pace, ViewQuality& quality,
+       Modules& modules, ProjectLock& lock, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
        const std::filesystem::path& shaders, const std::filesystem::path& storage)
     : window_(window),
@@ -34,7 +34,7 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
       pages_(commands_, feed_),
       picker_(window),
       scriptCheck_(editor.document().script(), editor.document().files()),
-      session_(editor, playtest, liveMod, feed_, recent, modules),
+      session_(editor, playtest, liveMod, feed_, recent, modules, lock),
       playtest_(playtest),
       pace_(pace) {
     showMenus();
@@ -47,8 +47,12 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
 void Ui::addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, FramePace& pace,
                    ViewQuality& quality) {
     commands_.add("ready", [this](const nlohmann::json&) { session_.start(); });
-    commands_.add("ui/fatal-error",
-                  [](const nlohmann::json& in) { SDL_Log("interface: %s", in.dump().c_str()); });
+    commands_.add("ui/fatal-error", [this](const nlohmann::json& in) {
+        SDL_Log("interface: %s", in.dump().c_str());
+        typing_ = false;
+        runWaiting();
+    });
+    commands_.add("typingFinished", [this](const nlohmann::json&) { runWaiting(); });
     addProjects(ports_, editor_, playtest, session_);
     addView(ports_, editor_, pace, quality, area_);
     addObjects(ports_, editor_);
@@ -66,6 +70,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, Fr
     addPieces(ports_, editor_);
     addAnimations(ports_, editor_);
     addModels(ports_, editor_);
+    addPaint(ports_, editor_);
     addSounds(ports_, editor_, player_);
     addTalks(ports_, editor_);
     addCutscenes(ports_, editor_, live);
@@ -104,7 +109,7 @@ void Ui::showMenus() {
 }
 
 void Ui::drop(const SDL_DropEvent& event) {
-    if (!picker_.take(event)) {
+    if (!picker_.take(event) && event.type == SDL_EVENT_DROP_FILE) {
         dropFile(ports_, editor_, event.data);
     }
 }
@@ -157,8 +162,26 @@ void Ui::runShortcut(const SDL_KeyboardEvent& key) {
 }
 
 void Ui::run(const MenuItem& item) {
-    if (item.isEnabled()) {
-        commands_.perform(item.command);
+    afterTyping([this, item] {
+        if (item.isEnabled()) {
+            commands_.perform(item.command);
+        }
+    });
+}
+
+void Ui::afterTyping(std::function<void()> action) {
+    if (!typing_) {
+        return action();
+    }
+    waiting_.push_back(std::move(action));
+    if (waiting_.size() == 1) {
+        feed_.send({{"type", "finishTyping"}});
+    }
+}
+
+void Ui::runWaiting() {
+    for (const auto& action : std::exchange(waiting_, {})) {
+        action();
     }
 }
 

@@ -11,6 +11,7 @@ namespace {
 using namespace std::chrono_literals;
 
 constexpr auto kSettled = 300ms;
+constexpr auto kRetry = 5s;
 
 }  // namespace
 
@@ -43,11 +44,11 @@ void LiveMod::update() {
              playtest_.flow().script()};
     if (now != seen_) {
         seen_ = std::move(now);
-        changed_ = Clock::now();
+        due_ = Clock::now() + kSettled;
         pending_ = true;
     }
     if (!pending_ || !playing() || !live_.active() || !document.filesReady() ||
-        Clock::now() - changed_ < kSettled) {
+        Clock::now() < due_) {
         return;
     }
     pending_ = false;
@@ -56,7 +57,7 @@ void LiveMod::update() {
     if (!change.any) {
         return;
     }
-    playtest_.refresh(draft);
+    publish(draft);
     if (document.isStageRemade()) {
         live_.noteLoaded();
     }
@@ -65,15 +66,21 @@ void LiveMod::update() {
     }
 }
 
+void LiveMod::publish(const stagekit::IMod& mod) {
+    pending_ = true;
+    due_ = Clock::now() + kRetry;
+    playtest_.refresh(mod);
+    pending_ = false;
+}
+
 void LiveMod::save() {
     const stagekit::BuiltMod mod(editor_.document().save());
     if (!playing()) {
         return;
     }
     const bool reload = live_.needsReload() || (pending_ && playtest_.changeTo(mod).files);
-    playtest_.refresh(mod);
+    publish(mod);
     live_.noteLoaded();
-    pending_ = false;
     if (reload && live_.active()) {
         live_.reload();
     }

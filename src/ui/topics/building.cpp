@@ -1,3 +1,6 @@
+#include <functional>
+#include <utility>
+
 #include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -39,22 +42,33 @@ Planting readPlanting(const json& in) {
 }  // namespace
 
 void addBuilding(const UiPorts& ui, Editor& editor) {
+    const auto thenShow = [&ui](std::function<void()> add) {
+        return [&ui, add = std::move(add)](const json&) {
+            add();
+            ui.feed.show("view");
+        };
+    };
     ui.commands.add("mode", [&](const json& in) {
         editor.setMode(readMode(in.at("mode").get<std::string>()));
     });
-    ui.commands.add("addExit", [&](const json&) { editor.tools().addExit(); });
-    ui.commands.add("addArrival", [&](const json&) { editor.tools().addArrival(); });
+    ui.commands.add("addExit", thenShow([&] { editor.tools().addExit(); }));
+    ui.commands.add("addArrival", thenShow([&] { editor.tools().addArrival(); }));
     ui.commands.add("arrivals", [&](const json& in) {
         editor.document().listArrivals(in.at("stage").get<std::string>());
     });
-    ui.commands.add("addLand", [&](const json&) {
-        editor.landTool().addLand();
-        editor.setMode(Mode::Land);
-    });
+    ui.commands.add("addLand", thenShow([&] {
+                        editor.landTool().addLand();
+                        editor.setMode(Mode::Land);
+                    }));
     ui.commands.add("brush", [&](const json& in) { changeBrush(in, editor.landTool().brush()); });
     ui.commands.add("resizeBrush", [&](const json& in) {
+        const auto by = in.at("by").get<float>();
+        if (editor.mode() == Mode::Paint) {
+            editor.paintTool().resize(by);
+            return;
+        }
         Brush& brush = editor.landTool().brush();
-        brush.setRadius(brush.radius * in.at("by").get<float>());
+        brush.setRadius(brush.radius * by);
     });
     ui.commands.add("barrierHeight", [&](const json& in) {
         editor.barrierTool().setHeight(in.at("height").get<float>());
@@ -70,15 +84,15 @@ void addBuilding(const UiPorts& ui, Editor& editor) {
     });
     ui.commands.add("clearPlants",
                     [&](const json& in) { editor.landscaper().clear(readPlant(in)); });
-    ui.commands.add("addWeather", [&](const json&) { editor.tools().addWeather(); });
-    ui.commands.add("addLight", [&](const json&) {
-        editor.setMode(Mode::Edit);
-        editor.tools().addLight();
-    });
-    ui.commands.add("addLamp", [&](const json&) {
-        editor.setMode(Mode::Edit);
-        editor.tools().addLamp();
-    });
+    ui.commands.add("addWeather", thenShow([&] { editor.tools().addWeather(); }));
+    ui.commands.add("addLight", thenShow([&] {
+                        editor.setMode(Mode::Edit);
+                        editor.tools().addLight();
+                    }));
+    ui.commands.add("addLamp", thenShow([&] {
+                        editor.setMode(Mode::Edit);
+                        editor.tools().addLamp();
+                    }));
     ui.commands.add("takeSky", [&](const json& in) {
         editor.document().takeSky(in.at("stage").get<std::string>());
     });

@@ -20,8 +20,6 @@ export default function MenuPanel({height, send}: PanelProps) {
           <TextField value={title} onCommit={(next) => change({title: next.trim()})} />
         </div>
         <AddPiece pieces={menu.pieces} onChange={(pieces) => change({pieces})} />
-        <div className="grow" />
-        <span className="quiet">Players open it in the game under Mods</span>
       </div>
       <div className="menu-body" style={{height: height - HEAD}}>
         <div className="talk-page menu-pieces">
@@ -33,6 +31,7 @@ export default function MenuPanel({height, send}: PanelProps) {
         </div>
         <div className="talk-page menu-preview">
           <MenuPreview title={title} pieces={menu.pieces} />
+          <p className="quiet menu-hint">Players open it in the game under Mods</p>
         </div>
       </div>
     </div>

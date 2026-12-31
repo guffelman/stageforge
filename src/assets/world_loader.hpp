@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -36,7 +37,7 @@ public:
     void request(const ModelName& model);
     void aim(const stagekit::Vec3& eye, float sight);
     void write(const PlaceName& name, const stagekit::PlaceEdits& edits,
-               const std::filesystem::path& folder) const;
+               const std::filesystem::path& folder);
     void writeLater(const PlaceName& name, stagekit::PlaceEdits edits,
                     std::filesystem::path folder);
     void finishWrites();
@@ -59,7 +60,7 @@ public:
     [[nodiscard]] std::vector<LoadEvent> takeEvents();
     [[nodiscard]] bool busy();
     [[nodiscard]] bool writing();
-    [[nodiscard]] std::string writeProblem();
+    [[nodiscard]] std::string writeProblem(const std::filesystem::path& folder);
     [[nodiscard]] const stagekit::IWorlds* worlds() const { return worlds_; }
 
 private:
@@ -80,6 +81,8 @@ private:
     };
 
     void requireGame(const PlaceName& name) const;
+    void writeNow(const stagekit::IWorlds& worlds, const std::string& place,
+                  const stagekit::PlaceEdits& edits, const std::filesystem::path& folder);
     void run();
     [[nodiscard]] Work nextWork();
     [[nodiscard]] Work modelWork(ModelName model);
@@ -140,7 +143,7 @@ private:
     std::deque<Errand> errands_;
     std::deque<Errand> idle_;
     std::deque<Work> writes_;
-    std::string writeProblem_;
+    std::map<std::filesystem::path, std::string> writeProblems_;
     std::shared_ptr<const OpenPlace> place_;
     std::deque<RegionId> regions_;
     std::set<RegionId> reading_;
@@ -159,6 +162,7 @@ private:
     Failures lostPictures_;
     Failures partialModels_;
     Failures lostPlants_;
+    Failures lostRegions_;
     std::vector<LoadEvent> lists_;
     std::vector<LoadEvent> events_;
     std::size_t queued_ = 0;

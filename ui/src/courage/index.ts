@@ -10,7 +10,7 @@ export {GROUP_KEYS, type GroupKey, groupOf, GROUPS, HERO, PLAYER} from "./groups
 export {COURAGE} from "./gameId";
 export {default as GUIDE_PAGES} from "./guide.json";
 export type {GameKind, MissionGoal, StageBit} from "./kinds";
-export {actorTitle, archiveTitle, clipTitle, fileStem, fileTitle, objectTitle, roomTitle, saveName, scriptsTitle, scriptTitle, shaderTitle, soundTitle, stageTitle, testTitle, versionTitle} from "./names";
+export {actorTitle, archiveTitle, clipTitle, fileStem, fileTitle, nameStages, objectTitle, roomTitle, saveName, scriptsTitle, scriptTitle, shaderTitle, soundTitle, stageTitle, testTitle, versionTitle} from "./names";
 export {type Entry, firstBodyEnd, insertEntry, missingModules, referenceNodes, referenceOf, referenceText, SHADER_REFERENCE} from "./scriptApi";
 export {freeNumber, isNumbered, isSet, lifeOf, readLive, readSetting, type Setting, settingsOf, sharedWith, unsetOf, writeLive, writeSetting} from "./settings";
 export {gameSoundOf, isMusic, isOwnSound, soundKey} from "./soundEffects";
