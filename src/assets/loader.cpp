@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <ranges>
 
+#include "assets/asset_copy.hpp"
 #include "assets/model_list.hpp"
 #include "assets/plant_models.hpp"
-#include "courage/import/convert.hpp"
 #include "courage/level/game_stage.hpp"
 #include "courage/level/stage_edits.hpp"
 #include "courage/level/stage_file.hpp"
@@ -19,8 +20,13 @@ namespace stageforge {
 using stagekit::GameData;
 namespace fs = std::filesystem;
 
-Loader::Loader(fs::path disc, const ActorModels& models, std::function<void()> wake)
-    : actorModels_(models), queue_(std::move(wake)), hasGame_(!disc.empty()) {
+Loader::Loader(fs::path disc, const ActorModels& models, std::function<void()> wake,
+               stagekit::Formats formats)
+    : actorModels_(models),
+      formats_(std::move(formats)),
+      queue_(wake),
+      worlds_(std::move(wake)),
+      hasGame_(!disc.empty()) {
     thread_ = std::thread([this, disc = std::move(disc)] { run(disc); });
 }
 
@@ -29,23 +35,34 @@ Loader::~Loader() {
     thread_.join();
 }
 
+std::vector<LoadEvent> Loader::takeEvents() {
+    std::vector<LoadEvent> events = queue_.takeEvents();
+    std::ranges::move(worlds_.takeEvents(), std::back_inserter(events));
+    return events;
+}
+
+void Loader::openPlace(const PlaceName& name) {
+    close();
+    worlds_.open(name);
+}
+
 void Loader::open(const std::string& stage) {
     if (!hasGame_) {
         stagekit::fail("opening {} needs the game disc", stage);
     }
-    queue_.cancel();
+    close();
     requestedStage_ = stage;
     queue_.setStage([this, stage](unsigned request) { loadStage(stage, request); });
 }
 
 void Loader::close() {
     queue_.cancel();
+    worlds_.close();
     requestedStage_.clear();
 }
 
 void Loader::openCustom(const fs::path& folder) {
-    queue_.cancel();
-    requestedStage_.clear();
+    close();
     queue_.setStage(
         [this, folder](unsigned request) { loadCustomStage(folder, std::nullopt, request); });
 }
@@ -65,7 +82,8 @@ void Loader::buildAdded(const fs::path& folder, std::vector<Object> models,
             queue_.send(request, LoadFailed{problem});
         }
         queue_.send(request,
-                    AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added))});
+                    AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added)),
+                               added.problems});
     });
 }
 
@@ -75,6 +93,12 @@ void Loader::draftModels(const fs::path& folder, std::vector<Object> objects) {
             queue_.send(request,
                         ModelBuilt{stagePreviews_.model(cache_.models.load(folder, object))});
         }
+    });
+}
+
+void Loader::bringModel(const fs::path& folder, const fs::path& file) {
+    queue_.addQuery([this, folder, file](unsigned request) {
+        queue_.send(request, ModelBrought{stageforge::bringModel(file, folder)});
     });
 }
 
@@ -100,6 +124,11 @@ void Loader::showAround(const fs::path& folder, const Surroundings& around, cons
 }
 
 void Loader::requestModels(const std::vector<Object>& objects) {
+    for (const Object& object : objects) {
+        if (object.isProp()) {
+            worlds_.request(object.model);
+        }
+    }
     if (!hasGame_) {
         return;
     }
@@ -149,6 +178,17 @@ void Loader::requestFile(const std::string& key, const std::string& archive, std
     });
 }
 
+void Loader::readCreature(const fs::path& file) {
+    queue_.addQuery([this, file](unsigned request) {
+        attempt(request, file.filename().string(), [&] {
+            auto creature = std::make_shared<const stagekit::Creature>(
+                stagekit::Creature::read(stagekit::newestVersion(file)));
+            queue_.send(request, loadCreature(creatureKey(file), *creature));
+            queue_.send(request, CreatureRead{file, std::move(creature)});
+        });
+    });
+}
+
 void Loader::setEdits(const fs::path& root, const ModelEdits& edits) {
     edits_.set(root, edits);
     queue_.addQuery([](unsigned) {});
@@ -187,8 +227,7 @@ void Loader::makeSound(const std::string& name, const std::optional<SoundEdit>& 
 
 void Loader::convert(const fs::path& from, const fs::path& to) {
     queue_.addQuery([this, from, to](unsigned) {
-        stagekit::convertFile(from, to);
-        queue_.announce(FileConverted{to});
+        queue_.announce(FileConverted{to, formats_.convert(from, to, {})});
     });
 }
 

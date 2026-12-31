@@ -55,6 +55,9 @@ json materialToJson(const MaterialEdit& material) {
     if (!material.colors.empty()) {
         out["colors"] = colorsToJson(material.colors);
     }
+    if (material.hasEffect) {
+        out["hasEffect"] = true;
+    }
     return out;
 }
 
@@ -72,6 +75,7 @@ void readMaterial(const json& in, MaterialEdit& material) {
     if (const auto sides = in.find("doubleSided"); sides != in.end()) {
         material.doubleSided = sides->get<bool>();
     }
+    material.hasEffect = in.value("hasEffect", material.hasEffect);
     if (const auto colors = in.find("colors"); colors != in.end()) {
         for (const auto& [name, color] : colors->items()) {
             material.colors[name] = readColor(color.get<std::string>());

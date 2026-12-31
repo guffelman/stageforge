@@ -40,7 +40,7 @@ function Amount({title, value, most, shown, onChange}: AmountProps) {
 }
 
 function Editor({sound, width, height, send}: PanelProps & {sound: OpenSound}) {
-  const {seconds, peaks, loudest} = sound;
+  const {seconds, peaks, loudest, evenVolume} = sound;
   const {at: heard} = useLatest("heard");
   const [draft, setDraft] = useState<Partial<SoundEdit>>({});
   useEffect(() => setDraft({}), [sound]);
@@ -98,6 +98,7 @@ function Editor({sound, width, height, send}: PanelProps & {sound: OpenSound}) {
           shown={`${Math.round(volume * 100)}%`}
           onChange={(value, preview) => change({volume: value}, preview)}
         />
+        <button className="action" onClick={() => change({volume: evenVolume}, false)}>Even loudness</button>
         <Amount
           title="Fade in"
           value={fadeIn}

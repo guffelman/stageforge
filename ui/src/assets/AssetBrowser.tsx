@@ -1,4 +1,4 @@
-import {Fragment, useMemo, useState} from "react";
+import {Fragment, useEffect, useMemo, useState} from "react";
 
 import Empty from "../controls/Empty";
 import {useFilter, type Choice} from "../controls/filter";
@@ -12,6 +12,7 @@ import {parentsOf} from "../controls/treeNodes";
 import {useGoTo, useLatest} from "../state/store";
 import AssetDetails from "./AssetDetails";
 import {allAssets, findFolder, folderNodes, type Asset, type AssetKind, type Folder} from "./assets";
+import {useAssetDrag} from "./useAssetDrag";
 import {useAssets} from "./useAssets";
 
 const TREE_WIDTH = 240;
@@ -53,6 +54,7 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
   const placed = useMemo(() => new Set(objects.map(({name}) => name)), [objects]);
   const [picked, setPicked] = useState<string | null>(null);
   const bar = useFilterBar(CHOICES_HEIGHT);
+  const {held, grab} = useAssetDrag(send);
   const nodes = useMemo(() => folderNodes(roots), [roots]);
   const folder = useMemo(() => findFolder(roots, place) ?? roots[0], [roots, place]);
   const inside = useMemo(() => (folder === undefined ? [] : allAssets(folder)), [folder]);
@@ -65,6 +67,7 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
     [placed],
   );
   const filter = useFilter(inside, choices, textOf);
+  useEffect(filter.clear, [stage]);
   const asset = useMemo(() => inside.find(({key}) => key === picked) ?? null, [inside, picked]);
   if (folder === undefined) return null;
 
@@ -128,9 +131,11 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
             />
           }
           onPick={(entry) => (entry.folder ? goTo(entry.folder.key) : setPicked(entry.key))}
+          onGrab={({asset: grabbed}, event) => grabbed && grab(grabbed, event)}
           onUse={({asset: used}) => used?.actions[0] && send(used.actions[0].command)}
         />
       </div>
+      {held !== null && <div className="tip" style={{left: held.x, top: held.y}}>{held.title}</div>}
       {asset !== null && <AssetDetails asset={asset} height={height} send={send} />}
     </div>
   );

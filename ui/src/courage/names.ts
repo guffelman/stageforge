@@ -21,6 +21,7 @@ export const versionTitle = (stage: string, room: number | null, version: number
 
 export function objectTitle(object: ListedObject): string {
   const {name, tag, arrival, path, exit} = object;
+  if (object.kind === "prop") return `Prop ${name}`;
   if (path !== null) return `Path ${path.path}, point ${path.point + 1} of ${path.count}`;
   if (arrival !== null) return `Arrival point ${arrival}`;
   if (object.ownEffect !== "") return object.ownEffect;
@@ -52,6 +53,8 @@ export const fileTitle = (name: string) => {
     .replace(/([a-z])([A-Z])/g, (_, end: string, start: string) => `${end} ${start.toLowerCase()}`);
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+export const shaderTitle = (name: string) => fileTitle(name.replace(/^materials\//, ""));
 
 export const testTitle = (name: string) => fileTitle(name.replace(/^test_?/, ""));
 

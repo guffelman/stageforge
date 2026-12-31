@@ -1,5 +1,5 @@
 import {COLORS, type IconName} from "../controls/Icon";
-import {basicAsset, fileStem, fileTitle, folderOf, gameSoundAsset, gameSoundOf, GROUPS, isMusic, isOwnSound, modelAsset, ownEffectAsset, ownSoundAsset, pieceAsset, placing, scriptsTitle, scriptTitle, SHADER_LOOKS, soundAsset, stageAsset} from "../courage";
+import {basicAsset, fileStem, fileTitle, folderOf, gameSoundAsset, gameSoundOf, GROUPS, isMusic, isOwnSound, modelAsset, ownEffectAsset, ownSoundAsset, pieceAsset, placing, scriptsTitle, scriptTitle, SHADER_LOOKS, shaderTitle, soundAsset, stageAsset} from "../courage";
 import type {GameFile, OwnEffect, Piece, ProjectAsset, ProjectFiles, ScriptFile, ShaderFile, TexturePack} from "../state/protocol";
 import type {Action, Asset, AssetKind, Folder} from "./assets";
 
@@ -36,7 +36,7 @@ function fileAsset({path, kind}: ProjectAsset): Asset {
     color,
     own: true,
     actions: [
-      {title: use, icon: "add", command: {type: "useAsset", path}},
+      {title: use, icon: "add", command: {type: "useAsset", path}, places: kind === "model"},
       {title: "Show the file", icon: "folder", command: {type: "showAsset", path}},
       ...(kind === "sound" ? [] : [{title: "Convert...", icon: "copy", command: {type: "convertAsset", path}} satisfies Action]),
     ],
@@ -152,7 +152,7 @@ function shaderState({on, problem}: ShaderFile) {
 const shaderAsset = (shader: ShaderFile): Asset => ({
   ...shaderState(shader),
   key: `shader ${shader.name}`,
-  title: fileTitle(shader.name),
+  title: shaderTitle(shader.name),
   code: "",
   kind: "shader",
   icon: "light",

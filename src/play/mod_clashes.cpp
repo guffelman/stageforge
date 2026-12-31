@@ -14,12 +14,12 @@ struct Claims {
 
 }  // namespace
 
-std::vector<ModClash> findClashes(const stagekit::IFramework& framework,
+std::vector<ModClash> findClashes(const stagekit::IModBuilder& builder,
                                   const std::vector<NamedMod>& mods) {
     std::vector<ModClash> out;
     std::vector<Claims> before;
     for (const auto& [name, folder] : mods) {
-        Claims claims{name, framework.modClaims(folder)};
+        Claims claims{name, builder.modClaims(folder)};
         std::ranges::sort(claims.held);
         for (const Claims& other : before) {
             std::vector<std::string> shared;

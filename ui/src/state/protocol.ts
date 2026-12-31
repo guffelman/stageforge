@@ -34,7 +34,7 @@ export interface Exit extends Destination {
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp" | "prop";
 
 export type ModelUse = "solid" | "shown" | "water" | "barrier" | "creature";
 
@@ -67,6 +67,12 @@ export interface ScreenLook {
   focus: number;
 }
 
+export interface StageCamera {
+  name: string;
+  title: string;
+  use: string;
+}
+
 export type BakeQuality = "draft" | "good" | "best";
 export interface StageLight {
   sky: string;
@@ -75,6 +81,7 @@ export interface StageLight {
   bakeQuality: BakeQuality;
   screen: ScreenLook;
   music: string;
+  camera: string;
 }
 
 export interface LampLook {
@@ -88,6 +95,26 @@ export interface FlameLook {
   height: number;
 }
 
+export interface Place {
+  stage: string;
+  title: string;
+  objects: number;
+}
+
+export interface Building {
+  id: number;
+  model: string;
+  parts: number;
+  size: Triple;
+}
+
+export interface PropKind {
+  model: string;
+  uses: number;
+  readable: boolean;
+  size: Triple;
+}
+
 export interface ListedObject {
   id: number;
   kind: Kind;
@@ -99,6 +126,7 @@ export interface ListedObject {
   params: string;
   angle: Triple;
   script: string;
+  scriptSwitches: number[];
   ownEffect: string;
   placed: boolean;
   live: boolean;
@@ -108,6 +136,11 @@ export interface ListedObject {
   exit: Exit | null;
 }
 
+export interface OwnMaterial {
+  name: string;
+  effect: string;
+}
+
 export interface SceneObject extends ListedObject {
   position: Triple;
   spot: Triple;
@@ -115,7 +148,9 @@ export interface SceneObject extends ListedObject {
   scriptValues: Record<string, OptionValue>;
   scriptLinks: ScriptLink[];
   modelFiles: GameFile[];
+  materials: OwnMaterial[];
   model: string;
+  facts: [string, string][];
   isRoom: boolean;
   triggers: boolean;
   sources: number[] | null;
@@ -179,6 +214,48 @@ export interface Plugin {
   values: Record<string, OptionValue>;
 }
 
+export interface Swing {
+  from: number;
+  to: number;
+  usesBlade: boolean;
+}
+
+export interface CreatureMove {
+  name: string;
+  stands: number;
+  numbers: Record<string, number>;
+  swings: Swing[];
+  hasClip: boolean;
+}
+
+export interface SoundMoment {
+  name: string;
+  isVoice: boolean;
+  sounds: string[];
+}
+
+export interface CreatureMoves {
+  object: number | null;
+  loading: boolean;
+  problem: string;
+  reach: number;
+  moves: CreatureMove[];
+  sounds: SoundMoment[];
+  clips: string[];
+}
+
+export interface Blade {
+  move: string;
+  frames: number;
+  reach: number[];
+  height: number[];
+}
+
+export interface CreatureProblem {
+  object: number;
+  text: string;
+}
+
 export interface PluginAbout {
   name: string;
   title: string;
@@ -187,6 +264,7 @@ export interface PluginAbout {
   author: string;
   problem: string;
   builtIn: boolean;
+  outdated: boolean;
 }
 
 export interface PluginTool {
@@ -438,6 +516,7 @@ export type AlphaMode = "opaque" | "cutout" | "blend";
 
 export interface ModelMaterial {
   name: string;
+  effect: string;
   alpha: AlphaMode | null;
   doubleSided: boolean;
   colors: Record<string, string>;
@@ -470,6 +549,7 @@ export interface OpenSound extends SoundEdit {
   seconds: number;
   peaks: number[];
   loudest: number;
+  evenVolume: number;
   problem: string;
 }
 
@@ -491,6 +571,11 @@ export interface EditorState {
   solids: boolean;
   paths: boolean;
   probes: boolean;
+  missing: boolean;
+  sight: number;
+  whole: boolean;
+  weather: number;
+  weathers: string[];
   scriptUnsaved: boolean;
   unsaved: boolean;
 }
@@ -515,10 +600,13 @@ export interface Saves {
   chosen: {file: string; name: string; slot: number} | null;
 }
 
+export type GamePart = "mods" | "scripting" | "launcher" | "saves" | "options" | "log" | "worlds";
+
 export interface Play {
   state: "stopped" | "starting" | "playing" | "stopping";
   framework: string;
   frameworks: {id: string; title: string}[];
+  parts: GamePart[];
   program: string;
   problems: string[];
 }
@@ -702,7 +790,9 @@ export type Event =
   | {type: "shortcuts"; shortcuts: Shortcut[]}
   | ({type: "project"} & Project)
   | {type: "recent"; projects: RecentProject[] | null; first: boolean}
-  | {type: "stages"; names: string[]; own: string[]}
+  | {type: "stages"; names: string[]; own: string[]; places: Place[]}
+  | {type: "props"; props: PropKind[]}
+  | {type: "buildings"; buildings: Building[]}
   | {type: "actors"; actors: Actor[]}
   | {type: "pieces"; pieces: Piece[]}
   | {type: "models"; files: GameFile[]}
@@ -745,6 +835,12 @@ export type Event =
   | ({type: "otherMods"} & OtherMods)
   | {type: "clashes"; clashes: ModClash[]}
   | {type: "waters"; waters: Water[]}
+  | {type: "cameras"; cameras: StageCamera[]}
+  | ({type: "moves"} & CreatureMoves)
+  | ({type: "blade"} & Blade)
+  | {type: "moveFrame"; frame: number; playing: boolean}
+  | {type: "creatures"; problems: CreatureProblem[]}
+  | {type: "unbuilt"; problems: string[]}
   | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
   | ({type: "message"} & Message);
@@ -789,8 +885,8 @@ export type Command =
   | ({type: "openModel"} & GameFile)
   | {type: "closeModel" | "editModel" | "loadModel" | "restoreModel"}
   | {type: "editPicture" | "loadPicture" | "restorePicture" | "restoreMaterial"; name: string}
-  | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>}
-  | {type: "openSound"; name: string}
+  | {type: "material"; name: string; alpha?: AlphaMode; doubleSided?: boolean; colors?: Record<string, string>; hasEffect?: boolean}
+  | {type: "openSound" | "hearSound"; name: string}
   | {type: "addSound" | "loadSound" | "exportSound" | "restoreSound" | "stopSound"}
   | {type: "playSound"; at: number}
   | {type: "playInGame"; number: number}
@@ -806,6 +902,7 @@ export type Command =
   | {type: "addPlugin"}
   | {type: "downloadPlugin"; address: string}
   | {type: "removePlugin"; name: string}
+  | {type: "updatePlugin"; name: string}
   | {type: "runPluginTool"; plugin: string; name: string; values: Record<string, OptionValue>}
   | {type: "editCutscenes"; cutscenes: Cutscene[]}
   | {type: "newCutscene"; name: string; number: number}
@@ -813,6 +910,13 @@ export type Command =
   | ({type: "takeView" | "showView"} & ViewEnd)
   | ({type: "takeSpot"; move: Move; part?: number} & ShotPlace)
   | ({type: "addToCast"; id: number} & ShotPlace)
+  | {type: "openMoves"; id: number}
+  | {type: "closeMoves"}
+  | ({type: "setMomentSounds"} & SoundMoment)
+  | {type: "chooseMove"; move: string}
+  | {type: "playMove"; on: boolean}
+  | {type: "seekMove"; at: number}
+  | {type: "editMove"; move: string; swing: number | null; values: Record<string, number>}
   | {type: "stopPreview" | "usualLens"}
   | {type: "setNumber"; name: string; value: number}
   | {type: "setItem"; slot: number; item: number}
@@ -868,6 +972,7 @@ export type Command =
   | {type: "tryFlow"; script: string; method: string; given: OptionValue[]}
   | {type: "askHints"; line: number; column: number}
   | {type: "newShader"; title: string; text: string}
+  | {type: "newEffect"; material: string; text: string}
   | {type: "addPack"}
   | {type: "keepPrefab"; title: string}
   | {type: "addPrefab" | "removePrefab" | "showPrefab"; name: string}
@@ -880,12 +985,17 @@ export type Command =
   | {type: "addAssets"; folder: string}
   | {type: "addFolder"; parent: string; name: string}
   | {type: "useAsset" | "showAsset" | "convertAsset"; path: string}
-  | {type: "snap" | "solids" | "paths" | "probes"; on?: boolean}
+  | {type: "placeAt"; x: number; y: number; command: Command}
+  | {type: "snap" | "solids" | "paths" | "probes" | "missing"; on?: boolean}
+  | {type: "sight"; value: number}
+  | {type: "pickWhole"; on: boolean}
+  | {type: "addProp"; model: string}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}
   | {type: "addShape"; shape: "room" | "doorway" | "block" | "water" | "barrier"}
   | {type: "hour"; hour: number}
+  | {type: "weather"; weather: number}
   | {type: "layer"; layer: number | null}
   | {type: "room"; room: number | null; go?: boolean}
   | {type: "tool"; tool: Tool}

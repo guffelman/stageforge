@@ -7,6 +7,8 @@
 #include <map>
 #include <utility>
 
+#include "project/plugin_copies.hpp"
+#include "project/shaders.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
@@ -21,6 +23,7 @@ namespace fs = std::filesystem;
 
 constexpr std::string_view kDownload = ".download";
 constexpr std::string_view kRemoved = ".removed";
+constexpr std::chrono::seconds kCheckEvery{2};
 
 void checkPlugins(const json& held) {
     for (const json& plugin : held) {
@@ -154,13 +157,15 @@ void Plugins::install(const fs::path& from, bool on) {
         fs::create_directories(folder.parent_path());
         fs::copy(from, folder, fs::copy_options::recursive);
         fs::remove_all(folder / ".git");
+        sources_.note(folder, from);
+        outdated_.erase(plugin.name);
     }
     if (!has(plugin.name)) {
         json held = part_.held();
         held.push_back({{"name", plugin.name}, {"on", on}, {"values", json::object()}});
         part_.edit(std::move(held));
-        std::ranges::copy(plugin.needs, std::back_inserter(wanted_));
     }
+    std::ranges::copy(plugin.needs, std::back_inserter(wanted_));
     installed_(folder);
 }
 
@@ -183,7 +188,23 @@ void Plugins::downloadNext() {
     }
 }
 
+void Plugins::findOutdated() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now - checked_ < kCheckEvery) {
+        return;
+    }
+    checked_ = now;
+    outdated_.clear();
+    for (const json& plugin : part_.held()) {
+        const auto name = plugin.at("name").get<std::string>();
+        if (sources_.newer(extensions_.plugin(name))) {
+            outdated_.insert(name);
+        }
+    }
+}
+
 void Plugins::watch() {
+    findOutdated();
     downloadNext();
     if (!download_.valid() ||
         download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
@@ -196,6 +217,7 @@ void Plugins::watch() {
             stagekit::fail("the plugin {} was asked for, but {} was downloaded", expected_, name);
         }
         install(folder, !isNeeded(name));
+        sources_.forget(extensions_.plugin(name));
     } catch (const std::exception&) {
         fs::remove_all(folder);
         throw;
@@ -208,17 +230,36 @@ void Plugins::remove(const std::string& name) {
     std::erase_if(held.get_ref<json::array_t&>(),
                   [&](const json& one) { return one.at("name") == name; });
     part_.edit(std::move(held));
-    const fs::path folder = extensions_.plugin(name);
-    if (extensions_.feature(name) && fs::is_directory(folder)) {
-        const fs::path removed = extensions_.plugin(kRemoved) / name;
-        fs::remove_all(removed);
-        fs::create_directories(removed.parent_path());
-        fs::rename(folder, removed);
+    if (extensions_.feature(name) && fs::is_directory(extensions_.plugin(name))) {
+        setAside(name);
     }
 }
 
+fs::path Plugins::setAside(const std::string& name) const {
+    const fs::path removed = extensions_.plugin(kRemoved) / name;
+    fs::remove_all(removed);
+    fs::create_directories(removed.parent_path());
+    fs::rename(extensions_.plugin(name), removed);
+    return removed;
+}
+
+void Plugins::update(const std::string& name) {
+    const fs::path folder = extensions_.plugin(name);
+    const auto source = sources_.newer(folder);
+    if (!source) {
+        stagekit::fail("{} has no newer version to take", name);
+    }
+    stagekit::requireNoLinks(*source);
+    if (stagekit::readPlugin(*source).name != name) {
+        stagekit::fail("{} now holds another plugin", source->string());
+    }
+    const fs::path before = setAside(name);
+    install(*source);
+    refreshCopies(extensions_.root(), before, folder);
+}
+
 void Plugins::addLibraries(const std::string& name, std::set<std::string>& added,
-                           stagekit::Mod& mod) const {
+                           PluginParts& parts) const {
     if (!added.insert(name).second) {
         return;
     }
@@ -228,16 +269,31 @@ void Plugins::addLibraries(const std::string& name, std::set<std::string>& added
         stagekit::fail("{}", problem);
     }
     for (const stagekit::PluginNeed& need : plugin.needs) {
-        addLibraries(need.name, added, mod);
+        addLibraries(need.name, added, parts);
     }
     for (auto& [file, data] : stagekit::readLibraries(folder, plugin)) {
-        if (!mod.libraries.emplace(file, std::move(data)).second) {
+        if (!parts.libraries.emplace(file, std::move(data)).second) {
             stagekit::fail("{} has {}, and another plugin has it too", plugin.title, file);
         }
     }
 }
 
-void Plugins::addTo(stagekit::Mod& mod) const {
+void Plugins::addShaders(std::map<std::string, std::string>& shaders) const {
+    for (const json& plugin : entries()) {
+        if (!plugin.at("on").get<bool>()) {
+            continue;
+        }
+        const auto name = plugin.at("name").get<std::string>();
+        for (const Shader& shader : shadersIn(extensions_.folder(name))) {
+            if (shader.on) {
+                shaders.try_emplace(shader.name, stagekit::readText(shader.file));
+            }
+        }
+    }
+}
+
+PluginParts Plugins::parts() const {
+    PluginParts out;
     std::set<std::string> added;
     for (const json& plugin : entries()) {
         if (!plugin.at("on").get<bool>()) {
@@ -247,13 +303,14 @@ void Plugins::addTo(stagekit::Mod& mod) const {
         const fs::path folder = extensions_.folder(name);
         const fs::path script = stagekit::scriptFile(folder, stagekit::kSystemScript);
         if (fs::is_regular_file(script)) {
-            mod.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
+            out.systems[name] = {stagekit::readText(script), readValues(plugin.at("values"))};
         }
         for (const auto& [use, text] : stagekit::readScripts(folder / stagekit::kItemUses)) {
-            mod.itemUses[std::format("{}/{}", name, use)] = text;
+            out.itemUses[std::format("{}/{}", name, use)] = text;
         }
-        addLibraries(name, added, mod);
+        addLibraries(name, added, out);
     }
+    return out;
 }
 
 std::vector<std::string> Plugins::namesOn() const {
@@ -272,7 +329,7 @@ std::vector<InstalledPlugin> Plugins::list() const {
         const auto name = plugin.at("name").get<std::string>();
         try {
             const auto plugin = stagekit::readPlugin(extensions_.folder(name));
-            out.push_back({plugin, missingNeed(plugin), isBuiltIn(name)});
+            out.push_back({plugin, missingNeed(plugin), isBuiltIn(name), outdated_.contains(name)});
         } catch (const stagekit::Error& error) {
             out.push_back({{.name = name, .title = name}, error.what()});
         }

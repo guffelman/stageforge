@@ -76,13 +76,16 @@ std::vector<stagekit::Matrix> skin(const ActorBody& body,
     return out;
 }
 
-ActorBody readBody(stagekit::GameData& game, const GameFile& source, const std::string& stage) {
-    const stagekit::Model model = game.model(source.archive, nameOf(source), stage);
+ActorBody bodyOf(const stagekit::Model& model) {
     ActorBody out;
     out.mesh.add(model, {}, kActorAmbient);
     out.skeleton = model.skeleton;
     out.inverseRest = inverseRest(out.skeleton);
     return out;
+}
+
+ActorBody readBody(stagekit::GameData& game, const GameFile& source, const std::string& stage) {
+    return bodyOf(game.model(source.archive, nameOf(source), stage));
 }
 
 }  // namespace
@@ -194,6 +197,18 @@ ActorData loadAsset(stagekit::GameData& game, const GameFile& file) {
     ActorData out;
     out.key = kAssetKey;
     out.bodies.push_back(readBody(game, file, ""));
+    out.bounds = out.bodies.front().mesh.bounds;
+    return out;
+}
+
+std::string creatureKey(const std::filesystem::path& file) {
+    return "creature:" + file.generic_string();
+}
+
+ActorData loadCreature(const std::string& key, const stagekit::Creature& creature) {
+    ActorData out;
+    out.key = key;
+    out.bodies.push_back(bodyOf(creature.model));
     out.bounds = out.bodies.front().mesh.bounds;
     return out;
 }

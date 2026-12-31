@@ -15,7 +15,9 @@
 #include "assets/load_queue.hpp"
 #include "assets/own_blend.hpp"
 #include "assets/pack_pictures.hpp"
+#include "assets/world_loader.hpp"
 #include "scene/level.hpp"
+#include "stagekit/plugin/formats.hpp"
 
 namespace stageforge {
 
@@ -34,7 +36,8 @@ class Loader {
 public:
     using GameTask = std::function<void(const GameWork&)>;
 
-    Loader(std::filesystem::path disc, const ActorModels& models, std::function<void()> wake);
+    Loader(std::filesystem::path disc, const ActorModels& models, std::function<void()> wake,
+           stagekit::Formats formats = {});
     ~Loader();
     Loader(const Loader&) = delete;
     Loader& operator=(const Loader&) = delete;
@@ -43,16 +46,19 @@ public:
     void askForProject(std::string_view what, GameTask task);
     [[noreturn]] void failUnbuilt(std::string_view what) const;
     void open(const std::string& stage);
+    void openPlace(const PlaceName& name);
     void openCustom(const std::filesystem::path& folder);
     void close();
     void rebuild(const std::filesystem::path& folder, std::vector<Object> models);
     void buildAdded(const std::filesystem::path& folder, std::vector<Object> models,
                     level::RoomNumbers rooms);
     void draftModels(const std::filesystem::path& folder, std::vector<Object> objects);
+    void bringModel(const std::filesystem::path& folder, const std::filesystem::path& file);
     void openOwnBlend(const std::filesystem::path& folder, Surroundings around);
     void requestModels(const std::vector<Object>& objects);
     void setOwnFiles(const std::filesystem::path& folder);
     void requestBaked(const std::string& stage);
+    void readCreature(const std::filesystem::path& file);
     void requestFile(const std::string& key, const std::string& archive, std::size_t entry);
     void setEdits(const std::filesystem::path& root, const ModelEdits& edits);
     void setPacks(std::vector<std::filesystem::path> folders);
@@ -66,8 +72,9 @@ public:
     [[nodiscard]] GameFile bodyFile(const ActorModel& model) const;
     [[nodiscard]] bool claim(const std::string& key) { return queue_.claim(key, queue_.request()); }
     [[nodiscard]] bool hasGame() const { return hasGame_; }
-    [[nodiscard]] std::vector<LoadEvent> takeEvents() { return queue_.takeEvents(); }
-    [[nodiscard]] bool busy() { return !listed_ || queue_.busy(); }
+    [[nodiscard]] std::vector<LoadEvent> takeEvents();
+    [[nodiscard]] bool busy() { return !listed_ || queue_.busy() || worlds_.busy(); }
+    [[nodiscard]] WorldLoader& worlds() { return worlds_; }
 
     [[nodiscard]] level::StageCache& cache() { return cache_; }
 
@@ -98,7 +105,9 @@ private:
     void attempt(unsigned request, const std::string& what, const std::function<void()>& load);
 
     const ActorModels& actorModels_;
+    stagekit::Formats formats_;
     LoadQueue queue_;
+    WorldLoader worlds_;
     std::atomic<bool> hasGame_;
     std::atomic<bool> listed_ = false;
     bool actorsListed_ = false;

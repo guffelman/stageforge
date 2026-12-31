@@ -13,12 +13,13 @@ bool ScriptCheck::canCheck() const {
     return editor_.script() && editor_.script()->kind == CodeKind::Script;
 }
 
-stagekit::IScriptGuide& ScriptCheck::guide() {
+stagekit::IScriptGuide* ScriptCheck::guide() {
     if (game_ != &files_.game()) {
         game_ = &files_.game();
-        guide_ = game_->scriptGuide();
+        const stagekit::IScripting* scripting = game_->scripting();
+        guide_ = scripting != nullptr ? scripting->scriptGuide() : nullptr;
     }
-    return *guide_;
+    return guide_.get();
 }
 
 void ScriptCheck::update() {
@@ -32,18 +33,19 @@ void ScriptCheck::update() {
     }
     pending_ = false;
     problems_.clear();
-    if (canCheck()) {
+    if (stagekit::IScriptGuide* const known = guide(); known != nullptr && canCheck()) {
         const std::string& text = editor_.script()->text;
         problems_ =
-            guide().problems(text, stagekit::gatherModules({text}, files_.extensions().reader()));
+            known->problems(text, stagekit::gatherModules({text}, files_.extensions().reader()));
     }
 }
 
 std::vector<stagekit::ScriptHint> ScriptCheck::hints(stagekit::ScriptSpot spot) {
-    if (!canCheck()) {
+    stagekit::IScriptGuide* const known = guide();
+    if (known == nullptr || !canCheck()) {
         return {};
     }
-    return guide().hints(editor_.script()->text, spot);
+    return known->hints(editor_.script()->text, spot);
 }
 
 }  // namespace stageforge

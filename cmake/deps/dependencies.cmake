@@ -20,7 +20,7 @@ set(STRATUS_SLANG ON CACHE BOOL "" FORCE)
 set(STRATUS_OPENGL OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(stratus
     GIT_REPOSITORY https://github.com/Pucas01/Stratus.git
-    GIT_TAG a9fc78c441331b2f4fa6d57c90a9a296b7e3ccb1
+    GIT_TAG e25717783b3c4d8e61a1877dd6ef42ae577650e1
     SYSTEM)
 
 set(CREACT_STRATUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -31,7 +31,7 @@ FetchContent_Declare(creact_stratus
 
 FetchContent_Declare(stagekit
     GIT_REPOSITORY https://git.gert.me/guffelman/stagekit.git
-    GIT_TAG b5ee5fc0d63c71b1a703d310ba15147402553746)
+    GIT_TAG 21d5d151b404c070900ef51528403b5b1e46f59d)
 
 FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git

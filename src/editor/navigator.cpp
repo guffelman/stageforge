@@ -19,6 +19,8 @@ constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kEyeHeight = 400;
 constexpr float kStandBefore = 110;
 constexpr float kStartPitch = -0.2F;
+constexpr float kOverYaw = 0.6F;
+constexpr float kOverPitch = -0.45F;
 constexpr float kLookAhead = 1000;
 
 float yawRadians(const Object& object) { return yawDegrees(object) * kPi / 180; }
@@ -41,6 +43,11 @@ void Navigator::goToStart() {
         view_.setRoom(view_.roomOf(*spawn));
         standAt(*spawn);
     }
+}
+
+void Navigator::lookOver(const stagekit::Bounds& bounds) {
+    camera_.place(bounds.center(), kOverYaw, kOverPitch);
+    camera_.frame(bounds);
 }
 
 void Navigator::goToArrival(const level::Arrival& arrival) {

@@ -34,6 +34,7 @@ void addModels(const UiPorts& ui, Editor& editor);
 void addSounds(const UiPorts& ui, Editor& editor, SoundPlayer& player);
 void addTalks(const UiPorts& ui, Editor& editor);
 void addCutscenes(const UiPorts& ui, Editor& editor, LiveStage& live);
+void addMoves(const UiPorts& ui, Editor& editor);
 void addProjectParts(const UiPorts& ui, Editor& editor);
 void addPlugins(const UiPorts& ui, Editor& editor);
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest);

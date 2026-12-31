@@ -24,13 +24,14 @@ export const SEARCH = "search";
 
 const HOMES: Record<WorkspaceKey, string[]> = {
   mod: ["overview", "versions", "plugins", "settings", "guide"],
-  world: ["scene", "changes", "view", "inspector", "link", "assets"],
+  world: ["scene", "changes", "view", "inspector", "link", "assets", "buildings", "props"],
   story: ["people", "talks", "cutscenes", "missions", "story"],
-  content: ["items", "effects", "sound", "menu"],
+  content: ["items", "moves", "effects", "sound", "menu"],
   code: ["script", "tests", "profiler"],
 };
 const HOME_OF = new Map(WORKSPACES.flatMap(({key}) => HOMES[key].map((panel) => [panel, key] as const)));
 
+export const panelsOf = (workspace: WorkspaceKey) => HOMES[workspace];
 export const homeOf = (panel: string): WorkspaceKey => HOME_OF.get(panel) ?? "world";
 
 export function panelOf(place: string): string {
@@ -48,8 +49,8 @@ function arrange(areas: Partial<Record<Area, string[]>>, sizes: Partial<Record<S
 
 export const standardLayout = (): Layout => ({
   mod: arrange({center: ["overview", "versions", "plugins", "settings"], right: ["guide"]}, {right: 460}),
-  world: arrange({left: ["scene", "changes"], center: ["view"], right: ["inspector", "link"], bottom: ["assets"]}),
+  world: arrange({left: ["scene", "changes"], center: ["view"], right: ["inspector", "link"], bottom: ["assets", "buildings", "props"]}),
   story: arrange({center: ["people", "talks", "cutscenes", "missions", "story"], right: ["view"]}, {right: 440}),
-  content: arrange({center: ["items", "effects", "sound", "menu"], right: ["view"]}, {right: 520}),
+  content: arrange({center: ["items", "moves", "effects", "sound", "menu"], right: ["view"]}, {right: 520}),
   code: arrange({center: ["script"], right: ["guide"], bottom: ["tests", "profiler"]}, {right: 460, bottom: 240}),
 });

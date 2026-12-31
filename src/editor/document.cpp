@@ -11,10 +11,15 @@
 #include "courage/level/stage_edits.hpp"
 #include "courage/level/stage_file.hpp"
 #include "courage/level/stage_files.hpp"
+#include "courage/mod/built_mod.hpp"
 #include "courage/mod/mod_items.hpp"
+#include "project/place_file.hpp"
+#include "scene/building.hpp"
 #include "scene/level.hpp"
+#include "scene/place_edits.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
+#include "stagekit/formats/material_effect.hpp"
 #include "stagekit/framework/script_modules.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
@@ -22,6 +27,9 @@
 
 namespace stageforge {
 namespace {
+
+constexpr std::string_view kPlaces = "places";
+constexpr std::string_view kMaps = "maps";
 
 void moveSaved(const Object& before, Object& after) {
     if (!after.saved || after.saved != before.saved) {
@@ -56,7 +64,7 @@ std::vector<HomeMove> reversed(std::vector<HomeMove> moves) {
 
 }  // namespace
 
-Document::Document(Loader& loader, const stagekit::IFramework& game, level::Project projects,
+Document::Document(Loader& loader, const stagekit::IGame& game, level::Project projects,
                    std::filesystem::path previews, Animations::Play play)
     : loader_(loader),
       project_(std::move(projects)),
@@ -71,9 +79,14 @@ Document::Document(Loader& loader, const stagekit::IFramework& game, level::Proj
                            .revision = [this] { return animations_.revision(); },
                            .read = [this]() -> const Swaps& { return animations_.swaps(); },
                            .write = [this](const Swaps& to) { animations_.setSwaps(to); }});
+    loader_.worlds().use(game);
 }
 
 void Document::open(const std::string& stage) {
+    if (const auto place = PlaceName::read(stage)) {
+        loader_.openPlace(*place);
+        return;
+    }
     const std::filesystem::path folder = project_.folder(stage);
     if (level::isCustomStage(folder)) {
         loader_.openCustom(folder);
@@ -92,11 +105,13 @@ void Document::setProject(level::Project projects) {
     undoLog_.restart(UndoScope::Project);
 }
 
-void Document::useGame(const stagekit::IFramework& game) {
+void Document::useGame(const stagekit::IGame& game) {
     if (&game == &files_.game()) {
+        loader_.worlds().listAgain();
         return;
     }
     files_.useGame(game);
+    loader_.worlds().use(game);
     contents_.plugins().useExtensions(files_.extensions());
 }
 
@@ -106,7 +121,8 @@ void Document::addDefaultPlugins() {
     undoLog_.restart(UndoScope::Project);
 }
 
-void Document::setScene(Scene scene) {
+void Document::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
+    place_ = std::move(place);
     original_ = std::move(scene);
     scene_ = original_;
     history_ = {};
@@ -119,6 +135,10 @@ void Document::setScene(Scene scene) {
 }
 
 void Document::loadChanges() {
+    if (place_ != nullptr) {
+        loadPlace();
+        return;
+    }
     const bool isGameStage = isOpen() && !level::isCustomStage(folder());
     if (isGameStage) {
         builder_.setGameStage(folder());
@@ -139,6 +159,56 @@ void Document::loadChanges() {
     animations_.open(folder(), std::move(edits.swaps));
     undoLog_.restart(UndoScope::Stage);
     readable_ = true;
+}
+
+std::filesystem::path Document::placeFile() const {
+    return stagekit::safePath(project_.root() / kPlaces, place_->name.text() + ".json");
+}
+
+std::filesystem::path Document::mapFolder() const {
+    return stagekit::safePath(project_.root() / kMaps, place_->name.text());
+}
+
+void Document::loadPlace() {
+    if (const std::filesystem::path file = placeFile(); std::filesystem::exists(file)) {
+        const stagekit::PlaceEdits edits = readPlaceFile(file);
+        std::vector<Object> props;
+        for (const stagekit::PlacedObject& added : edits.added) {
+            props.push_back(propFrom(added, *place_));
+            props.back().id = scene_.nextId();
+        }
+        loader_.requestModels(props);
+        scene_.replace({}, props);
+        const StockEdits stock = readStockEdits(original_, edits, *place_);
+        scene_.replace(stock.change.before, stock.change.after);
+        if (stock.lost > 0) {
+            stagekit::fail(
+                "{} of your changes are to objects this game no longer has. {} keeps them, and "
+                "saving this place is off",
+                stock.lost, file.string());
+        }
+    }
+    readable_ = true;
+}
+
+void Document::savePlace() {
+    if (!readable_) {
+        stagekit::fail("{} could not be read, and saving would replace it", placeFile().string());
+    }
+    finishPreview();
+    const stagekit::PlaceEdits edits = editsBetween(original_, scene_, *place_);
+    writePlaceFile(placeFile(), edits);
+    history_.markSaved();
+    const std::filesystem::path draft = mapFolder().string() + ".draft";
+    std::filesystem::remove_all(draft);
+    if (!edits.empty()) {
+        std::filesystem::create_directories(draft);
+        loader_.worlds().write(place_->name, edits, draft);
+    }
+    std::filesystem::remove_all(mapFolder());
+    if (!edits.empty()) {
+        std::filesystem::rename(draft, mapFolder());
+    }
 }
 
 void Document::requireOpen() const {
@@ -162,6 +232,14 @@ stagekit::Mod Document::save() {
     if (!project_.isSaved()) {
         contents_.plugins().addDefaults();
     }
+    if (place_ != nullptr) {
+        contents_.save();
+        if (!project_.isSaved()) {
+            project_.setMod(project_.info().mod);
+        }
+        savePlace();
+        return {};
+    }
     if (isOpen() && (stageUnsaved() || !savesOthers || project_.has(scene_.stage()))) {
         saveStage();
     }
@@ -169,19 +247,26 @@ stagekit::Mod Document::save() {
     if (!project_.isSaved()) {
         project_.setMod(project_.info().mod);
     }
-    buildMissing();
+    buildChanged();
+    if (files_.game().mods() == nullptr) {
+        return {};
+    }
     return writeMod();
 }
 
-void Document::buildMissing() {
+void Document::buildChanged() {
     for (const std::string& stage : project_.info().stages) {
         const std::filesystem::path folder = project_.folder(stage);
-        if (level::isBuilt(folder) || !level::isCustomStage(folder)) {
+        if (!std::filesystem::is_directory(folder) || level::isBuilt(folder)) {
             continue;
         }
-        if (const auto files = level::buildClosedStage(folder, loader_.cache())) {
-            level::writeBuilt(folder, *files);
+        const auto files = level::isCustomStage(folder)
+                               ? level::buildClosedStage(folder, loader_.cache())
+                               : std::nullopt;
+        if (!files) {
+            stagekit::fail("open {} and save it once more, it has changed since", stage);
         }
+        level::writeBuilt(folder, *files);
     }
 }
 
@@ -214,7 +299,7 @@ void Document::finish(stagekit::Mod& mod) const {
     contents_.addSceneParts(mod);
 }
 
-stagekit::Mod Document::draft() const {
+stagekit::Mod Document::draft() {
     stagekit::Mod mod = projectMod();
     mod.overrides.merge(animations_.files());
     if (!isOpen()) {
@@ -228,6 +313,11 @@ stagekit::Mod Document::draft() const {
             return mod;
         }
         stage = mod.stages.insert(stage, {.stage = scene_.stage(), .title = scene_.stage()});
+    }
+    if (builder_.isRemade()) {
+        for (auto& [file, data] : builder_.remade(savedScene())) {
+            stage->overrides.insert_or_assign(file, std::move(data));
+        }
     }
     for (const std::string& file : animations_.savedFiles()) {
         stage->overrides.erase(file);
@@ -263,13 +353,14 @@ stagekit::Mod Document::writeMod() const {
     contents_.requireBuilt();
     stagekit::Mod mod = projectMod();
     finish(mod);
-    files_.game().writeMod(mod, modFolder());
+    const stagekit::IGame& game = files_.game();
+    stagekit::required(game.mods(), game).writeMod(stagekit::BuiltMod(mod), modFolder());
     return mod;
 }
 
 void Document::setMod(const stagekit::ModInfo& mod) {
     project_.setMod(mod);
-    if (!project_.info().stages.empty()) {
+    if (!project_.info().stages.empty() && files_.game().mods() != nullptr) {
         writeMod();
     }
 }
@@ -282,7 +373,7 @@ void Document::leaveOut() {
 
 std::vector<std::string> Document::gameStages() const {
     std::vector<std::string> out = project_.info().stages;
-    if (isOpen() && !project_.has(scene_.stage())) {
+    if (isOpen() && place_ == nullptr && !project_.has(scene_.stage())) {
         out.push_back(scene_.stage());
     }
     std::erase_if(out, [this](const std::string& stage) {
@@ -298,6 +389,51 @@ void Document::watchFiles() {
     builder_.watch();
     files_.scan();
     script_.watch();
+    creatureChecks_.watch(scene_, folder(), files_.extensions(), files_.revision(),
+                          sounds().ownNames());
+}
+
+std::map<std::string, std::string> Document::materialEffects() const {
+    std::map<std::string, std::string> shaders;
+    for (const ShaderFile& shader : files_.shaders()) {
+        if (shader.on) {
+            shaders[shader.name] = shader.text;
+        }
+    }
+    contents_.plugins().addShaders(shaders);
+    std::map<std::string, std::string> out;
+    for (const auto& [name, text] : shaders) {
+        if (name.starts_with(stagekit::kMaterialEffects)) {
+            out[name.substr(stagekit::kMaterialEffects.size())] = text;
+        }
+    }
+    return out;
+}
+
+void Document::replaceScript(const std::filesystem::path& file, const std::string& from,
+                             const std::string& to) {
+    const std::string name = file.filename().string();
+    if (const auto& open = script_.script(); script_.unsaved() && open->file == file) {
+        stagekit::fail("save {} first, it is open in the Script tab", name);
+    }
+    if (stagekit::readText(file) != from) {
+        stagekit::fail("{} has other changes since then, so it stays as it is", name);
+    }
+    stagekit::writeText(file, to);
+    script_.watch();
+}
+
+void Document::changeScript(std::string title, const std::filesystem::path& file,
+                            std::string text) {
+    const std::string before = stagekit::readText(file);
+    if (text == before) {
+        return;
+    }
+    replaceScript(file, before, text);
+    undoLog_.note();
+    undoLog_.add({.title = std::move(title),
+                  .undo = [this, file, before, text] { replaceScript(file, text, before); },
+                  .redo = [this, file, before, text] { replaceScript(file, before, text); }});
 }
 
 void Document::applyPacks() {
@@ -309,6 +445,11 @@ void Document::applyPacks() {
         shownPacks_ = packs;
         loader_.setPacks(std::move(packs));
     }
+}
+
+void Document::bringModel(const std::filesystem::path& file) {
+    requireOpen();
+    loader_.bringModel(folder(), file);
 }
 
 void Document::openInBlender(const Object& object) {
@@ -371,12 +512,18 @@ void Document::apply(Change change) {
 }
 
 std::vector<ObjectId> Document::exchange(std::vector<Object> before, std::vector<Object> objects) {
+    if (std::ranges::any_of(objects, [&](const Object& object) {
+            return object.isProp() != (place_ != nullptr);
+        })) {
+        stagekit::fail("this belongs to another game");
+    }
     finishPreview();
     Scene rest = scene_;
     rest.replace(before, {});
     std::vector<Object> added;
     std::vector<ObjectId> ids;
     std::map<ObjectId, ObjectId> copies;
+    OwnWholes wholes(scene_);
     for (Object& object : objects) {
         const ObjectId id = scene_.nextId();
         copies[object.id] = id;
@@ -384,6 +531,9 @@ std::vector<ObjectId> Document::exchange(std::vector<Object> before, std::vector
         object.slot.reset();
         object.saved.reset();
         object.onlyInGame = false;
+        if (object.isProp()) {
+            object = ownProp(object, wholes.nameFor(object.prop->whole));
+        }
         if (object.isSpawn()) {
             numberArrival(object, rest, added);
         }

@@ -12,7 +12,9 @@
 #include "assets/actor_models.hpp"
 #include "render/effect_layer.hpp"
 #include "render/frame.hpp"
+#include "render/material_effects.hpp"
 #include "render/mesh.hpp"
+#include "render/place_layer.hpp"
 #include "render/sky.hpp"
 #include "scene/camera.hpp"
 #include "scene/instance.hpp"
@@ -24,6 +26,7 @@ struct View {
     CameraView camera;
     Area area;
     const Lighting* lighting = nullptr;
+    std::optional<PlaceLight> place;
     float hour = kNoon;
     float seconds = 0;
     std::span<const InstanceGroup> groups;
@@ -43,20 +46,21 @@ public:
 
     void addRoom(unsigned room, const MeshData& data) {
         rooms_.erase(room);
-        rooms_.try_emplace(room, device_, data);
+        rooms_.try_emplace(room, pictures_, data);
     }
     void addSolid(unsigned room, const MeshData& data) {
         solids_.erase(room);
-        solids_.try_emplace(room, device_, data);
+        solids_.try_emplace(room, pictures_, data);
     }
     void clearAddedSolids() { addedSolids_.clear(); }
     void addAddedSolid(unsigned room, const MeshData& data) {
-        addedSolids_.try_emplace(room, device_, data);
+        addedSolids_.try_emplace(room, pictures_, data);
     }
     void addActor(const ActorData& data);
     void setAnimation(const std::string& key, const stagekit::JointAnimation& animation);
-    void setSky(const SkyData& data) { sky_.emplace(device_, data); }
+    void setSky(const SkyData& data) { sky_.emplace(pictures_, data); }
     void clearSky() { sky_.reset(); }
+    [[nodiscard]] MaterialEffects& materialEffects() { return materialEffects_; }
     void clear();
     [[nodiscard]] bool animated() const;
     void draw(const Frame& frame, const View& view);
@@ -86,7 +90,7 @@ private:
         std::uint32_t instanceCount = 1;
     };
 
-    [[nodiscard]] stratus::PipelineHandle pipeline(const RenderState& state);
+    [[nodiscard]] stratus::PipelineHandle pipeline(const Batch& batch);
     [[nodiscard]] const RoomLight& roomLight(unsigned room) const;
     void resize(std::uint32_t width, std::uint32_t height);
     [[nodiscard]] const LightState& groupLight(const InstanceGroup& group) const;
@@ -97,7 +101,8 @@ private:
     void addSky(const Frame& frame, const View& view, std::vector<Instance>& instances);
     void addRooms(const View& view);
     void addSolids(const View& view, std::vector<Instance>& instances);
-    void addGroups(const View& view, std::vector<Instance>& instances);
+    [[nodiscard]] std::vector<PropDraw> addGroups(const View& view,
+                                                  std::vector<Instance>& instances);
     [[nodiscard]] Draw addBoxes(std::span<const Instance> boxes,
                                 std::vector<Instance>& instances) const;
     void bind(stratus::CommandList& commands, const Draw& draw);
@@ -110,9 +115,15 @@ private:
     void drawHandles(const Frame& frame, const View& view);
 
     stratus::Device& device_;
+    Pictures pictures_;
     GpuShader vertexShader_;
     GpuShader pixelShader_;
     std::map<RenderState, GpuPipeline> pipelines_;
+    MaterialEffects materialEffects_;
+    bool effectMoves_ = false;
+    bool rains_ = false;
+    float seconds_ = 0;
+    Area area_;
     std::array<GpuSampler, 9> samplers_;
     GpuTexture white_;
     stratus::BufferSlice shared_;
@@ -125,6 +136,7 @@ private:
     Targets targets_;
     Mesh box_;
     EffectLayer effects_;
+    PlaceLayer place_;
     std::map<unsigned, Mesh> rooms_;
     std::map<unsigned, Mesh> solids_;
     std::map<unsigned, Mesh> addedSolids_;

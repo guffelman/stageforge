@@ -19,12 +19,14 @@ interface Props {
 export default function CodeHints({choices, left, line, view, onPick, onClose}: Props) {
   const [marked, setMarked] = useState(0);
   const at = Math.min(marked, choices.length - 1);
+  const note = choices[at]?.note ?? "";
+  const frame = EDGES + (choices.some((choice) => choice.note !== "") ? ROW : 0);
   const above = line.top - view.top;
   const below = view.bottom - line.bottom;
   const wanted = Math.min(MOST_ROWS, choices.length);
-  const isBelow = below >= wanted * ROW + EDGES || below >= above;
-  const rows = Math.max(1, Math.min(wanted, Math.floor(((isBelow ? below : above) - EDGES) / ROW)));
-  const top = isBelow ? line.bottom : line.top - rows * ROW - EDGES;
+  const isBelow = below >= wanted * ROW + frame || below >= above;
+  const rows = Math.max(1, Math.min(wanted, Math.floor(((isBelow ? below : above) - frame) / ROW)));
+  const top = isBelow ? line.bottom : line.top - rows * ROW - frame;
   const first = Math.max(0, Math.min(at, at - rows + 2, choices.length - rows));
   const pick = () => {
     const choice = choices[at];
@@ -54,6 +56,7 @@ export default function CodeHints({choices, left, line, view, onPick, onClose}: 
           <span className="code-hint-detail">{choice.detail}</span>
         </div>
       ))}
+      {frame > EDGES && <div className="code-hint code-hint-note" style={{height: ROW}}>{note}</div>}
     </div>
   );
 }

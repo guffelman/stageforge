@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-#include "stagekit/framework/mod.hpp"
+#include "stagekit/plugin/mod.hpp"
 
 namespace stageforge {
 
@@ -13,7 +13,7 @@ public:
 
     void follow(const std::filesystem::path& script);
     void stop() { follow({}); }
-    [[nodiscard]] stagekit::Mod prepare(stagekit::Mod mod);
+    void prepare(stagekit::IMod& mod);
 
     [[nodiscard]] const std::filesystem::path& script() const { return script_; }
     [[nodiscard]] const std::string& text() const { return text_; }

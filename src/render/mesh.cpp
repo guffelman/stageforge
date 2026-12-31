@@ -6,23 +6,14 @@ namespace stageforge {
 
 using stratus::BufferUsage;
 
-GpuTexture uploadImage(stratus::Device& device, const stagekit::Image& image) {
-    return {device,
-            device.createTexture({.format = kColorFormat,
-                                  .width = static_cast<std::uint32_t>(image.width),
-                                  .height = static_cast<std::uint32_t>(image.height),
-                                  .data = std::as_bytes(std::span(image.pixels)),
-                                  .mipLevels = stratus::kFullMipChain,
-                                  .generateMipmaps = true}),
-            "picture"};
-}
-
-Mesh::Mesh(stratus::Device& device, const MeshData& data)
-    : vertices_(makeBuffer<MeshVertex>(device, data.vertices, BufferUsage::Vertex)),
+Mesh::Mesh(Pictures& pictures, const MeshData& data)
+    : vertices_(makeBuffer<MeshVertex>(pictures.device(), data.vertices, BufferUsage::Vertex)),
+      triangles_(
+          makeBuffer<std::uint32_t>(pictures.device(), data.triangles, BufferUsage::Index)),
       keptVertexMaterials_(
-          makeBuffer<VertexMaterial>(device, data.vertexMaterials, BufferUsage::Storage)),
+          makeBuffer<VertexMaterial>(pictures.device(), data.vertexMaterials, BufferUsage::Storage)),
       keptPixelMaterials_(
-          makeBuffer<PixelMaterial>(device, data.pixelMaterials, BufferUsage::Storage)),
+          makeBuffer<PixelMaterial>(pictures.device(), data.pixelMaterials, BufferUsage::Storage)),
       vertexMaterialSlice_{keptVertexMaterials_.get()},
       pixelMaterialSlice_{keptPixelMaterials_.get()},
       batches_(data.batches),
@@ -32,7 +23,7 @@ Mesh::Mesh(stratus::Device& device, const MeshData& data)
       clouds_(data.clouds),
       drift_(data.cloudDrift) {
     for (const stagekit::Image& image : data.images) {
-        images_.push_back(uploadImage(device, image));
+        images_.push_back(pictures.share(image));
     }
 }
 

@@ -24,6 +24,9 @@ void UiFeed::always(std::function<void()> action) {
 void UiFeed::start() {
     started_ = true;
     fresh_ = true;
+    for (const json& message : std::exchange(early_, {})) {
+        send(message);
+    }
 }
 
 void UiFeed::sync() {
@@ -37,7 +40,12 @@ void UiFeed::sync() {
 }
 
 void UiFeed::say(const std::string& message, bool failed) {
-    send({{"type", "message"}, {"text", message}, {"failed", failed}});
+    const json event{{"type", "message"}, {"text", message}, {"failed", failed}};
+    if (started_) {
+        send(event);
+    } else {
+        early_.push_back(event);
+    }
 }
 
 void UiFeed::show(std::string_view tab) { send({{"type", "show"}, {"tab", tab}}); }

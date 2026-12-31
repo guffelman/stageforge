@@ -13,7 +13,7 @@ struct MeshShaders {
     stratus::ShaderHandle pixel;
 };
 
-[[nodiscard]] GpuShader makeShader(stratus::Device& device, std::span<const unsigned char> code,
+[[nodiscard]] GpuShader makeShader(stratus::Device& device, std::span<const std::byte> code,
                                    stratus::ShaderStage stage);
 [[nodiscard]] GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU,
                                      std::uint8_t wrapV);

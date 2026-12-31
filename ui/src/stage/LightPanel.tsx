@@ -8,6 +8,7 @@ import Slider from "../controls/Slider";
 import Subject from "../controls/Subject";
 import {DAY_PARTS, fogUntil, MUSIC_PLACES, SKIES, stageTitle} from "../courage";
 import type {DayPart, Send, StageLight} from "../state/protocol";
+import {useLatest} from "../state/store";
 import BakeSettings from "./BakeSettings";
 import ScreenSection from "./ScreenSection";
 
@@ -45,6 +46,8 @@ const toShare = (fogEnd: number) =>
 const toFogEnd = (share: number) => NEAREST_FOG * (FARTHEST_FOG / NEAREST_FOG) ** share;
 
 export default function LightPanel({light, dayPart, stages, send, onChange}: Props) {
+  const {cameras} = useLatest("cameras");
+  const camera = cameras.find(({name}) => name === light.camera);
   const part = light.parts[dayPart];
   const change = (next: Partial<DayPart>, preview: boolean) =>
     onChange({...light, parts: light.parts.map((one, at) => (at === dayPart ? {...one, ...next} : one))}, preview);
@@ -85,6 +88,16 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
           onPick={(music) => onChange({...light, music}, false)}
         />
         <span className="quiet">Music and nature sounds of a place in the game</span>
+      </Section>
+      <Section title="Camera">
+        <Picker
+          value={camera?.title ?? light.camera}
+          chosen={light.camera}
+          options={cameras.map(({name, title, use}) => ({key: name, title, note: use}))}
+          onPick={(name) => onChange({...light, camera: name}, false)}
+        />
+        <span className="quiet">{camera?.use}</span>
+        <span className="quiet">Place a Camera Area to change it in one spot</span>
       </Section>
       <Section title="Time of day">
         <Segments

@@ -52,14 +52,19 @@ json flowMessage(const std::string& text) {
     return {{"type", "flow"}, {"text", text}, {"answer", json::parse(answer.get())}};
 }
 
+stagekit::ScriptTemplates templatesOf(const Playtest& playtest) {
+    const stagekit::IGame& game = playtest.chosenGame();
+    return stagekit::required(game.scripting(), game).templates();
+}
+
 }  // namespace
 
 void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     Document& document = editor.document();
     ui.commands.add("newScript", [&](const json& in) {
-        openScript(ui, document, document.scene().stage(),
-                   editor.tools().newScript(isEmpty(in) ? kEmptyActor
-                                                        : playtest.framework().templates().actor));
+        openScript(
+            ui, document, document.scene().stage(),
+            editor.tools().newScript(isEmpty(in) ? kEmptyActor : templatesOf(playtest).actor));
     });
     ui.commands.add("setScript", [&](const json& in) {
         editor.tools().setScript(in.at("name").get<std::string>());
@@ -87,14 +92,12 @@ void addScripts(const UiPorts& ui, Editor& editor, const Playtest& playtest) {
     });
     ui.commands.add("stageScript", [&](const json& in) {
         openScript(ui, document, document.scene().stage(),
-                   document.stageScript(isEmpty(in) ? kEmptyStage
-                                                    : playtest.framework().templates().stage));
+                   document.stageScript(isEmpty(in) ? kEmptyStage : templatesOf(playtest).stage));
     });
     ui.commands.add("actorScript", [&](const json& in) {
         openScript(ui, document, "",
-                   document.actorScript(
-                       in.at("name").get<std::string>(),
-                       isEmpty(in) ? kEmptyActor : playtest.framework().templates().actor));
+                   document.actorScript(in.at("name").get<std::string>(),
+                                        isEmpty(in) ? kEmptyActor : templatesOf(playtest).actor));
     });
     ui.commands.add("newUse", [&](const json& in) {
         openScript(
@@ -148,6 +151,11 @@ void addShaders(const UiPorts& ui, Editor& editor) {
     ui.commands.add("newShader", [&](const json& in) {
         openShader(ui, document,
                    createShader(files.root(), in.at("title").get<std::string>(),
+                                in.at("text").get<std::string>()));
+    });
+    ui.commands.add("newEffect", [&](const json& in) {
+        openShader(ui, document,
+                   createEffect(files.root(), in.at("material").get<std::string>(),
                                 in.at("text").get<std::string>()));
     });
     ui.commands.add("openShader", [&](const json& in) {

@@ -104,7 +104,11 @@ void ProjectContents::addTo(stagekit::Mod& mod) const {
     mod.overrides = models_.files();
     mod.overrides.merge(talks_.files());
     sounds_.addTo(mod);
-    plugins_.addTo(mod);
+    plugins_.addShaders(mod.shaders);
+    PluginParts parts = plugins_.parts();
+    mod.systems.merge(parts.systems);
+    mod.itemUses.merge(parts.itemUses);
+    mod.libraries.merge(parts.libraries);
     for (const std::string& name : plugins_.namesOn()) {
         addPluginRigs(plugins_.extensions().folder(name), name, rigs_, mod);
     }

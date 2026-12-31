@@ -58,7 +58,8 @@ Picker::Layer Picker::floorFor(const Object& object) {
 }
 
 bool Picker::isShownModel(const Object& object) const {
-    return object.isModel() && view_.findModel(object);
+    return (object.isModel() || (object.isProp() && view_.shows(object))) &&
+           view_.findModel(object);
 }
 
 std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectId>& skipped,
@@ -71,8 +72,7 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
         const SceneView::Model& model = *view_.findModel(object)->model;
         const Ray local = ray.inside(object.placement().matrix());
         const Faces faces = object.plan ? Faces::Front : Faces::Both;
-        nearest.offer(hitMesh(local, model.bounds, model.custom->source->shape, layer, faces),
-                      {.model = id});
+        nearest.offer(hitMesh(local, model.bounds, *model.solid(), layer, faces), {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {
         if (view_.rooms().shows(room)) {
@@ -112,6 +112,14 @@ std::optional<ObjectId> Picker::pick(const Ray& ray) const {
     const float reach = nearest.distance;
     for (const auto& [id, object] : scene_.objects()) {
         if (!view_.shows(object) || isExitArea(object) || isShownModel(object)) {
+            continue;
+        }
+        if (object.isProp()) {
+            const auto [middle, reach] = view_.propBox(object);
+            const auto distance = hitBox(ray.inside(object.placement().matrix()), middle, reach);
+            if (view_.showsBox(object) && distance != 0.0F) {
+                nearest.offer(distance, id);
+            }
             continue;
         }
         const auto [center, half] = view_.boundingBox(object);

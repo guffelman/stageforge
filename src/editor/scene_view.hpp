@@ -8,19 +8,26 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "assets/actor_models.hpp"
 #include "assets/stage_preview.hpp"
+#include "scene/camera.hpp"
 #include "scene/level.hpp"
 #include "scene/lighting.hpp"
+#include "scene/place.hpp"
+#include "scene/place_light.hpp"
 #include "scene/plant_cache.hpp"
 #include "scene/rooms.hpp"
 #include "stagekit/link/live_game.hpp"
 
 namespace stageforge {
 
+inline constexpr float kLeastSight = 1;
+inline constexpr float kUsualSight = 4;
+inline constexpr float kMostSight = 20;
 inline constexpr std::string_view kPlayerName = "live player";
 
 class SceneView {
@@ -37,6 +44,11 @@ public:
         stagekit::Bounds bounds;
         float scale = 1;
         std::shared_ptr<const ModelPreview> custom;
+        std::shared_ptr<const stagekit::Collision> shape;
+
+        [[nodiscard]] const stagekit::Collision* solid() const {
+            return custom != nullptr ? &custom->source->shape : shape.get();
+        }
     };
     struct PlacedModel {
         std::string_view key;
@@ -47,6 +59,16 @@ public:
     struct Pose {
         std::shared_ptr<const stagekit::LivePose> heard;
         std::vector<std::string> keys;
+    };
+
+    struct TrailLine {
+        stagekit::Vec3 from;
+        stagekit::Vec3 to;
+        bool isHit = false;
+    };
+    struct Trail {
+        ObjectId id = 0;
+        std::vector<TrailLine> lines;
     };
 
     struct StandIn {
@@ -68,6 +90,11 @@ public:
     void placeRooms();
     stagekit::Matrix enter(std::optional<unsigned> room) { return rooms_.enter(room); }
     void setLayer(std::optional<unsigned> layer);
+    void setPlace(std::shared_ptr<const OpenPlace> place, const stagekit::Daylight& day);
+    void setEye(const stagekit::Vec3& eye) { eye_ = eye; }
+    void showMissing(bool on) { showsMissing_ = on; }
+    void setSight(float sight) { sight_ = sight; }
+    void setWeather(std::size_t weather) { weather_ = weather; }
     void showSolids(bool on) { solids_ = on; }
     void showPaths(bool on) { paths_ = on; }
     void showProbes(bool on) { showsProbes_ = on; }
@@ -75,6 +102,7 @@ public:
     void hide(std::set<ObjectId> objects);
     void setPose(ObjectId id, Pose pose) { poses_[id] = std::move(pose); }
     void stopPose(ObjectId id) { poses_.erase(id); }
+    void setTrail(Trail trail) { trail_ = std::move(trail); }
     void clearPoses() {
         poses_.clear();
         previewed_.reset();
@@ -89,10 +117,12 @@ public:
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
     [[nodiscard]] bool showsAsset() const { return asset_; }
     [[nodiscard]] std::vector<GameFile> modelFiles(const Object& object) const;
+    [[nodiscard]] std::set<std::string> ownMaterials(const Object& object) const;
     [[nodiscard]] std::set<unsigned> shownRooms() const {
         return asset_ ? std::set<unsigned>() : rooms_.shown();
     }
     [[nodiscard]] std::optional<unsigned> layer() const { return layer_; }
+    [[nodiscard]] const Trail& trail() const { return trail_; }
     [[nodiscard]] const Pose* pose(ObjectId id) const;
     [[nodiscard]] stagekit::Vec3 placeOf(const Object& object) const;
     [[nodiscard]] const StandIn* standIn(ObjectId id) const;
@@ -104,13 +134,23 @@ public:
     [[nodiscard]] bool showsProbes() const { return showsProbes_; }
     [[nodiscard]] const stagekit::ProbeGrid& probes() const { return probes_; }
     [[nodiscard]] bool paths() const { return paths_; }
-    [[nodiscard]] const Lighting& lighting() const;
+    [[nodiscard]] std::vector<const Object*> near(const CameraView& camera) const;
+    [[nodiscard]] std::size_t weather() const { return weather_; }
+    [[nodiscard]] std::optional<PlaceLight> placeLight(std::span<const Object* const> near,
+                                                       float hour) const;
+    [[nodiscard]] const Lighting& lighting(std::span<const Object* const> near) const;
     [[nodiscard]] std::optional<unsigned> roomOf(const Object& object) const;
     [[nodiscard]] stagekit::Matrix shift(const Object& object) const {
         return rooms_.shift(roomOf(object));
     }
     [[nodiscard]] const stagekit::Bounds* roomBounds(unsigned room) const;
     [[nodiscard]] bool shows(const Object& object) const;
+    [[nodiscard]] float sight() const { return sight_; }
+    [[nodiscard]] bool showsMissing() const { return showsMissing_; }
+    [[nodiscard]] bool showsBox(const Object& prop) const {
+        return !prop.isStockProp() || (showsMissing_ && prop.prop->nearest == 0);
+    }
+    [[nodiscard]] Box propBox(const Object& prop) const;
     [[nodiscard]] bool hasPlace(const Object& object) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] Box boundingBox(const Object& object) const;
@@ -129,22 +169,35 @@ public:
 
 private:
     void findExitFloors(unsigned room, const stagekit::Collision& collision);
-    [[nodiscard]] std::vector<stagekit::Lamp> lamps() const;
+    [[nodiscard]] std::vector<stagekit::Lamp> lamps(
+        std::span<const Object* const> near) const;
+    [[nodiscard]] Lighting stageLighting() const;
+    [[nodiscard]] bool isInSight(const Object& prop) const;
+    [[nodiscard]] float reachOf(const Object& prop) const;
+    [[nodiscard]] bool castsIntoView(const Object& prop) const;
+    [[nodiscard]] bool isInView(const Object& prop, const CameraView& camera) const;
     [[nodiscard]] std::optional<Box> areaBox(const Object& object) const;
 
     const Scene& scene_;
     const ActorModels& actorModels_;
     std::map<unsigned, Collision> collision_;
     std::map<std::pair<unsigned, unsigned>, stagekit::Bounds> exitFloors_;
-    std::map<std::string, Model> models_;
+    std::unordered_map<std::string, Model> models_;
     mutable PlantCache plants_;
     Rooms rooms_;
     std::set<ObjectId> hidden_;
     std::map<ObjectId, Pose> poses_;
+    Trail trail_;
     std::map<ObjectId, StandIn> standIns_;
     std::optional<ObjectId> previewed_;
     std::optional<stagekit::LiveFlags> flags_;
     std::optional<unsigned> layer_ = 0;
+    std::shared_ptr<const OpenPlace> place_;
+    stagekit::Daylight day_;
+    stagekit::Vec3 eye_;
+    float sight_ = kUsualSight;
+    std::size_t weather_ = 0;
+    bool showsMissing_ = false;
     bool solids_ = false;
     bool showsProbes_ = false;
     stagekit::ProbeGrid probes_;

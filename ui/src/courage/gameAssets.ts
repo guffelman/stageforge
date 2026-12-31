@@ -1,3 +1,4 @@
+import materialEffects from "../../game/material_effects.json";
 import readyPieces from "../../game/ready_pieces.json";
 import looks from "../../game/shader_looks.json";
 import type {Action, Asset, Folder} from "../assets/assets";
@@ -9,6 +10,7 @@ import {actorTitle, archiveTitle, fileStem, soundTitle, stageTitle} from "./name
 import {gameSoundName, SOUND_EFFECTS, SOUND_GROUPS, type SoundEffect, soundKey} from "./soundEffects";
 
 export const SHADER_LOOKS = looks;
+export const MATERIAL_EFFECTS = materialEffects;
 
 const COMMON = [
   "tboxA0", "tboxB0", "item", "carry00", "carry02", "carry04", "candlL2", "fireWd2", "stone", "stoneB", "Pumpkin",
@@ -28,7 +30,7 @@ const LINK_ARCHIVES = new Set(["Alink", "Kmdl", "Bmdl", "Zmdl", "Mmdl", "Wmdl", 
 const STAGE_ARCHIVES = "/res/Stage/";
 const OBJECT_ARCHIVES = "/res/Object/";
 
-export const placing = (command: Command): Action => ({title: "Place in the scene", icon: "add", command});
+export const placing = (command: Command): Action => ({title: "Place in the scene", icon: "add", command, places: true});
 
 export const folderOf = (key: string, title: string, assets: Asset[], folders: Folder[] = []): Folder => ({
   key,

@@ -1,6 +1,7 @@
 #include "assets/sound_build.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <format>
 #include <utility>
@@ -17,6 +18,9 @@ using stagekit::Sound;
 
 constexpr std::string_view kStreamType = ".ast";
 constexpr std::size_t kPeaks = 600;
+constexpr double kFullScale = 32768;
+constexpr double kEvenLoudness = 0.12;
+constexpr double kQuietShare = 0.05;
 
 std::vector<std::uint8_t> peaksOf(const Sound& sound) {
     std::vector<std::uint8_t> out(kPeaks);
@@ -31,6 +35,24 @@ std::vector<std::uint8_t> peaksOf(const Sound& sound) {
     return out;
 }
 
+double evenVolumeOf(const Sound& sound) {
+    double peak = 1;
+    for (const std::int16_t sample : sound.samples) {
+        peak = std::max(peak, std::abs(static_cast<double>(sample)));
+    }
+    double sum = 0;
+    double count = 1;
+    for (const std::int16_t sample : sound.samples) {
+        if (std::abs(static_cast<double>(sample)) > peak * kQuietShare) {
+            sum += static_cast<double>(sample) * sample;
+            ++count;
+        }
+    }
+    const double loudness = std::sqrt(sum / count);
+    return std::min(
+        {kEvenLoudness * kFullScale / std::max(loudness, 1.0), kFullScale / peak, kLoudest});
+}
+
 void make(SoundMade& out, Sound source, stagekit::Bytes (*write)(const Sound&)) {
     try {
         if (out.edit && !out.edit->source.empty()) {
@@ -38,6 +60,7 @@ void make(SoundMade& out, Sound source, stagekit::Bytes (*write)(const Sound&)) 
         }
         out.seconds = source.seconds();
         out.peaks = peaksOf(source);
+        out.evenVolume = evenVolumeOf(source);
         out.result = std::make_shared<Sound>(applyEdit(source, out.edit.value_or(out.usual)));
         if (out.edit) {
             out.file = write(*out.result);

@@ -17,7 +17,7 @@ constexpr float kModelPitch = -0.12F;
 
 }  // namespace
 
-Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IFramework& game,
+Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::IGame& game,
                level::Project projects, PiecePaths pieces, std::filesystem::path previews,
                Animations::Play play)
     : loader_(loader),
@@ -28,7 +28,7 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::I
       picker_(document_.scene(), view_),
       painter_(document_.scene(), view_),
       connections_(document_),
-      selection_(document_.scene(), actorModels),
+      selection_(document_.scene(), actorModels, [this] { finishTool(); }),
       navigator_(document_.scene(), view_, picker_, selection_),
       handles_(document_, view_, picker_, selection_, navigator_.camera()),
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
@@ -56,6 +56,13 @@ void Editor::setMode(Mode mode) {
     pointerTool().reset();
     selection_.clear();
     mode_ = mode;
+}
+
+void Editor::finishTool() {
+    if (mode_ != Mode::Edit) {
+        pointerTool().reset();
+        mode_ = Mode::Edit;
+    }
 }
 
 void Editor::openProject(level::Project projects) {
@@ -117,6 +124,25 @@ std::string Editor::create() {
     catalogue_.setCustomStages(document_.project().customStages());
     open(name);
     return name;
+}
+
+void Editor::useGame(const stagekit::IGame& game) {
+    if (document_.place() != nullptr && &game != &document_.game()) {
+        if (document_.unsaved()) {
+            stagekit::fail("save this place first, {} cannot open it", game.title());
+        }
+        keepView();
+        setScene({});
+    }
+    document_.useGame(game);
+}
+
+void Editor::lookAround() {
+    if (const auto& place = document_.place()) {
+        const stagekit::Vec3& eye = navigator_.camera().eye();
+        view_.setEye(eye);
+        loader_.worlds().aim(place->inGame(eye), view_.sight());
+    }
 }
 
 void Editor::useModFiles() {
@@ -183,8 +209,13 @@ void Editor::showModel(const ActorData& model) {
 void Editor::receive(LoadEvent event) {
     const Overloaded handler{
         [&](Scene& scene) { setScene(std::move(scene)); },
+        [&](PlaceOpened& opened) { setScene(std::move(opened.scene), opened.place); },
+        [&](PlaceList& list) { catalogue_.setPlaces(std::move(list.places)); },
         [&](StageBuilt& built) { setCustomStage(built); },
-        [&](AddedBuilt& built) { view_.setAdded(*built.added); },
+        [&](AddedBuilt& built) {
+            document_.setAdded(built);
+            view_.setAdded(*built.added);
+        },
         [&](RoomData& room) { view_.addRoom(std::move(room)); },
         [&](ActorData& actor) { addActor(actor); },
         [&](ClipList& list) { document_.animations().setClipList(list); },
@@ -199,6 +230,7 @@ void Editor::receive(LoadEvent event) {
             }
         },
         [&](FileConverted&) { document_.files().scan(); },
+        [&](CreatureRead& read) { moves_.receive(read); },
         [&](PieceDrawn&) { shelf_.noteDrawn(); },
         [&](StageList& list) {
             catalogue_.setStages(std::move(list.names));
@@ -216,6 +248,7 @@ void Editor::receive(LoadEvent event) {
         [&](EffectsRead& read) { document_.effects().setFiles(std::move(read.files)); },
         [&](LooksMade& made) { document_.itemShapes().show(made); },
         [&](SourceMade& made) { document_.models().useSource(made); },
+        [&](ModelBrought& model) { tools_.addModel(model.file); },
         [&](OwnBlendReady& blend) { tools_.useBlend(blend); },
         [](ArrivalList&) {},
         [](SkyData&) {},
@@ -230,16 +263,19 @@ void Editor::receive(LoadEvent event) {
     std::visit(handler, event);
 }
 
-void Editor::setScene(Scene scene) {
+void Editor::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
     selection_.clear();
     pointerTool().reset();
-    document_.setScene(std::move(scene));
+    document_.setScene(std::move(scene), place);
     view_.reset();
+    view_.setPlace(place, document_.project().firstLight().day);
     document_.loadChanges();
     if (arriving_ && document_.isOpen()) {
         navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
     } else if (const StageView* view = views_.find(document_.scene().stage())) {
         navigator_.goTo(*view);
+    } else if (place != nullptr) {
+        navigator_.lookOver(place->start);
     } else {
         navigator_.goToStart();
     }

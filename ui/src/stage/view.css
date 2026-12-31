@@ -29,6 +29,15 @@
   box-shadow: var(--drop);
 }
 
+.view-group.sight {
+  gap: 8px;
+  padding-left: 10px;
+}
+
+.view-group.sight .slider {
+  width: 90px;
+}
+
 .view-button {
   display: flex;
   align-items: center;

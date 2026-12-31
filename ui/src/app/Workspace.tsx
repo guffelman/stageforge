@@ -9,7 +9,7 @@ import type {Send} from "../state/protocol";
 import {useLatest} from "../state/store";
 import {type Area, AREAS, type Side} from "../state/workspaces";
 import PanelArea, {innerBox} from "./PanelArea";
-import {PANELS} from "./panels";
+import {usePanels} from "./panels";
 
 const DRAG_START = 6;
 const NOWHERE: Box = {x: 0, y: 0, width: 1, height: 1};
@@ -25,11 +25,12 @@ function useShownAreas() {
   const {workspace, layout, visits} = useLayouts();
   const {connected} = useLatest("live");
   const {areas, open} = layout[workspace];
+  const panels = usePanels();
   const visit = visits[workspace];
   return (area: Area) => {
-    const panels = areas[area].filter((key) => key !== "link" || connected);
-    if (area === "bottom" && visit !== undefined) return {tabs: [...panels, visit], visit, shown: visit};
-    return {tabs: panels, shown: panels.find((key) => key === open[area]) ?? panels[0]};
+    const tabs = areas[area].filter((key) => panels.has(key) && (key !== "link" || connected));
+    if (area === "bottom" && visit !== undefined && panels.has(visit)) return {tabs: [...tabs, visit], visit, shown: visit};
+    return {tabs, shown: tabs.find((key) => key === open[area]) ?? tabs[0]};
   };
 }
 
@@ -41,6 +42,7 @@ function useViewport(box: Box | undefined, send: Send) {
 export default function Workspace({whole, send}: {whole: Box; send: Send}) {
   const {workspace, layout} = useLayouts();
   const shownIn = useShownAreas();
+  const panels = usePanels();
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const over = useRef<string | undefined>(undefined);
   const filled = (area: Area) => shownIn(area).shown !== undefined;
@@ -70,7 +72,7 @@ export default function Workspace({whole, send}: {whole: Box; send: Send}) {
     );
   };
   const target = dragged === null ? undefined : dropAt(dragged);
-  const moving = dragged === null ? undefined : PANELS.get(dragged.panel);
+  const moving = dragged === null ? undefined : panels.get(dragged.panel);
 
   return (
     <>

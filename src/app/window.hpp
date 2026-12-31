@@ -19,6 +19,7 @@
 #include "render/graphics.hpp"
 #include "render/viewport.hpp"
 #include "scene/level.hpp"
+#include "stagekit/plugin/plugin_store.hpp"
 #include "ui/ui.hpp"
 
 namespace stageforge {
@@ -31,6 +32,7 @@ public:
     Window& operator=(const Window&) = delete;
 
     void run();
+    bool update();
     void waitForStage();
     void finishLoading();
     void handle(const SDL_Event& event);
@@ -51,6 +53,7 @@ private:
     void route(const SDL_Event& event);
     void attempt(const std::function<void()>& action);
     void checkFiles();
+    [[nodiscard]] bool buildEffects();
     void receive();
     void receive(LoadEvent event);
     [[nodiscard]] level::Project firstProject(const std::filesystem::path& program,
@@ -61,7 +64,6 @@ private:
     void openSound(const SoundCopied& copied);
     void showFailure(const std::string& message);
     void finishStage();
-    bool update();
     void present();
 
     Options options_;
@@ -69,6 +71,7 @@ private:
     std::unique_ptr<Graphics> graphics_;
     ActorModels actorModels_;
     std::unique_ptr<RecentProjects> recent_;
+    std::shared_ptr<const stagekit::Loaded> plugins_;
     std::unique_ptr<Loader> loader_;
     std::unique_ptr<Editor> editor_;
     std::unique_ptr<Playtest> playtest_;

@@ -7,6 +7,7 @@
 #include "assets/solid_mesh.hpp"
 #include "courage/stage/hidden_faces.hpp"
 #include "scene/wind.hpp"
+#include "stagekit/formats/material_effect.hpp"
 
 namespace stageforge {
 namespace {
@@ -70,7 +71,8 @@ Batch makeBatch(const stagekit::Model& model, const stagekit::Mesh& mesh, std::s
     const Material& material = model.materials.at(mesh.material);
     Batch out{.count = mesh.vertices.size(),
               .state = renderState(material),
-              .translucent = isTranslucent(material)};
+              .translucent = isTranslucent(material),
+              .effect = shownEffect(model, mesh)};
     for (std::size_t slot = 0; slot < out.textures.size(); ++slot) {
         if (const auto texture = material.textures[slot]) {
             const auto& header = model.textures.at(*texture).header;

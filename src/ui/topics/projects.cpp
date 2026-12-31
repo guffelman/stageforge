@@ -30,7 +30,15 @@ json projectMessage(const level::Project& project) {
 }
 
 json stagesMessage(const Catalogue& catalogue) {
-    return {{"type", "stages"}, {"names", catalogue.stages()}, {"own", catalogue.customStages()}};
+    json places = json::array();
+    for (const PlaceEntry& place : catalogue.places()) {
+        places.push_back(
+            {{"stage", place.stage}, {"title", place.title}, {"objects", place.objects}});
+    }
+    return {{"type", "stages"},
+            {"names", catalogue.stages()},
+            {"own", catalogue.customStages()},
+            {"places", std::move(places)}};
 }
 
 void followExit(const UiPorts& ui, Editor& editor, Session& session, const json& in) {
@@ -84,8 +92,9 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     addPick(ui, "chooseProjectFolder", kProjectFolder, "openProject");
     addPick(ui, "saveProjectAs", kProjectCopy, "copyProject");
     addLeaving(ui, session, "exportMod", [&](const json&) {
-        const FileChoice choice{"exportMod", Dialog::Save, "Mods",
-                                playtest.framework().modFileType()};
+        const FileChoice choice{
+            "exportMod", Dialog::Save, "Mods",
+            stagekit::required(playtest.chosenGame().mods(), playtest.chosenGame()).modFileType()};
         ui.picker.pick(choice, [&](const fs::path& file) { session.exportMod(file); });
     });
     ui.commands.add("recentProjects", [&](const json&) { session.showRecent(); });

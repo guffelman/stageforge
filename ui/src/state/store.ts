@@ -12,6 +12,9 @@ import type {
   CastMember,
   Clips,
   Command,
+  Blade,
+  CreatureMoves,
+  CreatureProblem,
   Cutscene,
   EditorState,
   Event,
@@ -35,6 +38,7 @@ import type {
   OpenSound,
   OptionGroup,
   Piece,
+  Place,
   OtherMods,
   OwnEffect,
   Plugin,
@@ -44,6 +48,8 @@ import type {
   Preview,
   Project,
   ProjectFiles,
+  Building,
+  PropKind,
   Question,
   RecentProject,
   Saves,
@@ -55,6 +61,7 @@ import type {
   Profile,
   SuiteTest,
   TestRun,
+  StageCamera,
   Water,
 } from "./protocol";
 import {panelOf, SEARCH, type WorkspaceKey} from "./workspaces";
@@ -124,7 +131,9 @@ interface Latest {
   script: {script: OpenScript | null};
   sound: {sound: OpenSound | null; changed: string[]};
   sounds: {names: string[]};
-  stages: {names: string[]; own: string[]};
+  stages: {names: string[]; own: string[]; places: Place[]};
+  props: {props: PropKind[]};
+  buildings: {buildings: Building[]};
   state: EditorState;
   talks: {talks: Talk[]; problem: string};
   menu: {menu: ModMenu};
@@ -134,6 +143,12 @@ interface Latest {
   plugins: {plugins: Plugin[]; about: PluginAbout[]; tools: PluginTool[]};
   clashes: {clashes: ModClash[]};
   waters: {waters: Water[]};
+  cameras: {cameras: StageCamera[]};
+  creatures: {problems: CreatureProblem[]};
+  unbuilt: {problems: string[]};
+  moves: CreatureMoves;
+  blade: Blade;
+  moveFrame: {frame: number; playing: boolean};
   cutscenes: {cutscenes: Cutscene[]};
   cast: {members: CastMember[]};
   preview: Preview;
@@ -174,7 +189,7 @@ let latest: Latest = {
   worldPointed: {point: null, object: null},
   pieces: {pieces: []},
   places: {},
-  play: {state: "stopped", framework: "", frameworks: [], program: "", problems: []},
+  play: {state: "stopped", framework: "", frameworks: [], parts: [], program: "", problems: []},
   player: {status: null},
   project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
   question: null,
@@ -182,13 +197,21 @@ let latest: Latest = {
   saves: {folders: [], chosen: null},
   clashes: {clashes: []},
   waters: {waters: []},
+  cameras: {cameras: []},
+  creatures: {problems: []},
+  unbuilt: {problems: []},
+  moves: {object: null, loading: false, problem: "", reach: 0, moves: [], sounds: [], clips: []},
+  blade: {move: "", frames: 0, reach: [], height: []},
+  moveFrame: {frame: 0, playing: false},
   otherMods: {mods: [], changed: false, restartsGame: false},
   savesShown: false,
   scene: {stage: "", objects: [], removed: []},
   script: {script: null},
   sound: {sound: null, changed: []},
   sounds: {names: []},
-  stages: {names: [], own: []},
+  stages: {names: [], own: [], places: []},
+  props: {props: []},
+  buildings: {buildings: []},
   talks: {talks: [], problem: ""},
   items: {items: []},
   missions: {missions: []},
@@ -216,6 +239,11 @@ let latest: Latest = {
     solids: false,
     paths: false,
     probes: false,
+    missing: false,
+    sight: 4,
+    whole: true,
+    weather: 0,
+    weathers: [],
     scriptUnsaved: false,
     unsaved: false,
   },

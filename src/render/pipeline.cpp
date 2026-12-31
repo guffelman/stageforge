@@ -66,9 +66,9 @@ CompareOp compareOp(std::uint8_t test) {
 
 }  // namespace
 
-GpuShader makeShader(stratus::Device& device, std::span<const unsigned char> code,
+GpuShader makeShader(stratus::Device& device, std::span<const std::byte> code,
                      stratus::ShaderStage stage) {
-    return {device, device.createShader({.stage = stage, .code = std::as_bytes(code)}), "shader"};
+    return {device, device.createShader({.stage = stage, .code = code}), "shader"};
 }
 
 GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t wrapV) {
@@ -81,11 +81,13 @@ GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t
 }
 
 GpuShader vertexShader(stratus::Device& device) {
-    return makeShader(device, k_mesh_vert_spv, stratus::ShaderStage::Vertex);
+    return makeShader(device, std::as_bytes(std::span(k_mesh_vert_spv)),
+                      stratus::ShaderStage::Vertex);
 }
 
 GpuShader pixelShader(stratus::Device& device) {
-    return makeShader(device, k_mesh_frag_spv, stratus::ShaderStage::Fragment);
+    return makeShader(device, std::as_bytes(std::span(k_mesh_frag_spv)),
+                      stratus::ShaderStage::Fragment);
 }
 
 GpuPipeline makePipeline(stratus::Device& device, const MeshShaders& shaders,

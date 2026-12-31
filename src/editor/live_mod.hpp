@@ -34,6 +34,7 @@ private:
         unsigned itemShapes = 0;
         unsigned files = 0;
         unsigned plugins = 0;
+        unsigned stage = 0;
         std::vector<stagekit::ScriptPlace> scripts;
         std::filesystem::path watched;
         bool operator==(const Seen&) const = default;

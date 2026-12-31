@@ -2,7 +2,7 @@ import Icon, {COLORS} from "../controls/Icon";
 import Popover from "../controls/Popover";
 import {movePanel, useLayouts} from "../state/layouts";
 import {type Area, DRAWER, homeOf, WORKSPACES} from "../state/workspaces";
-import {PANELS} from "./panels";
+import {usePanels} from "./panels";
 
 const OPENS: Record<Area, string> = {
   left: "menu-items",
@@ -19,8 +19,9 @@ interface Props {
 
 export default function AddPanel({area, open, onOpen}: Props) {
   const {workspace, layout} = useLayouts();
+  const panels = usePanels();
   const used = [...Object.values(layout[workspace].areas).flat(), ...DRAWER];
-  const free = [...PANELS.values()].filter(({key}) => !used.includes(key));
+  const free = [...panels.values()].filter(({key}) => !used.includes(key));
   return (
     <div className="add-panel">
       <button className="tool-button" onClick={() => onOpen(!open)}>

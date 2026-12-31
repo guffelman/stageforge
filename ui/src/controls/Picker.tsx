@@ -52,9 +52,9 @@ export default function Picker({value, options, chosen, onPick, onOpen}: Props) 
           <List items={shown} keyOf={({key}) => key}>
             {({key, title, note}) => (
               <div className={key === chosen ? "line clip chosen" : "line clip"} onClick={() => pick(key)}>
-                <span className="line-name">{title}</span>
+                <span className="picker-title">{title}</span>
                 <div className="grow" />
-                {note !== undefined && <span className="quiet">{note}</span>}
+                {note !== undefined && <span className="quiet line-name">{note}</span>}
               </div>
             )}
           </List>

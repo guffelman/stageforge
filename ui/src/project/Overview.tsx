@@ -54,6 +54,10 @@ export default function Overview({height, send}: PanelProps) {
   const {effects} = useLatest("effects");
   const {plugins} = useLatest("plugins");
   const {scripts} = useLatest("files");
+  const {places} = useLatest("stages");
+  const {parts: gameParts} = useLatest("play");
+  const hasPlaces = gameParts.includes("worlds");
+  const hasMods = gameParts.includes("mods");
   const goTo = useGoTo();
   const problems = useProblems();
   const open = (stage: string) => {
@@ -83,21 +87,34 @@ export default function Overview({height, send}: PanelProps) {
         <div className="grow" />
         <button className="action" onClick={() => openPanel(VERSIONS_TAB)}>Versions</button>
         <button className="action" onClick={() => goTo(PROJECT_PAGE)}>Details</button>
-        <button className="action" onClick={() => send({type: "exportMod"})}>Export Mod...</button>
+        {hasMods && <button className="action" onClick={() => send({type: "exportMod"})}>Export Mod...</button>}
       </div>
-      <Group title="Your stages">
-        {own.map((stage) => stageCard(stage, "Made by you"))}
-        <Card icon="add" color={COLORS.quiet} title="New stage" note="Start with an empty field" onPick={() => send({type: "create"})} />
-      </Group>
-      <Group title="Game stages you changed">
-        {changed.map((stage) => stageCard(stage, stage))}
-        <Card icon="game" color={COLORS.stage} title="Open a game stage" note="Change a place that is already in the game" onPick={() => goTo("game/stages")} />
-      </Group>
-      <Group title="What is in it">
-        {parts.map(({place, icon, color, title, count}) => (
-          <Card key={place} icon={icon} color={color} title={title} note={count === 0 ? "None yet" : String(count)} onPick={() => goTo(place)} />
-        ))}
-      </Group>
+      {hasPlaces && (
+        <Group title="Places">
+          {places.map(({stage, title, objects}) => (
+            <Card key={stage} icon="stage" color={COLORS.stage} title={title} note={stage === current ? "Open now" : `${objects} objects`} on={stage === current} onPick={() => open(stage)} />
+          ))}
+        </Group>
+      )}
+      {!hasPlaces && (
+        <>
+          <Group title="Your stages">
+            {own.map((stage) => stageCard(stage, "Made by you"))}
+            <Card icon="add" color={COLORS.quiet} title="New stage" note="Start with an empty field" onPick={() => send({type: "create"})} />
+          </Group>
+          <Group title="Game stages you changed">
+            {changed.map((stage) => stageCard(stage, stage))}
+            <Card icon="game" color={COLORS.stage} title="Open a game stage" note="Change a place that is already in the game" onPick={() => goTo("game/stages")} />
+          </Group>
+        </>
+      )}
+      {hasMods && (
+        <Group title="What is in it">
+          {parts.map(({place, icon, color, title, count}) => (
+            <Card key={place} icon={icon} color={color} title={title} note={count === 0 ? "None yet" : String(count)} onPick={() => goTo(place)} />
+          ))}
+        </Group>
+      )}
       <div className="overview-check" onClick={() => turnDrawer(PROBLEMS)}>
         <Icon name={problems.length === 0 ? "check" : "warning"} size={13} color={problems.length === 0 ? COLORS.arrival : COLORS.chest} />
         <span>{problems.length === 0 ? "No problems found" : `${problemCount(problems.length)} to look at before you share it`}</span>

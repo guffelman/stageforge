@@ -8,6 +8,7 @@
 
 #include "assets/loader.hpp"
 #include "courage/level/creature_files.hpp"
+#include "courage/mod/mod.hpp"
 #include "editor/cutscene_editor.hpp"
 #include "editor/item_shapes.hpp"
 #include "editor/mod_parts.hpp"
@@ -18,7 +19,6 @@
 #include "project/part_editor.hpp"
 #include "project/plugins.hpp"
 #include "project/undo_log.hpp"
-#include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
 
@@ -59,6 +59,7 @@ public:
     [[nodiscard]] OwnEffects& effects() { return effects_; }
     [[nodiscard]] const OwnEffects& effects() const { return effects_; }
     [[nodiscard]] Plugins& plugins() { return plugins_; }
+    [[nodiscard]] const Plugins& plugins() const { return plugins_; }
     [[nodiscard]] ItemShapes& itemShapes() { return shapes_; }
 
 private:

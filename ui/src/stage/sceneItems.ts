@@ -125,6 +125,10 @@ function groupNodes(key: string, items: SceneItem[]): TreeNode<SceneItem>[] {
   });
 }
 
+export function placeNodes(title: string, items: SceneItem[]): TreeNode<SceneItem>[] {
+  return [{key: "stage", title, icon: "stage", color: COLORS.stage, count: items.length, startsOpen: true, children: groupNodes("place", items)}];
+}
+
 export function sceneNodes(stage: string, items: SceneItem[]): TreeNode<SceneItem>[] {
   if (stage === "") return [];
   const rooms = [...Map.groupBy(items, ({room}) => room)].sort(([a], [b]) => (a ?? -1) - (b ?? -1));

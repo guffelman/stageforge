@@ -1,6 +1,7 @@
 #include "render/viewport.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 #include "render/pipeline.hpp"
 
@@ -20,12 +21,23 @@ struct DrawConstants {
     std::uint32_t skinned = 0;
     std::uint32_t ground = 0;
     std::uint32_t actor = 0;
+    float seconds = 0;
+    std::array<float, 2> viewCorner{};
+    std::array<float, 2> viewSize{};
 };
 
 struct FrameVertex {
     Mat4 projection{};
     std::array<std::array<float, 4>, 3> rows{};
 };
+
+bool castsShadow(const Instance& instance, const stagekit::Bounds& bounds,
+                 const stagekit::Vec3& eye) {
+    const stagekit::Matrix place(instance.place);
+    const stagekit::Vec3 half = place.direction(bounds.size() * 0.5F);
+    return stagekit::length(place.point(bounds.center()) - eye) - stagekit::length(half) <
+           kShadowSight;
+}
 
 void setArea(stratus::CommandList& commands, const Area& area) {
     commands.setViewport({area.x, area.y, area.width, area.height, 0, 1});
@@ -38,11 +50,14 @@ void setArea(stratus::CommandList& commands, const Area& area) {
 
 Viewport::Viewport(stratus::Device& device)
     : device_(device),
+      pictures_(device),
       vertexShader_(vertexShader(device)),
       pixelShader_(pixelShader(device)),
+      materialEffects_(device),
       white_(uploadImage(device, stagekit::Image(1, 1, {255, 255, 255, 255}))),
-      box_(device, cube()),
+      box_(pictures_, cube()),
       effects_(device),
+      place_(device),
       defaultLight_(Lighting().at(0, kNoon, {})) {
     for (std::uint8_t u = 0; u < 3; ++u) {
         for (std::uint8_t v = 0; v < 3; ++v) {
@@ -56,7 +71,7 @@ void Viewport::addActor(const ActorData& data) {
     actor.data.animation = data.animation;
     actor.data.plant = data.plant;
     for (const ActorBody& body : data.bodies) {
-        actor.meshes.emplace_back(device_, body.mesh);
+        actor.meshes.emplace_back(pictures_, body.mesh);
         actor.data.bodies.push_back({{}, body.skeleton, body.inverseRest, body.attachedTo});
     }
     actors_.insert_or_assign(data.key, std::move(actor));
@@ -74,19 +89,23 @@ void Viewport::clear() {
     addedSolids_.clear();
     actors_.clear();
     sky_.reset();
+    pictures_.forgetUnused();
 }
 
 bool Viewport::animated() const {
-    return sky_ ||
+    return sky_ || effectMoves_ || rains_ ||
            std::ranges::any_of(rooms_, [](const auto& room) { return room.second.animated(); }) ||
            std::ranges::any_of(actors_,
                                [](const auto& actor) { return actor.second.data.animated(); });
 }
 
-stratus::PipelineHandle Viewport::pipeline(const RenderState& state) {
-    auto& pipeline = pipelines_[state];
+stratus::PipelineHandle Viewport::pipeline(const Batch& batch) {
+    MaterialEffect* effect = batch.effect.empty() ? nullptr : materialEffects_.find(batch.effect);
+    effectMoves_ |= effect != nullptr && effect->moves;
+    auto& pipeline = (effect != nullptr ? effect->pipelines : pipelines_)[batch.state];
     if (!pipeline) {
-        pipeline = makePipeline(device_, {vertexShader_.get(), pixelShader_.get()}, state);
+        const GpuShader& pixel = effect != nullptr ? effect->shader : pixelShader_;
+        pipeline = makePipeline(device_, {vertexShader_.get(), pixel.get()}, batch.state);
     }
     return pipeline.get();
 }
@@ -103,6 +122,7 @@ const LightState& Viewport::groupLight(const InstanceGroup& group) const {
         case LightKind::Baked: return light.baked;
         case LightKind::Grass: return light.grass;
         case LightKind::Scenery: return light.scenery;
+        case LightKind::Place:
         case LightKind::Actor: break;
     }
     return light.actors;
@@ -221,7 +241,8 @@ void Viewport::addSolids(const View& view, std::vector<Instance>& instances) {
     instances.push_back({.tint = {1, 1, 1, kSurfaceMode}});
 }
 
-void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
+std::vector<PropDraw> Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
+    std::vector<PropDraw> props;
     for (std::size_t at = 0; at < view.groups.size(); ++at) {
         const InstanceGroup& group = view.groups[at];
         const auto found = actors_.find(group.key);
@@ -229,6 +250,20 @@ void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
             continue;
         }
         const Actor& actor = found->second;
+        const auto first = static_cast<std::uint32_t>(instances.size());
+        const auto count = static_cast<std::uint32_t>(group.instances.size());
+        instances.insert(instances.end(), group.instances.begin(), group.instances.end());
+        if (group.light == LightKind::Place) {
+            const auto added = std::span(instances).subspan(first);
+            const auto casters = static_cast<std::uint32_t>(
+                added.size() - std::ranges::partition(added, [&](const Instance& instance) {
+                                   return castsShadow(instance, actor.data.bounds, view.camera.eye);
+                               }).size());
+            std::ranges::transform(actor.meshes, std::back_inserter(props), [&](const Mesh& mesh) {
+                return PropDraw{&mesh, first, count, casters};
+            });
+            continue;
+        }
         const bool isActor = group.light != LightKind::Ground && group.light != LightKind::Baked;
         for (std::size_t index = 0; index < actor.meshes.size(); ++index) {
             draws_.push_back({.mesh = &actor.meshes[index],
@@ -238,11 +273,11 @@ void Viewport::addGroups(const View& view, std::vector<Instance>& instances) {
                               .visibleShapes = group.visibleShapes,
                               .skinned = isActor,
                               .actor = isActor,
-                              .firstInstance = static_cast<std::uint32_t>(instances.size()),
-                              .instanceCount = static_cast<std::uint32_t>(group.instances.size())});
+                              .firstInstance = first,
+                              .instanceCount = count});
         }
-        instances.insert(instances.end(), group.instances.begin(), group.instances.end());
     }
+    return props;
 }
 
 Viewport::Draw Viewport::addBoxes(std::span<const Instance> boxes,
@@ -262,13 +297,14 @@ void Viewport::buildDraws(const Frame& frame, const View& view) {
     std::vector<Instance> instances(1);
     addSky(frame, view, instances);
     addRooms(view);
-    addGroups(view, instances);
+    std::vector<PropDraw> props = addGroups(view, instances);
     addSolids(view, instances);
     if (!view.markers.empty()) {
         draws_.push_back(addBoxes(view.markers, instances));
     }
     handles_ = addBoxes(view.handles, instances);
     instances_ = frameData<Instance>(*frame.commands, instances, stratus::BufferUsage::Vertex);
+    place_.setDraws(std::move(props), instances_);
 }
 
 void Viewport::writeCameras(stratus::CommandList& commands, const View& view) {
@@ -299,6 +335,9 @@ void Viewport::bind(stratus::CommandList& commands, const Draw& draw) {
     commands.setUniformBuffer(kFrameSlot, shared.buffer, shared.offset);
     commands.setVertexBuffer(0, draw.mesh->vertices());
     commands.setVertexBuffer(1, instances_.buffer, instances_.offset);
+    if (draw.mesh->triangles()) {
+        commands.setIndexBuffer(draw.mesh->triangles(), stratus::IndexType::Uint32);
+    }
     commands.setBuffer(kVertexMaterialSlot, vertexMaterials.buffer, vertexMaterials.offset);
     commands.setBuffer(kBoneSlot, bones_.buffer, bones_.offset);
     commands.setBuffer(kPixelMaterialSlot, pixelMaterials.buffer, pixelMaterials.offset);
@@ -329,13 +368,24 @@ void Viewport::drawMesh(stratus::CommandList& commands, const Draw& draw, bool t
             bind(commands, draw);
             bound = true;
         }
-        commands.setPipeline(pipeline(batch.state));
+        commands.setPipeline(pipeline(batch));
         bindTextures(commands, *draw.mesh, batch);
-        const DrawConstants constants{static_cast<std::uint32_t>(batch.material), draw.firstBone,
-                                      draw.skinned ? 1U : 0U, batch.ambient, draw.actor ? 1U : 0U};
+        const DrawConstants constants{.material = static_cast<std::uint32_t>(batch.material),
+                                      .firstBone = draw.firstBone,
+                                      .skinned = draw.skinned ? 1U : 0U,
+                                      .ground = batch.ambient,
+                                      .actor = draw.actor ? 1U : 0U,
+                                      .seconds = seconds_,
+                                      .viewCorner = {area_.x, area_.y},
+                                      .viewSize = {area_.width, area_.height}};
         commands.setConstants(std::as_bytes(std::span(&constants, 1)));
-        commands.draw(static_cast<std::uint32_t>(batch.count), draw.instanceCount,
-                      static_cast<std::uint32_t>(batch.first), draw.firstInstance);
+        const auto count = static_cast<std::uint32_t>(batch.count);
+        const auto first = static_cast<std::uint32_t>(batch.first);
+        if (draw.mesh->triangles()) {
+            commands.drawIndexed(count, draw.instanceCount, first, 0, draw.firstInstance);
+        } else {
+            commands.draw(count, draw.instanceCount, first, draw.firstInstance);
+        }
     }
 }
 
@@ -356,15 +406,24 @@ void Viewport::drawScene(const Frame& frame, const View& view) {
                .depthStencil = targets_.depth.get(),
                .clearDepth = 0,
                .resolveTarget = resolve ? frame.target : stratus::TextureHandle{}});
+    if (view.place) {
+        place_.drawSky(*frame.commands);
+    }
     for (const Draw& draw : backdrop_) {
         drawMesh(*frame.commands, draw, false);
     }
     for (const bool translucent : {false, true}) {
+        if (view.place) {
+            place_.draw(*frame.commands, translucent);
+        }
         for (const Draw& draw : draws_) {
             drawMesh(*frame.commands, draw, translucent);
         }
     }
     effects_.draw(*frame.commands, shared_);
+    if (view.place) {
+        place_.drawWeather(*frame.commands);
+    }
     frame.commands->endRenderPass();
 }
 
@@ -382,11 +441,19 @@ void Viewport::drawHandles(const Frame& frame, const View& view) {
 void Viewport::draw(const Frame& frame, const View& view) {
     resize(frame.width, frame.height);
     lightSlices_.clear();
+    effectMoves_ = false;
+    rains_ = view.place && view.place->day.rain > 0;
+    seconds_ = view.seconds;
+    area_ = view.area;
     updateLights(view);
     updatePoses(frame, view);
     buildDraws(frame, view);
     effects_.prepare(frame, view.effects, view.camera);
     writeCameras(*frame.commands, view);
+    if (view.place) {
+        place_.prepare(frame, *view.place, view.camera, view.seconds);
+        place_.drawShadows(*frame.commands);
+    }
     drawScene(frame, view);
     if (!view.handles.empty()) {
         drawHandles(frame, view);

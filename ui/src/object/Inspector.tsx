@@ -1,3 +1,4 @@
+import MaterialSection from "../assets/MaterialSection";
 import ModelFiles from "../assets/ModelFiles";
 import UseSection from "../assets/UseSection";
 import {KIND_NAMES} from "../controls/kinds";
@@ -20,6 +21,7 @@ import LampSection from "./LampSection";
 import LiveState from "./LiveState";
 import PathSection from "./PathSection";
 import Script from "./Script";
+import PutBack from "./PutBack";
 import SelectionActions from "./SelectionActions";
 import SettingsSection from "./SettingsSection";
 import Transform from "./Transform";
@@ -39,11 +41,7 @@ function Head({object, edit, send}: {object: SceneObject; edit: (change: Edit) =
           <TextField value={name} onCommit={(next) => edit({name: next})} />
         </Row>
         {object.change === "changed" && (
-          <Row label="From the game">
-            <button className="link" onClick={() => send({type: "putBack", ids: [object.id]})}>
-              Put it back as it was
-            </button>
-          </Row>
+          <PutBack ids={[object.id]} send={send} />
         )}
         {isOwnModel(object) && (
           <Row label="Shape">
@@ -90,6 +88,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {object.flame !== null && <FlameSection flame={object.flame} onChange={(flame, preview) => edit({flame, preview})} />}
       {exit !== null && <ExitSection exit={exit} send={send} onChange={(next) => edit({exit: next})} />}
       {object.modelFiles.length > 0 && <ModelFiles files={object.modelFiles} send={send} />}
+      {object.materials.length > 0 && <MaterialSection materials={object.materials} send={send} />}
       <Animations send={send} />
       {(isActor || isCreature) && <Script object={object} send={send} />}
       {isActor && <LiveScripts send={send} />}

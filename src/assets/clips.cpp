@@ -76,22 +76,22 @@ std::vector<std::string> motionNames(const fs::path& file) {
     return stagekit::motionNames(file);
 }
 
-std::string importFile(const fs::path& file, const fs::path& folder) {
+std::string importFile(const fs::path& file, const fs::path& folder,
+                       const std::function<void(const fs::path&)>& check) {
     const std::string type = stagekit::lowerExtension(file);
     if (needsConverting(type)) {
         const stagekit::TemporaryFolder temporary;
         const fs::path converted = temporary.path() / "motion.glb";
         stagekit::importMotion(file, converted);
+        check(converted);
         return copyIn(converted, file.stem().string(), folder);
     }
+    check(fs::absolute(file));
     const fs::path relative = fs::absolute(file).lexically_relative(fs::absolute(folder));
     if (!relative.empty() && *relative.begin() != "..") {
         return relative.generic_string();
     }
-    if (type == ".glb" || type == ".bck") {
-        return copyIn(file, file.stem().string(), folder);
-    }
-    return stagekit::localPath(fs::absolute(file).generic_string());
+    return copyIn(file, file.stem().string(), folder);
 }
 
 GameFile bodyFile(const ActorModel& model, const std::string& stage) {

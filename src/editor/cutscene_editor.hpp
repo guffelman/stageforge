@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/mod/mod.hpp"
 #include "courage/stage/cutscene.hpp"
 #include "project/part_editor.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
 

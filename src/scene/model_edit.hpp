@@ -16,8 +16,11 @@ struct MaterialEdit {
     std::optional<stagekit::AlphaMode> alpha;
     std::optional<bool> doubleSided;
     std::map<std::string, stagekit::Color> colors;
+    bool hasEffect = false;
 
-    [[nodiscard]] bool empty() const { return !alpha && !doubleSided && colors.empty(); }
+    [[nodiscard]] bool empty() const {
+        return !alpha && !doubleSided && colors.empty() && !hasEffect;
+    }
     bool operator==(const MaterialEdit&) const = default;
 };
 

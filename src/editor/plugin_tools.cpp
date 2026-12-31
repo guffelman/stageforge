@@ -6,10 +6,10 @@
 #include <tuple>
 #include <utility>
 
+#include "assets/asset_copy.hpp"
 #include "courage/level/light_json.hpp"
 #include "courage/level/saved_object.hpp"
 #include "courage/level/stage_light.hpp"
-#include "editor/asset_copy.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "stagekit/framework/tool_script.hpp"
@@ -28,7 +28,7 @@ constexpr std::string_view kModels = "models";
 json sceneToJson(const Scene& scene) {
     json objects = json::array();
     for (const auto& [id, object] : scene.objects()) {
-        if (object.isFixed() || object.isPathPoint() || object.onlyInGame) {
+        if (object.isFixed() || object.isStockProp() || object.isPathPoint() || object.onlyInGame) {
             continue;
         }
         Object shown = object;

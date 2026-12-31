@@ -32,13 +32,13 @@ Instance billboard(const Vec3& at, const Vec3& toward, float size) {
 
 }  // namespace
 
-Sky::Sky(stratus::Device& device, const SkyData& data)
-    : dome_(device, data.dome),
-      haze_(device, data.haze),
-      clouds_(device, data.clouds),
+Sky::Sky(Pictures& pictures, const SkyData& data)
+    : dome_(pictures, data.dome),
+      haze_(pictures, data.haze),
+      clouds_(pictures, data.clouds),
       cloudMaterials_(data.clouds.vertexMaterials) {
     if (data.sun) {
-        sun_.emplace(device, *data.sun);
+        sun_.emplace(pictures, *data.sun);
     }
 }
 

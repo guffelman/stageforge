@@ -10,7 +10,7 @@ import {useLatest} from "../state/store";
 import type {Area} from "../state/workspaces";
 import AddPanel from "./AddPanel";
 import {TAB_HEIGHT} from "./Dock";
-import {PANELS} from "./panels";
+import {usePanels} from "./panels";
 
 const RAISED = 11;
 
@@ -73,14 +73,15 @@ export function innerBox({x, y, width, height}: Box, tabs: string[]): Box {
 export default function PanelArea({area, box, tabs, visit, shown = "", onDrag, onOver, send}: Props) {
   const {scriptUnsaved} = useLatest("state");
   const [adding, setAdding] = useState(false);
-  const active = PANELS.get(shown);
+  const panels = usePanels();
+  const active = panels.get(shown);
   const {x: left, y: top, width, height} = box;
   const inner = innerBox(box, tabs);
   return (
     <div className={shown === "view" ? "area see-through" : "area"} style={{zIndex: adding ? RAISED : 1, left, top, width, height}}>
       {inner.height < height && (
         <div className="tabs">
-          {tabs.flatMap((key) => PANELS.get(key) ?? []).map((panel) => (
+          {tabs.flatMap((key) => panels.get(key) ?? []).map((panel) => (
             <PanelTab
               key={panel.key}
               panel={panel}

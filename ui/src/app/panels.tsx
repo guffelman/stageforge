@@ -1,3 +1,5 @@
+import {useMemo} from "react";
+
 import AssetBrowser from "../assets/AssetBrowser";
 import ModelPanel from "../assets/ModelPanel";
 import SoundPanel from "../assets/SoundPanel";
@@ -15,6 +17,8 @@ import ProblemsPanel, {PROBLEMS} from "../project/ProblemsPanel";
 import {SETTINGS} from "../project/settingsPages";
 import VersionsPanel, {VERSIONS_TAB} from "../project/VersionsPanel";
 import ScriptPanel from "../script/ScriptPanel";
+import BuildingsPanel, {BUILDINGS_TAB} from "../stage/BuildingsPanel";
+import PropsPanel, {PROPS_TAB} from "../stage/PropsPanel";
 import SceneTree from "../stage/SceneTree";
 import StageView from "../stage/StageView";
 import {useLatest} from "../state/store";
@@ -38,15 +42,23 @@ const LIST: Panel[] = [
   {key: "changes", title: "Changes", icon: "check", Panel: ChangesPanel},
   {key: "inspector", title: "Inspector", icon: "inspector", Panel: InspectorPanel},
   PLAYER_PANEL,
-  {key: "assets", title: "Assets", icon: "assets", Panel: AssetBrowser},
+  {key: "assets", title: "Assets", icon: "assets", Panel: AssetBrowser, needs: ["mods"]},
+  {key: BUILDINGS_TAB, title: "Buildings", icon: "stage", Panel: BuildingsPanel, needs: ["worlds"]},
+  {key: PROPS_TAB, title: "Props", icon: "assets", Panel: PropsPanel, needs: ["worlds"]},
   ...STORY_PANELS,
-  {key: "sound", title: "Sound", icon: "sound", Panel: SoundPanel},
+  {key: "sound", title: "Sound", icon: "sound", Panel: SoundPanel, needs: ["mods"]},
   MENU_PANEL,
-  {key: "script", title: "Script", icon: "script", Panel: ScriptPanel},
-  {key: TESTS_TAB, title: "Tests", icon: "check", Panel: TestsPanel},
-  {key: "profiler", title: "Profiler", icon: "time", Panel: Profiler},
+  {key: "script", title: "Script", icon: "script", Panel: ScriptPanel, needs: ["scripting"]},
+  {key: TESTS_TAB, title: "Tests", icon: "check", Panel: TestsPanel, needs: ["scripting", "launcher"]},
+  {key: "profiler", title: "Profiler", icon: "time", Panel: Profiler, needs: ["scripting", "launcher"]},
   {key: PROBLEMS, title: "Problems", icon: "warning", Panel: ProblemsPanel},
-  {key: "console", title: "Console", icon: "console", Panel: Console},
+  {key: "console", title: "Console", icon: "console", Panel: Console, needs: ["log"]},
 ];
 
-export const PANELS = new Map(LIST.map((panel) => [panel.key, panel]));
+export function usePanels(): Map<string, Panel> {
+  const {framework, parts} = useLatest("play");
+  return useMemo(() => {
+    const fits = ({needs = [], game = framework}: Panel) => game === framework && needs.every((part) => parts.includes(part));
+    return new Map(LIST.filter((panel) => framework === "" || fits(panel)).map((panel) => [panel.key, panel]));
+  }, [framework, parts]);
+}

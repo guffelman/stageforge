@@ -82,7 +82,10 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
         {about.builtIn ? (
           <button className="link" onClick={() => send({type: "copyFeature", name})}>Copy to my project</button>
         ) : (
-          <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
+          <>
+            {about.outdated && <button className="link" onClick={() => send({type: "updatePlugin", name})}>Update</button>}
+            <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
+          </>
         )}
         {(!about.builtIn || system !== undefined) && (
           <>
@@ -115,6 +118,7 @@ export default function PluginsPanel({height, send}: PanelProps) {
         <div key={name} className={index === at ? "page on" : "page"} onClick={() => goTo(pluginPlace(name))}>
           <Icon name="add" size={13} color={on ? COLORS.actor : COLORS.quiet} />
           <span className="line-name">{about[index].title}</span>
+          {about[index].outdated && <span className="quiet">Update</span>}
         </div>
       ),
     );

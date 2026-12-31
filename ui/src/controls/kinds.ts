@@ -15,6 +15,7 @@ export const KIND_NAMES: Record<Kind, {one: string; many: string}> = {
   numberedExit: {one: "Exit by number", many: "Exits by number"},
   light: {one: "Light, sky and music", many: "Light, sky and music"},
   lamp: {one: "Lamp", many: "Lamps"},
+  prop: {one: "Prop", many: "Props"},
   pathPoint: {one: "Path point", many: "Path points"},
 };
 
@@ -32,5 +33,6 @@ export const KIND_COLORS: Record<Kind, string> = {
   numberedExit: COLORS.exit,
   light: COLORS.light,
   lamp: COLORS.light,
+  prop: COLORS.actor,
   pathPoint: COLORS.path,
 };

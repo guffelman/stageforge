@@ -19,11 +19,12 @@ enum class ObjectKind {
     NumberedExit,
     Light,
     PathPoint,
-    Lamp
+    Lamp,
+    Prop
 };
-inline constexpr std::array<std::string_view, 12> kKindNames{
-    "spawn", "exit",     "actor",        "door",  "chest",     "area",
-    "model", "creature", "numberedExit", "light", "pathPoint", "lamp"};
+inline constexpr std::array<std::string_view, 13> kKindNames{
+    "spawn",    "exit",         "actor", "door",      "chest", "area", "model",
+    "creature", "numberedExit", "light", "pathPoint", "lamp",  "prop"};
 
 [[nodiscard]] ObjectKind kindOf(const Object& object);
 [[nodiscard]] inline std::string_view nameOf(ObjectKind kind) {

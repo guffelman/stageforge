@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "editor/asset_copy.hpp"
+#include "assets/asset_copy.hpp"
 #include "project/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/project_paths.hpp"
@@ -91,6 +91,16 @@ void SoundEditor::show(SoundMade& made) {
 std::optional<SoundEdit> SoundEditor::editFor(const std::string& name) const {
     const auto found = edits_.find(name);
     return found != edits_.end() ? std::optional(found->second) : std::nullopt;
+}
+
+std::set<std::string> SoundEditor::ownNames() const {
+    std::set<std::string> out;
+    for (const auto& [name, edit] : edits_) {
+        if (name.starts_with(kOwnSounds)) {
+            out.insert(name.substr(kOwnSounds.size()));
+        }
+    }
+    return out;
 }
 
 SoundEdit SoundEditor::current() const {

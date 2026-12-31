@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <vector>
 
 #include "assets/actor_models.hpp"
@@ -28,7 +29,8 @@ void writeBlend(stagekit::GameData& game, const ActorModel& model, const std::st
                 const GameFile& clip, const stagekit::JointAnimation& animation,
                 const std::filesystem::path& target);
 [[nodiscard]] std::vector<std::string> motionNames(const std::filesystem::path& file);
-[[nodiscard]] std::string importFile(const std::filesystem::path& file,
-                                     const std::filesystem::path& folder);
+[[nodiscard]] std::string importFile(
+    const std::filesystem::path& file, const std::filesystem::path& folder,
+    const std::function<void(const std::filesystem::path&)>& check);
 
 }  // namespace stageforge

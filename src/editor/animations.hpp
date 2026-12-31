@@ -46,6 +46,7 @@ public:
 
     [[nodiscard]] const Actor* find(const std::string& key) const;
     [[nodiscard]] std::vector<std::string> motions(const GameFile& clip) const;
+    [[nodiscard]] stagekit::Playback playback(const ClipInfo& clip) const;
     [[nodiscard]] const Swaps& swaps() const { return swaps_; }
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files() const;
     [[nodiscard]] unsigned revision() const { return revision_; }

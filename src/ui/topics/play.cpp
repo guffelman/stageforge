@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string_view>
+#include <utility>
 
 #include "editor/start_game.hpp"
 
@@ -49,15 +50,32 @@ json savesMessage(const SaveLibrary& library) {
     return out;
 }
 
+json partsOf(const stagekit::IGame& game) {
+    json out = json::array();
+    for (const auto& [name, has] :
+         {std::pair("mods", game.mods() != nullptr),
+          std::pair("scripting", game.scripting() != nullptr),
+          std::pair("launcher", game.launcher() != nullptr),
+          std::pair("saves", game.saves() != nullptr),
+          std::pair("options", game.options() != nullptr), std::pair("log", game.log() != nullptr),
+          std::pair("worlds", game.worlds() != nullptr)}) {
+        if (has) {
+            out.push_back(name);
+        }
+    }
+    return out;
+}
+
 json playMessage(const Playtest& playtest) {
     json frameworks = json::array();
-    for (const auto& framework : playtest.frameworks()) {
-        frameworks.push_back({{"id", framework->id()}, {"title", framework->title()}});
+    for (const auto& game : playtest.games()) {
+        frameworks.push_back({{"id", game->id()}, {"title", game->title()}});
     }
     return {{"type", "play"},
             {"state", kGameStates[static_cast<std::size_t>(playtest.game().state())]},
-            {"framework", playtest.framework().id()},
+            {"framework", playtest.chosenGame().id()},
             {"frameworks", std::move(frameworks)},
+            {"parts", partsOf(playtest.chosenGame())},
             {"program", playtest.program().string()},
             {"problems", playtest.game().problems()}};
 }
@@ -75,7 +93,8 @@ json logMessage(const std::vector<stagekit::LogLine>& lines) {
 }
 
 void chooseGame(const UiPorts& ui, Playtest& playtest, FilePicker::Use use) {
-    ui.feed.say("Where is " + playtest.framework().title() + " installed?");
+    (void)stagekit::required(playtest.chosenGame().launcher(), playtest.chosenGame());
+    ui.feed.say("Where is " + playtest.chosenGame().title() + " installed?");
     ui.picker.pick(kGame, std::move(use));
 }
 

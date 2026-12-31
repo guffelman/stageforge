@@ -10,7 +10,7 @@ import Confirm from "./Confirm";
 import Dock, {TAB_HEIGHT} from "./Dock";
 import Finder from "./Finder";
 import MenuBar from "./MenuBar";
-import {PANELS} from "./panels";
+import {usePanels} from "./panels";
 import Rail from "./Rail";
 import StatusBar from "./StatusBar";
 import Toolbar from "./Toolbar";
@@ -54,9 +54,10 @@ export default function App() {
   useFollowSelection();
   const {menus} = useLatest("menus");
   const {drawer, finding} = useLayouts();
+  const panels = usePanels();
   const {width, height} = useWindowSize();
   const top = TOOLBAR + (menus.length > 0 ? MENU_BAR : 0);
-  const low = drawer === null ? undefined : PANELS.get(drawer);
+  const low = drawer === null ? undefined : panels.get(drawer);
   const whole = {x: RAIL, y: top, width: width - RAIL, height: height - top - STATUS - (low === undefined ? 0 : DRAWER_HEIGHT)};
   return (
     <div className="app">
@@ -66,7 +67,7 @@ export default function App() {
       <div className="filler" />
       <Workspace whole={whole} send={send} />
       {low !== undefined && (
-        <Dock tabs={DRAWER.flatMap((key) => PANELS.get(key) ?? [])} active={low.key} onPick={turnDrawer} style={{height: DRAWER_HEIGHT, marginLeft: RAIL}}>
+        <Dock tabs={DRAWER.flatMap((key) => panels.get(key) ?? [])} active={low.key} onPick={turnDrawer} style={{height: DRAWER_HEIGHT, marginLeft: RAIL}}>
           <low.Panel width={width - RAIL} height={DRAWER_HEIGHT - TAB_HEIGHT} send={send} />
         </Dock>
       )}

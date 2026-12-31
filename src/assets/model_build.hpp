@@ -14,6 +14,8 @@ struct PictureInfo {
     int width = 0;
     int height = 0;
     std::string preview;
+
+    bool operator==(const PictureInfo&) const = default;
 };
 
 struct MaterialInfo {

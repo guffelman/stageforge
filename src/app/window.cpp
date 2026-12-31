@@ -1,5 +1,4 @@
 #include "app/window.hpp"
-#include "games/built_in.hpp"
 
 #include <algorithm>
 #include <format>
@@ -63,32 +62,38 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     graphics_ = std::make_unique<Graphics>(window_, options_.hidden());
     const std::filesystem::path program = SDL_GetBasePath();
     actorModels_ = ActorModels::read(program / "data/actor_models.json");
-    loader_ = std::make_unique<Loader>(options_.disc, actorModels_, [] {
-        SDL_Event event{};
-        event.type = SDL_EVENT_USER;
-        SDL_PushEvent(&event);
-    });
+    plugins_ = stagekit::loadPlugins(stagekit::installedPlugins());
+    loader_ = std::make_unique<Loader>(
+        options_.disc, actorModels_,
+        [] {
+            SDL_Event event{};
+            event.type = SDL_EVENT_USER;
+            SDL_PushEvent(&event);
+        },
+        plugins_->formats);
     const auto data = options_.data.empty() ? dataFolder() : options_.data;
     recent_ = std::make_unique<RecentProjects>(data / "projects.json");
     playtest_ = std::make_unique<Playtest>(
-        stagekit::builtInFrameworks(),
-        PlayPaths{options_.disc, data, options_.game, program / "data/saves"});
+        plugins_->games, PlayPaths{options_.disc, data, options_.game, program / "data/saves"});
     pace_ = std::make_unique<FramePace>(window_, data / "window.json");
     viewport_ = std::make_unique<Viewport>(graphics_->device());
     display_ = std::make_unique<StageDisplay>(*viewport_);
     editor_ = std::make_unique<Editor>(
-        *loader_, actorModels_, playtest_->framework(), firstProject(program, unnamedProject(data)),
+        *loader_, actorModels_, playtest_->chosenGame(),
+        firstProject(program, unnamedProject(data)),
         PiecePaths{program / "data/pieces.json", data / "pieces"}, data / "pictures",
         [this](const std::string& key, const stagekit::JointAnimation& animation) {
             viewport_->setAnimation(key, animation);
         });
     editor_->document().plugins().setDefaults(program / "plugins");
+    editor_->document().plugins().setSources(data / "plugins.json");
     editor_->document().files().setShaderCheck([this](std::string_view text) {
-        return shaderProblem(playtest_->framework().shaderCode(text));
+        const stagekit::IModBuilder* mods = playtest_->chosenGame().mods();
+        return mods != nullptr ? shaderProblem(mods->shaderCode(text)) : std::string();
     });
     live_ = std::make_unique<LiveStage>(*editor_, playtest_->link());
     playtest_->setProject(editor_->document().project().playFolder());
-    editor_->document().useGame(playtest_->framework());
+    editor_->document().useGame(playtest_->chosenGame());
     liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);
     ui_ = std::make_unique<Ui>(
         window_, graphics_->device(), *editor_, *playtest_, *live_, *liveMod_, *recent_, *pace_,
@@ -98,6 +103,11 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
         data / "shaders", data / "interface");
     input_ = std::make_unique<ViewInput>(window_, *editor_);
     ui_->session().tellProblems();
+    for (const stagekit::InstalledPlugin& plugin : plugins_->plugins) {
+        if (const std::string problem = stagekit::notUsed(plugin); !problem.empty()) {
+            ui_->feed().say("Not used: " + problem, true);
+        }
+    }
     if (options_.asksProject()) {
         ui_->session().askForProject();
     }
@@ -191,6 +201,7 @@ void Window::receive() {
         stale_ = true;
         attempt([&] { receive(std::move(event)); });
     }
+    editor_->lookAround();
 }
 
 void Window::receive(LoadEvent event) {
@@ -204,7 +215,13 @@ void Window::receive(LoadEvent event) {
             attempt([&] { openBlender(blend.file); });
         },
         [&](SoundCopied& copied) { openSound(copied); },
-        [&](FileConverted& made) { ui_->feed().say("Made " + made.file.filename().string()); },
+        [&](FileConverted& made) {
+            std::string text = "Made " + made.file.filename().string();
+            for (const std::string& lost : made.lost) {
+                text += (&lost == &made.lost.front() ? ", without " : ", ") + lost;
+            }
+            ui_->feed().say(text);
+        },
         [&](SoundMade& made) {
             if (!made.problem.empty()) {
                 showFailure(made.name + ": " + made.problem);
@@ -269,8 +286,10 @@ void Window::finishStage() {
 void Window::draw(const Frame& frame) {
     const SceneView& scene = editor_->view();
     const ScenePainter& painter = editor_->painter();
-    const std::vector<InstanceGroup> groups = painter.groups(editor_->selection().ids());
-    const std::vector<Instance> markers = painter.markers();
+    const CameraView camera = editor_->navigator().camera().view(area().aspect());
+    const std::vector<const Object*> near = scene.near(camera);
+    const std::vector<InstanceGroup> groups = painter.groups(near, editor_->selection().ids());
+    const std::vector<Instance> markers = painter.markers(near);
     std::vector<Instance> handles = painter.outline(editor_->selection().ids());
     const std::vector<Instance> gizmo = editor_->pointerTool().instances();
     const std::vector<Instance> wires =
@@ -283,9 +302,10 @@ void Window::draw(const Frame& frame) {
         view.x * density, view.y * density,
         std::min(view.width * density, static_cast<float>(frame.width) - view.x * density),
         std::min(view.height * density, static_cast<float>(frame.height) - view.y * density)};
-    viewport_->draw(frame, {.camera = editor_->navigator().camera().view(view.aspect()),
+    viewport_->draw(frame, {.camera = camera,
                             .area = pixels,
-                            .lighting = &scene.lighting(),
+                            .lighting = &scene.lighting(near),
+                            .place = scene.placeLight(near, editor_->navigator().hour()),
                             .hour = editor_->navigator().hour(),
                             .seconds = seconds_,
                             .groups = groups,
@@ -307,10 +327,20 @@ void Window::present() {
     pace_->wait();
 }
 
+bool Window::buildEffects() {
+    MaterialEffects& effects = viewport_->materialEffects();
+    const bool building = effects.update();
+    if (const std::string problem = effects.takeProblem(); !problem.empty()) {
+        ui_->feed().say(problem + ". The last effect that worked stays");
+    }
+    return building;
+}
+
 void Window::checkFiles() {
     if (const Uint64 now = SDL_GetTicksNS(); now >= nextFileCheck_) {
         nextFileCheck_ = now + kFileCheck;
         attempt([&] { editor_->document().watchFiles(); });
+        attempt([&] { viewport_->materialEffects().set(editor_->document().materialEffects()); });
     }
 }
 
@@ -343,12 +373,14 @@ bool Window::update() {
     camera.fly(fly, seconds);
     const bool previews = editor_->preview().update(seconds);
     const bool effects = editor_->effects().update(seconds);
+    const bool moves = editor_->movePreview().update(seconds);
     attempt([&] { ui_->tick(seconds); });
+    const bool building = buildEffects();
     bool working = false;
     attempt([&] { working = editor_->pointerTool().update(seconds); });
     const bool changed = stale_ || ui_->stale();
     stale_ = fly.moving() || camera.gliding() || viewport_->animated() || working || previews ||
-             effects || playtest_->link().connected();
+             effects || moves || building || playtest_->link().connected();
     return changed || stale_;
 }
 
@@ -367,8 +399,7 @@ void Window::waitForStage() {
 }
 
 void Window::finishLoading() {
-    while (loader_->busy()) {
-        receive();
+    for (receive(); loader_->busy(); receive()) {
         SDL_Delay(1);
     }
 }

@@ -29,6 +29,12 @@
   margin-left: 8px;
 }
 
+.script-problem .pointed {
+  margin-left: 24px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
 .test-results {
   box-sizing: border-box;
   display: flex;
@@ -84,9 +90,19 @@
   color: var(--quiet);
 }
 
+.code-hint-note {
+  border-top: 1px solid var(--ring);
+  color: var(--text);
+}
+
 .code-box {
   overflow: auto;
   background: var(--field);
+}
+
+.code-box:focus-within {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
 }
 
 .code-page {
@@ -126,6 +142,7 @@
   box-sizing: border-box;
   position: absolute;
   top: 0;
+  right: 0;
   margin: 0;
   padding: 0;
   color: transparent;
@@ -140,7 +157,7 @@
 }
 
 .code-field:focus {
-  outline: 1px solid var(--ring);
+  outline-color: transparent;
 }
 
 .script-body {

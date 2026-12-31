@@ -24,11 +24,20 @@
 #include "project/texture_packs.hpp"
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
+#include "scene/place.hpp"
+#include "stagekit/import/creature.hpp"
 
 namespace stageforge {
 
 struct StageList {
     std::vector<std::string> names;
+};
+struct PlaceList {
+    std::vector<PlaceEntry> places;
+};
+struct PlaceOpened {
+    std::shared_ptr<const OpenPlace> place;
+    Scene scene;
 };
 struct SoundList {
     std::vector<std::string> names;
@@ -43,6 +52,7 @@ struct StageBuilt {
 };
 struct AddedBuilt {
     std::shared_ptr<const AddedPreview> added;
+    std::vector<std::string> problems;
 };
 struct ClipList {
     std::string key;
@@ -76,6 +86,9 @@ struct SourceMade {
     std::string source;
     std::filesystem::path path;
 };
+struct ModelBrought {
+    std::filesystem::path file;
+};
 struct OwnBlendReady {
     ObjectId object = 0;
     std::string model;
@@ -83,6 +96,10 @@ struct OwnBlendReady {
 };
 struct ModelBuilt {
     std::shared_ptr<const ModelPreview> model;
+};
+struct CreatureRead {
+    std::filesystem::path file;
+    std::shared_ptr<const stagekit::Creature> creature;
 };
 struct SkyTaken {
     StageLight light;
@@ -108,6 +125,7 @@ struct PackCopied {
 };
 struct FileConverted {
     std::filesystem::path file;
+    std::vector<std::string> lost;
 };
 struct PieceDrawn {};
 struct ProbesRead {
@@ -119,11 +137,11 @@ struct LoadFailed {
 };
 
 using LoadEvent =
-    std::variant<StageList, ActorList, Scene, RoomData, SkyData, ActorData, StageBuilt, AddedBuilt,
-                 ClipList, ClipLoaded, ClipImported, ArrivalList, PiecePicked, PieceMade,
-                 PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile, SourceMade,
-                 OwnBlendReady, SkyTaken, TalksMade, ArchivesRead, EffectsRead, LooksMade,
-                 PackCopied, FileConverted, SoundList, SoundMade, SoundCopied, ProbesRead,
-                 StageFinished, LoadFailed>;
+    std::variant<StageList, PlaceList, PlaceOpened, ActorList, Scene, RoomData, SkyData, ActorData,
+                 StageBuilt, AddedBuilt, ClipList, ClipLoaded, ClipImported, ArrivalList,
+                 PiecePicked, PieceMade, PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile,
+                 SourceMade, ModelBrought, OwnBlendReady, CreatureRead, SkyTaken, TalksMade,
+                 ArchivesRead, EffectsRead, LooksMade, PackCopied, FileConverted, SoundList,
+                 SoundMade, SoundCopied, ProbesRead, StageFinished, LoadFailed>;
 
 }  // namespace stageforge

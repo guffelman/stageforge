@@ -38,6 +38,9 @@ struct Batch {
     RenderState state;
     bool translucent = false;
     std::uint8_t ambient = 0;
+    std::string effect;
+    std::array<float, 3> glow{};
+    float cut = 0;
 };
 
 struct UvAnimation {
@@ -48,6 +51,7 @@ struct UvAnimation {
 
 struct MeshData {
     std::vector<MeshVertex> vertices;
+    std::vector<std::uint32_t> triangles;
     std::vector<Batch> batches;
     std::vector<stagekit::Image> images;
     std::vector<stagekit::TextureKey> imageKeys;
