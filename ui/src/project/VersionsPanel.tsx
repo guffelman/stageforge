@@ -91,7 +91,7 @@ export default function VersionsPanel({height, send}: PanelProps) {
         />
         <button className="action primary" disabled={title.trim() === ""} onClick={keep}>Keep this version</button>
       </div>
-      <span className="note">{versions.length === 0 ? "A version keeps the whole mod as it is now: every flow, stage and setting. You can always go back to it" : waiting}</span>
+      <span className="note">{versions.length === 0 ? "A version keeps the whole mod as it is now: everything you made and every setting. You can always go back to it" : waiting}</span>
       {versions.map((version, at) => <Version key={version.id} version={version} isFirst={at === versions.length - 1} send={send} />)}
     </div>
   );

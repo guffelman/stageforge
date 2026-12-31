@@ -1,9 +1,14 @@
 #include "render/pipeline.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
+#include <span>
+#include <vector>
 
 #include "scene/instance.hpp"
+#include "scene/plant_draw.hpp"
 #include "shaders/mesh_frag.hpp"
 #include "shaders/mesh_vert.hpp"
 
@@ -13,6 +18,8 @@ namespace {
 using stratus::BlendFactor;
 using stratus::CompareOp;
 using stratus::VertexFormat;
+
+constexpr std::uint8_t kWraps = 3;
 
 stratus::AddressMode addressMode(std::uint8_t wrap) {
     switch (wrap) {
@@ -64,6 +71,20 @@ CompareOp compareOp(std::uint8_t test) {
     return kReversed[test & 7U];
 }
 
+std::vector<stratus::VertexAttribute> slimAttributes(
+    std::span<const stratus::VertexAttribute> usual) {
+    std::vector<stratus::VertexAttribute> out{
+        {0, 0, VertexFormat::Float3, offsetof(SlimVertex, position)},
+        {1, 0, VertexFormat::Byte4Norm, offsetof(SlimVertex, normal)},
+        {2, 0, VertexFormat::Float2, offsetof(SlimVertex, uv)},
+        {3, 0, VertexFormat::Float2, offsetof(SlimVertex, uv)},
+        {4, 0, VertexFormat::UByte4Norm, offsetof(SlimVertex, colors)},
+        {5, 0, VertexFormat::UByte4Norm, offsetof(SlimVertex, colors) + sizeof(stagekit::Color)}};
+    std::ranges::copy_if(usual, std::back_inserter(out),
+                         [](const auto& attribute) { return attribute.buffer != 0; });
+    return out;
+}
+
 }  // namespace
 
 GpuShader makeShader(stratus::Device& device, std::span<const std::byte> code,
@@ -80,6 +101,20 @@ GpuSampler makeSampler(stratus::Device& device, std::uint8_t wrapU, std::uint8_t
             "sampler"};
 }
 
+WrapSamplers::WrapSamplers(stratus::Device& device) {
+    for (std::uint8_t u = 0; u < kWraps; ++u) {
+        for (std::uint8_t v = 0; v < kWraps; ++v) {
+            samplers_[u * kWraps + v] = makeSampler(device, u, v);
+        }
+    }
+}
+
+stratus::SamplerHandle WrapSamplers::of(const TextureRef& texture) const {
+    const std::size_t u = std::min<std::size_t>(texture.wrap[0], kWraps - 1);
+    const std::size_t v = std::min<std::size_t>(texture.wrap[1], kWraps - 1);
+    return samplers_[u * kWraps + v].get();
+}
+
 GpuShader vertexShader(stratus::Device& device) {
     return makeShader(device, std::as_bytes(std::span(k_mesh_vert_spv)),
                       stratus::ShaderStage::Vertex);
@@ -91,9 +126,13 @@ GpuShader pixelShader(stratus::Device& device) {
 }
 
 GpuPipeline makePipeline(stratus::Device& device, const MeshShaders& shaders,
-                         const RenderState& state) {
-    constexpr std::array<stratus::VertexBufferLayout, 2> kBuffers{
-        {{sizeof(MeshVertex), false}, {sizeof(Instance), true}}};
+                         const RenderState& state, std::uint32_t samples,
+                         stratus::TextureFormat color, const MeshInputs& inputs) {
+    const bool isPlant = inputs.copies == Copies::Plants;
+    const auto copyBytes =
+        static_cast<std::uint32_t>(isPlant ? sizeof(PlantPiece) : sizeof(Instance));
+    const std::array<stratus::VertexBufferLayout, 2> buffers{
+        {{static_cast<std::uint32_t>(vertexBytes(inputs.corners)), false}, {copyBytes, true}}};
     constexpr std::uint32_t kColors = offsetof(MeshVertex, colors);
     constexpr std::uint32_t kUvs = offsetof(MeshVertex, uvs);
     constexpr std::array<stratus::VertexAttribute, 12> kAttributes{{
@@ -110,19 +149,35 @@ GpuPipeline makePipeline(stratus::Device& device, const MeshShaders& shaders,
         {10, 1, VertexFormat::Float4, offsetof(Instance, tint)},
         {11, 1, VertexFormat::Float4, offsetof(Instance, ambient)},
     }};
+    constexpr std::array<stratus::VertexAttribute, 9> kPlantAttributes{{
+        kAttributes[0],
+        kAttributes[1],
+        kAttributes[2],
+        kAttributes[4],
+        kAttributes[5],
+        {7, 1, VertexFormat::UInt, offsetof(PlantPiece, across)},
+        {8, 1, VertexFormat::UInt, offsetof(PlantPiece, rise)},
+        {9, 1, VertexFormat::UInt, offsetof(PlantPiece, shape)},
+        {10, 1, VertexFormat::UInt, offsetof(PlantPiece, look)},
+    }};
+    const std::span<const stratus::VertexAttribute> usual =
+        isPlant ? std::span<const stratus::VertexAttribute>(kPlantAttributes) : kAttributes;
+    const std::vector<stratus::VertexAttribute> attributes =
+        inputs.corners == Corners::Slim ? slimAttributes(usual)
+                                        : std::vector(usual.begin(), usual.end());
     const stratus::PipelineDesc desc{
         .vertex = shaders.vertex,
         .fragment = shaders.pixel,
-        .colorFormat = kColorFormat,
-        .vertexBuffers = kBuffers,
-        .attributes = kAttributes,
+        .colorFormat = color,
+        .vertexBuffers = buffers,
+        .attributes = attributes,
         .depthStencil = true,
         .blend = blendState(state),
         .depth = {.test = true, .write = state.writesDepth, .compare = compareOp(state.depthTest)},
         .cull = cullMode(state.cull),
         .depthFormat = kDepthFormat,
         .depthClip = !device.supportsDepthClamp(),
-        .samples = kSamples};
+        .samples = samples};
     return {device, device.createPipeline(desc), "pipeline"};
 }
 

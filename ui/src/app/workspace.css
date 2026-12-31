@@ -67,6 +67,33 @@
   pointer-events: auto;
 }
 
+.area .tab {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 39px;
+  overflow: hidden;
+}
+
+.area .tab > * {
+  height: 28px;
+}
+
+.area .tab > .icon {
+  height: 13px;
+  margin: 7px 0 8px;
+}
+
+.area .tab.active {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.area .tab > span {
+  line-height: 28px;
+  white-space: nowrap;
+}
+
 .tab-close {
   display: flex;
   align-items: center;

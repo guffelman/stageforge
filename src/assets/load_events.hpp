@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,6 +12,7 @@
 #include "assets/clips.hpp"
 #include "assets/edited_files.hpp"
 #include "assets/model_build.hpp"
+#include "assets/picture_order.hpp"
 #include "assets/piece_source.hpp"
 #include "assets/room_mesh.hpp"
 #include "assets/sky_models.hpp"
@@ -25,9 +27,12 @@
 #include "scene/actor_catalogue.hpp"
 #include "scene/level.hpp"
 #include "scene/place.hpp"
+#include "scene/plant_draw.hpp"
 #include "stagekit/import/creature.hpp"
 
 namespace stageforge {
+
+struct RegionBlock;
 
 struct StageList {
     std::vector<std::string> names;
@@ -38,6 +43,24 @@ struct PlaceList {
 struct PlaceOpened {
     std::shared_ptr<const OpenPlace> place;
     Scene scene;
+};
+struct RegionRead {
+    std::shared_ptr<const RegionBlock> block;
+};
+struct PlantsRead {
+    std::shared_ptr<const PlantBlock> block;
+};
+struct PlantsDropped {
+    std::uint32_t region = 0;
+};
+struct ModelMissing {
+    std::string model;
+};
+struct ModelDropped {
+    std::string model;
+};
+struct ErrandDone {
+    std::function<void()> finish;
 };
 struct SoundList {
     std::vector<std::string> names;
@@ -135,13 +158,18 @@ struct StageFinished {};
 struct LoadFailed {
     std::string message;
 };
+struct LoadNote {
+    std::string message;
+};
 
 using LoadEvent =
-    std::variant<StageList, PlaceList, PlaceOpened, ActorList, Scene, RoomData, SkyData, ActorData,
-                 StageBuilt, AddedBuilt, ClipList, ClipLoaded, ClipImported, ArrivalList,
-                 PiecePicked, PieceMade, PieceDrawn, ModelBuilt, ModelList, ModelOpened, EditedFile,
-                 SourceMade, ModelBrought, OwnBlendReady, CreatureRead, SkyTaken, TalksMade,
-                 ArchivesRead, EffectsRead, LooksMade, PackCopied, FileConverted, SoundList,
-                 SoundMade, SoundCopied, ProbesRead, StageFinished, LoadFailed>;
+    std::variant<StageList, PlaceList, PlaceOpened, RegionRead, PictureRead, PlantsRead,
+                 PlantsDropped, ModelMissing, ModelDropped, ErrandDone, ActorList, Scene, RoomData,
+                 SkyData, ActorData, StageBuilt, AddedBuilt, ClipList, ClipLoaded, ClipImported,
+                 ArrivalList, PiecePicked, PieceMade, PieceDrawn, ModelBuilt, ModelList,
+                 ModelOpened, EditedFile, SourceMade, ModelBrought, OwnBlendReady, CreatureRead,
+                 SkyTaken, TalksMade, ArchivesRead, EffectsRead, LooksMade, PackCopied,
+                 FileConverted, SoundList, SoundMade, SoundCopied, ProbesRead, StageFinished,
+                 LoadFailed, LoadNote>;
 
 }  // namespace stageforge

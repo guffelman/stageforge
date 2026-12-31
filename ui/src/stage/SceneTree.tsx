@@ -7,6 +7,7 @@ import type {PanelProps} from "../controls/panel";
 import Tree from "../controls/Tree";
 import type {TreeNode} from "../controls/treeNodes";
 import {useLatest} from "../state/store";
+import WorldTree from "../world/WorldTree";
 import {useOpenPlace} from "./PlacePanel";
 import {inVersion, objectKey, SCENE_CHOICES, placeNodes, sceneItems, sceneNodes, sceneText, type SceneItem} from "./sceneItems";
 
@@ -22,7 +23,7 @@ function Marks({node}: {node: TreeNode<SceneItem>}) {
   );
 }
 
-export default function SceneTree({height, send}: PanelProps) {
+function ObjectTree({height, send}: PanelProps) {
   const {stage, objects: all} = useLatest("scene");
   const {files: models} = useLatest("models");
   const {scripts} = useLatest("files");
@@ -60,4 +61,9 @@ export default function SceneTree({height, send}: PanelProps) {
       />
     </div>
   );
+}
+
+export default function SceneTree(props: PanelProps) {
+  const {open: isWorld} = useLatest("world");
+  return isWorld ? <WorldTree {...props} /> : <ObjectTree {...props} />;
 }

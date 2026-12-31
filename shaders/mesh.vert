@@ -52,7 +52,7 @@ const uint WORLD_PROJECTION = 3u;
 layout(location = 0) out vec3 coords[8];
 layout(location = 8) out vec4 raster0;
 layout(location = 9) out vec4 raster1;
-layout(location = 10) out vec4 outTint;
+layout(location = 10) flat out vec4 outTint;
 layout(location = 11) out float depth;
 
 vec3 rotate(vec4 a, vec4 b, vec4 c, vec3 v) {

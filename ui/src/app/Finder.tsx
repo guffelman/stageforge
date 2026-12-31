@@ -8,6 +8,7 @@ import {useKeys} from "../controls/useKeys";
 import {groupOf, GROUPS, objectTitle, scriptTitle, stageTitle} from "../courage";
 import {openPanel, setFinding} from "../state/layouts";
 import {useOpenPlace} from "../stage/PlacePanel";
+import {usePlaceWord} from "../stage/placeWord";
 import type {Send} from "../state/protocol";
 import {useGoTo, useLatest} from "../state/store";
 import {usePanels} from "./panels";
@@ -29,6 +30,7 @@ function useEverything(send: Send): Found[] {
   const {names, own, places} = useLatest("stages");
   const {parts} = useLatest("play");
   const place = useOpenPlace();
+  const word = usePlaceWord();
   const {stage, objects} = useLatest("scene");
   const {talks} = useLatest("talks");
   const {cutscenes} = useLatest("cutscenes");
@@ -43,8 +45,8 @@ function useEverything(send: Send): Found[] {
       list.map(({name, number}) => ({key: `${place}/${number}`, title: name, note, icon, color, open: () => goTo(`${place}/${number}`)}));
     return [
       ...[...panels.values()].map(({key, title, icon}): Found => ({key: `panel ${key}`, title, note: "Panel", icon, color: COLORS.quiet, open: () => openPanel(key)})),
-      ...places.map(({stage: name, title, objects: count}): Found => ({key: `stage ${name}`, title, note: `Place with ${count} objects`, icon: "stage", color: COLORS.stage, open: () => send({type: "open", stage: name})})),
-      ...(parts.includes("worlds") ? [] : [...own, ...names]).map((name): Found => ({key: `stage ${name}`, title: stageTitle(name), note: own.includes(name) ? "Your stage" : `Stage ${name}`, code: name, icon: "stage", color: COLORS.stage, open: () => send({type: "open", stage: name})})),
+      ...places.map(({stage: name, title, objects: count}): Found => ({key: `stage ${name}`, title, note: `${word.One} with ${count.toLocaleString()} objects`, icon: "stage", color: COLORS.stage, open: () => send({type: "open", stage: name})})),
+      ...(parts.includes("worlds") ? [] : [...own, ...names]).map((name): Found => ({key: `stage ${name}`, title: stageTitle(name), note: own.includes(name) ? `Your ${word.one}` : `${word.One} ${name}`, code: name, icon: "stage", color: COLORS.stage, open: () => send({type: "open", stage: name})})),
       ...numbered(talks, "talks", "Dialog", "talk", COLORS.actor),
       ...numbered(cutscenes, "cutscenes", "Cutscene", "scene", COLORS.exit),
       ...numbered(missions, "missions", "Mission", "check", COLORS.arrival),
@@ -59,7 +61,7 @@ function useEverything(send: Send): Found[] {
         send({type: "select", id: object.id, frame: true});
       }})),
     ];
-  }, [panels, names, own, places, parts, place, stage, objects, talks, cutscenes, missions, items, effects, scripts, goTo, send]);
+  }, [panels, names, own, places, parts, place, word, stage, objects, talks, cutscenes, missions, items, effects, scripts, goTo, send]);
 }
 
 export default function Finder({send}: {send: Send}) {

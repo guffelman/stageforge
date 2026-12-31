@@ -19,7 +19,14 @@ include(cmake/modules/shaders.cmake)
 
 file(GLOB_RECURSE _core_sources CONFIGURE_DEPENDS
     src/assets/*.cpp src/editor/*.cpp src/play/*.cpp src/project/*.cpp src/scene/*.cpp
-    src/utility/*.cpp)
+    src/utility/*.cpp src/world/*.cpp)
+if(WIN32)
+    list(APPEND _core_sources src/platform/windows/thread_priority.cpp)
+elseif(APPLE)
+    list(APPEND _core_sources src/platform/macos/thread_priority.cpp)
+else()
+    list(APPEND _core_sources src/platform/linux/thread_priority.cpp)
+endif()
 add_library(stageforge_core STATIC ${_core_sources})
 target_include_directories(stageforge_core PUBLIC src)
 target_link_libraries(stageforge_core PUBLIC stagekit::courage
@@ -32,25 +39,33 @@ list(APPEND _app_sources
     src/platform/sound_player.cpp)
 if(WIN32)
     list(APPEND _app_sources
+        src/platform/windows/cpu_times.cpp
+        src/platform/windows/full_speed.cpp
         src/platform/windows/menu_bar.cpp
         src/platform/windows/native_window.cpp
         src/platform/slang_shader_check.cpp)
 elseif(APPLE)
     list(APPEND _app_sources
+        src/platform/macos/cpu_times.cpp
+        src/platform/macos/full_speed.mm
         src/platform/macos/menu_bar.mm
         src/platform/macos/native_window.cpp
         src/platform/macos/shader_check.mm)
-    set_source_files_properties(src/platform/macos/menu_bar.mm src/platform/macos/shader_check.mm
+    set_source_files_properties(src/platform/macos/full_speed.mm src/platform/macos/menu_bar.mm
+        src/platform/macos/shader_check.mm
         PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 else()
     list(APPEND _app_sources
+        src/platform/linux/cpu_times.cpp
+        src/platform/linux/full_speed.cpp
         src/platform/linux/menu_bar.cpp
         src/platform/linux/native_window.cpp
         src/platform/slang_shader_check.cpp)
 endif()
 add_executable(stageforge src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag place.vert place.frag
-    shadow.vert shadow.frag sky.vert sky.frag rain.frag)
+    layered.vert layered.frag plant.vert shadow.vert shadow.frag sky.vert sky.frag rain.frag screen.vert bloom_down.frag bloom_up.frag
+    meter.frag finish.frag compose.frag water.vert water_deep.frag water.frag)
 stageforge_add_effect_source(stageforge)
 set_target_properties(stageforge PROPERTIES
     BUILD_RPATH $<IF:$<PLATFORM_ID:Darwin>,@loader_path,$ORIGIN>)
@@ -77,6 +92,8 @@ configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COP
 configure_file("${stagekit_SOURCE_DIR}/games/courage_reborn/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
 file(COPY "${moviekit_SOURCE_DIR}/" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/plugins/moviekit"
      PATTERN ".git" EXCLUDE)
+file(COPY "${foliage_SOURCE_DIR}/plugin.json" "${foliage_SOURCE_DIR}/scripts"
+     DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/plugins/foliage")
 file(COPY "${stagekit_SOURCE_DIR}/games/courage_reborn/features" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 set(STAGEFORGE_SAVE_DATABASE "${CMAKE_CURRENT_SOURCE_DIR}/.cache/save-database" CACHE PATH
     "Clone of Linifadomra/Save-Database whose saves Play offers")
@@ -87,6 +104,7 @@ if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")
 endif()
 include(cmake/creact/interface.cmake)
 
+target_compile_options(stageforge_core PUBLIC $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 foreach(_target stageforge_core stageforge)
     target_compile_options(${_target} PRIVATE
         $<$<CXX_COMPILER_ID:MSVC>:/W4>

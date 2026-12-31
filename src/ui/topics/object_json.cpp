@@ -12,6 +12,7 @@
 #include "scene/switches.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "ui/topics/world_json.hpp"
 
 namespace stageforge {
 
@@ -23,17 +24,6 @@ ObjectKind shownKind(const Object& object, const Editor& editor) {
     const ObjectKind kind = kindOf(object);
     const bool onGround = kind == ObjectKind::NumberedExit && editor.view().hasPlace(object);
     return onGround ? ObjectKind::Exit : kind;
-}
-
-std::string_view changeOf(const Object& object, const Document& document) {
-    if (document.isCustom() || object.onlyInGame) {
-        return "";
-    }
-    const Object* before = document.original().find(object.id);
-    if (before == nullptr) {
-        return "added";
-    }
-    return *before == object ? "" : "changed";
 }
 
 json pathToJson(const level::PathSpot& spot) {
@@ -65,6 +55,17 @@ json scriptSwitches(const Object& object) {
 }
 
 }  // namespace
+
+std::string_view changeOf(const Object& object, const Document& document) {
+    if (document.isCustom() || object.onlyInGame) {
+        return "";
+    }
+    const Object* before = document.original().find(object.id);
+    if (before == nullptr) {
+        return "added";
+    }
+    return *before == object ? "" : "changed";
+}
 
 json listFiles(const std::vector<GameFile>& files) {
     json out = json::array();
@@ -108,8 +109,31 @@ json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
     const auto& place = editor.document().place();
     const stagekit::Vec3 position = place ? place->inGame(object.position) : object.position;
-    out["position"] = {position.x, position.y, position.z};
+    const PlaceAxes axes = place ? place->axes : PlaceAxes();
+    const stagekit::Vec3 numbers = axes.written(position);
+    out["position"] = {numbers.x, numbers.y, numbers.z};
+    out["axes"] = json::array();
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        out["axes"].push_back(
+            {{"name", axes.name(axis)}, {"line", std::string(1, axes.line(axis))}});
+    }
     out["facts"] = object.isProp() ? json(object.prop->facts) : json::array();
+    out["area"] = "";
+    if (object.isProp() && place && place->world) {
+        const AreaBook& areas = place->world->areas;
+        if (const auto area = areas.around(position.x, position.z)) {
+            out["area"] = areas.pathOf(*area);
+        }
+    }
+    out["prop"] = nullptr;
+    out["asset"] = nullptr;
+    if (object.isProp()) {
+        out["prop"] = {{"id", object.prop->id},
+                       {"region", object.prop->region},
+                       {"whole", object.prop->whole},
+                       {"split", editor.objects().hasOtherPieces(object.id)}};
+        out["asset"] = modelToJson(editor, object.model);
+    }
     const stagekit::Vec3 spot = editor.view().shift(object).point(object.position);
     out["spot"] = {spot.x, spot.y, spot.z};
     out["scale"] = nullptr;

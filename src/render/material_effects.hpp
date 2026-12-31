@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <future>
 #include <map>
 #include <string>
@@ -13,9 +14,11 @@ namespace stageforge {
 
 using EffectTexts = std::map<std::string, std::string>;
 
+using MeshPipelines = std::map<std::pair<std::uint32_t, RenderState>, GpuPipeline>;
+
 struct MaterialEffect {
     GpuShader shader;
-    std::map<RenderState, GpuPipeline> pipelines;
+    MeshPipelines pipelines;
     bool moves = false;
 };
 
@@ -26,6 +29,7 @@ public:
     void set(EffectTexts texts);
     [[nodiscard]] bool update();
     [[nodiscard]] MaterialEffect* find(const std::string& name);
+    [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] std::string takeProblem() { return std::exchange(problem_, {}); }
 
 private:
@@ -44,6 +48,7 @@ private:
     EffectTexts tried_;
     std::map<std::string, MaterialEffect> effects_;
     std::string problem_;
+    unsigned revision_ = 0;
     Build build_;
 };
 

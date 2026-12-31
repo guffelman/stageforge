@@ -1,7 +1,7 @@
-import {useEffect, useMemo} from "react";
+import {useMemo} from "react";
 
-import Icon, {COLORS} from "../controls/Icon";
 import {roomTitle} from "../courage";
+import {useHasRooms} from "../stage/Rooms";
 import {PROBLEMS} from "../project/ProblemsPanel";
 import {useProblems} from "../project/useProblems";
 import {inVersion} from "../stage/sceneItems";
@@ -9,10 +9,10 @@ import {turnDrawer} from "../state/layouts";
 import {isModProblem, problemCount} from "../state/log";
 import {useOpenPlace} from "../stage/PlacePanel";
 import type {Play} from "../state/protocol";
-import {clearMessage, useLatest} from "../state/store";
+import {useLatest} from "../state/store";
 import Connection, {type ConnectionState} from "./Connection";
+import Message from "./Message";
 
-const MESSAGE_TIME = 5000;
 const HINTS = [
   ["WASD", "Fly"],
   ["Q E", "Down, up"],
@@ -46,41 +46,34 @@ function DrawerLink({panel, count, place, quiet}: {panel: string; count: number;
 export default function StatusBar() {
   const message = useLatest("message");
   const {state} = useLatest("play");
+  const {connected} = useLatest("live");
+  const isLinked = useLatest("liveWorld").state === "connected" || connected;
   const {stage, objects} = useLatest("scene");
   const {layer, room, selectedIds} = useLatest("state");
   const place = useOpenPlace();
+  const hasRooms = useHasRooms();
+  const world = useLatest("world");
   const log = useLatest("log");
   const found = useProblems().length;
   const count = useMemo(() => inVersion(objects, layer).length, [objects, layer]);
+  const changed = world.open ? world.added + world.changed + world.removed : count;
+  const shownRoom = hasRooms ? (room === null ? "all rooms" : roomTitle(stage, room)) : "";
   const problems = useMemo(() => log.filter(isModProblem).length, [log]);
-  useEffect(() => {
-    if (message === null || message.failed) return;
-    const timer = setTimeout(clearMessage, MESSAGE_TIME);
-    return () => clearTimeout(timer);
-  }, [message]);
 
   return (
     <div className="status">
-      {message === null ? (
-        <Hints />
-      ) : (
-        <span className={message.failed ? "status-message failed" : "status-message"}>{message.text}</span>
-      )}
-      {message?.failed && (
-        <button className="tool-button" onClick={clearMessage}>
-          <Icon name="close" size={11} color={COLORS.quiet} />
-        </button>
-      )}
+      {message === null ? <Hints /> : <Message />}
       <div className="grow" />
       {selectedIds.length > 0 && <span className="status-part">{`${selectedIds.length} selected`}</span>}
       {stage !== "" && (
         <span className="status-part">
-          {place === undefined ? `${count.toLocaleString()} objects, ${room === null ? "all rooms" : roomTitle(stage, room)}` : `${count.toLocaleString()} changed`}
+          {place === undefined ? [`${count.toLocaleString()} objects`, shownRoom].filter(Boolean).join(", ") : `${changed.toLocaleString()} changed`}
         </span>
       )}
+      {world.lost > 0 && <span className="status-part failed">{`${world.lost.toLocaleString()} no longer in the game`}</span>}
       <DrawerLink panel={PROBLEMS} count={found} place="project" quiet="No problems" />
       <DrawerLink panel="console" count={problems} place="console" quiet="Console" />
-      <Connection {...GAME[state]} />
+      <Connection {...GAME[state === "stopped" && isLinked ? "playing" : state]} />
     </div>
   );
 }

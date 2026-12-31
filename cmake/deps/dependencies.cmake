@@ -21,6 +21,8 @@ set(STRATUS_OPENGL OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(stratus
     GIT_REPOSITORY https://github.com/Pucas01/Stratus.git
     GIT_TAG e25717783b3c4d8e61a1877dd6ef42ae577650e1
+    PATCH_COMMAND git checkout -- . && git apply --ignore-whitespace
+        "${CMAKE_CURRENT_LIST_DIR}/../patches/stratus_bc4_bc5.patch"
     SYSTEM)
 
 set(CREACT_STRATUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -37,11 +39,16 @@ FetchContent_Declare(moviekit
     GIT_REPOSITORY https://git.gert.me/guffelman/moviekit.git
     GIT_TAG 069504e5913677d68f658a0e9fb35623901066ac)
 
+FetchContent_Declare(foliage
+    GIT_REPOSITORY https://git.gert.me/guffelman/foliage.git
+    GIT_TAG b20ac9a3c2d52f2aeb71430c1d9314ba22d25e94
+    SOURCE_SUBDIR scripts)
+
 FetchContent_Declare(luauflow
     GIT_REPOSITORY https://git.gert.me/guffelman/luauflow.git
     GIT_TAG f253464efd40ec583db68cb8fcd5956423a9cf85)
 
-FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit luauflow)
+FetchContent_MakeAvailable(SDL3 stratus creact creact_stratus stagekit moviekit foliage luauflow)
 
 get_target_property(_yoga_options yogacore COMPILE_OPTIONS)
 list(TRANSFORM _yoga_options REPLACE "-fno-rtti" "-frtti")

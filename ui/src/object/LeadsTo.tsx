@@ -5,6 +5,7 @@ import Row from "../controls/Row";
 import {roomTitle, stageTitle, useStages} from "../courage";
 import type {Arrival, Destination, ListedObject, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
+import {usePlaceWord} from "../stage/placeWord";
 
 interface Props {
   place: Destination;
@@ -37,12 +38,13 @@ export default function LeadsTo({place, onChange, send}: Props) {
   }, [choosing, known]);
 
   const stages = useStages();
+  const {One} = usePlaceWord();
   const pointTitle = (point: Arrival) => `${roomTitle(stage, point.room)}, point ${point.spawn}`;
   const missing = arrivals !== undefined && !arrivals.some((point) => keyOf(point) === keyOf(place));
 
   return (
     <>
-      <Row label="Stage">
+      <Row label={One}>
         <Picker value={stageTitle(stage)} chosen={stage} options={stages} onPick={setChoosing} />
       </Row>
       <Row label="Arrives at">

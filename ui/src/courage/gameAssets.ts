@@ -8,6 +8,7 @@ import {EFFECT_KINDS, EFFECTS, type Effect, effectNumber} from "./effects";
 import {ACTOR_GROUPS, type GroupKey, groupOf, GROUPS} from "./groups";
 import {actorTitle, archiveTitle, fileStem, soundTitle, stageTitle} from "./names";
 import {gameSoundName, SOUND_EFFECTS, SOUND_GROUPS, type SoundEffect, soundKey} from "./soundEffects";
+import {stageGroupsOf} from "./stageGroups";
 
 export const SHADER_LOOKS = looks;
 export const MATERIAL_EFFECTS = materialEffects;
@@ -16,14 +17,6 @@ const COMMON = [
   "tboxA0", "tboxB0", "item", "carry00", "carry02", "carry04", "candlL2", "fireWd2", "stone", "stoneB", "Pumpkin",
   "Obj_kn2", "SwAreaS", "AND_SW2", "EvtArea", "ClearB", "E_oc", "E_rd", "E_dn", "E_hb", "E_ba", "E_sm2", "E_yd", "Ni",
   "Npc_ne", "Cow",
-];
-
-const STAGE_GROUPS = [
-  {key: "outdoors", title: "Outdoors", start: "F_"},
-  {key: "dungeons", title: "Dungeons", start: "D_MN"},
-  {key: "caves", title: "Caves", start: "D_SB"},
-  {key: "interiors", title: "Interiors", start: "R_"},
-  {key: "other", title: "Others", start: ""},
 ];
 
 const LINK_ARCHIVES = new Set(["Alink", "Kmdl", "Bmdl", "Zmdl", "Mmdl", "Wmdl", "CWShd", "SWShd", "HyShd", "AlAnm"]);
@@ -196,15 +189,8 @@ export const pieceAsset = ({title, stage, own, picture}: Piece): Asset => ({
   remove: own ? {type: "removePiece", title} : undefined,
 });
 
-function stageFolders(stages: string[], inMod: string[]): Folder[] {
-  const groups = Map.groupBy(stages, (name) => STAGE_GROUPS.find(({start}) => name.startsWith(start)));
-  return STAGE_GROUPS.flatMap((group) => {
-    const names = groups.get(group) ?? [];
-    return names.length === 0
-      ? []
-      : [folderOf(`game/stages/${group.key}`, group.title, names.map((name) => stageAsset(name, false, inMod.includes(name))))];
-  });
-}
+const stageFolders = (stages: string[], inMod: string[]): Folder[] =>
+  stageGroupsOf(stages).map(({key, title, stages: own}) => folderOf(`game/stages/${key}`, title, own.map((name) => stageAsset(name, false, inMod.includes(name)))));
 
 function actorFolders(actors: Actor[], scripted: ReadonlySet<string>): Folder[] {
   const groups = Map.groupBy(actors, ({name, kind}) => groupOf(name, kind));

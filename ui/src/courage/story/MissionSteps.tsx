@@ -4,13 +4,14 @@ import Row from "../../controls/Row";
 import StepCard, {AddStep, type StepLook, swapped} from "../../controls/StepCard";
 import TextField from "../../controls/TextField";
 import ValueField from "../../controls/ValueField";
-import type {MissionGoal, MissionStep} from "../../state/protocol";
+import type {MissionStep} from "../../state/protocol";
 import {useLatest} from "../../state/store";
 import {STORY_OPTIONS} from "../modActions";
 import {useStages} from "../useStages";
 import ActionRows from "./ActionRows";
 import {enemyOptions, type GoalValue, GOALS, newMissionStep} from "./missions";
 import TalkValue from "./TalkValue";
+import type {MissionGoal} from "../kinds";
 
 const LOOKS: Record<MissionGoal, StepLook> = {
   told: {title: "Until a talk or script says so", add: "Talk or script", icon: "talk", color: COLORS.stage},

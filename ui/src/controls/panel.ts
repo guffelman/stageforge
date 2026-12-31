@@ -1,6 +1,6 @@
 import type {ComponentType} from "react";
 
-import type {GamePart, Send} from "../state/protocol";
+import type {GamePart, Send, WorldPart} from "../state/protocol";
 import type {IconName} from "./Icon";
 
 export interface PanelProps {
@@ -17,6 +17,6 @@ export interface Tab<Key> {
 
 export interface Panel extends Tab<string> {
   Panel: ComponentType<PanelProps>;
-  needs?: GamePart[];
+  needs?: (GamePart | WorldPart)[];
   game?: string;
 }

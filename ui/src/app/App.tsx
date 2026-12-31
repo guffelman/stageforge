@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 
 import {PLAYER} from "../courage";
 import {useLinkPicking} from "../object/linking";
-import RecentProjects from "../project/RecentProjects";
+import StartScreen from "../project/StartScreen";
 import {openPanel, revealPanel, turnDrawer, useLayouts} from "../state/layouts";
 import {useEditorMessages, useLatest, useSend} from "../state/store";
 import {DRAWER} from "../state/workspaces";
@@ -10,6 +10,7 @@ import Confirm from "./Confirm";
 import Dock, {TAB_HEIGHT} from "./Dock";
 import Finder from "./Finder";
 import MenuBar from "./MenuBar";
+import Message from "./Message";
 import {usePanels} from "./panels";
 import Rail from "./Rail";
 import StatusBar from "./StatusBar";
@@ -54,11 +55,24 @@ export default function App() {
   useFollowSelection();
   const {menus} = useLatest("menus");
   const {drawer, finding} = useLayouts();
+  const start = useLatest("start");
   const panels = usePanels();
   const {width, height} = useWindowSize();
   const top = TOOLBAR + (menus.length > 0 ? MENU_BAR : 0);
   const low = drawer === null ? undefined : panels.get(drawer);
   const whole = {x: RAIL, y: top, width: width - RAIL, height: height - top - STATUS - (low === undefined ? 0 : DRAWER_HEIGHT)};
+  if (start?.first) {
+    return (
+      <div className="app">
+        {menus.length > 0 && <MenuBar send={send} />}
+        <div className="filler" />
+        <div className="status">
+          <Message />
+        </div>
+        <StartScreen send={send} />
+      </div>
+    );
+  }
   return (
     <div className="app">
       {menus.length > 0 && <MenuBar send={send} />}
@@ -72,7 +86,7 @@ export default function App() {
         </Dock>
       )}
       <StatusBar />
-      <RecentProjects send={send} />
+      <StartScreen send={send} />
       <Confirm send={send} />
       {finding && <Finder send={send} />}
     </div>

@@ -1,9 +1,9 @@
 import NumberField from "../controls/NumberField";
 import Row from "../controls/Row";
 import Section from "../controls/Section";
-import type {Edit, SceneObject, Triple} from "../state/protocol";
+import type {Edit, PlaceAxis, SceneObject, Triple} from "../state/protocol";
 
-const AXES = ["x", "y", "z"] as const;
+const AXES: PlaceAxis[] = [{name: "X", line: "x"}, {name: "Y", line: "y"}, {name: "Z", line: "z"}];
 const PLAIN: Triple = [1, 1, 1];
 const ROOM_METERS: Triple = [10, 5, 10];
 const UNITS_PER_DEGREE = 65536 / 360;
@@ -23,19 +23,21 @@ interface TripleProps {
   label: string;
   values: Triple;
   step: number;
+  axes?: PlaceAxis[];
   shown?: (axis: number) => boolean;
   onChange: (index: number, value: number, preview: boolean) => void;
 }
 
-function TripleField({label, values, step, shown = () => true, onChange}: TripleProps) {
+function TripleField({label, values, step, axes = AXES, shown = () => true, onChange}: TripleProps) {
   return (
     <Row label={label}>
       <div className="triple">
-        {AXES.map((axis, index) =>
+        {axes.map(({name, line}, index) =>
           shown(index) ? (
             <NumberField
-              key={axis}
-              axis={axis}
+              key={line}
+              axis={line}
+              name={name}
               value={values[index] ?? 0}
               step={step}
               onChange={(value, preview) => onChange(index, value, preview)}
@@ -54,13 +56,14 @@ interface Props {
 }
 
 export default function Transform({object, isModel, edit}: Props) {
-  const {position, angle, scale, isRoom} = object;
+  const {position, axes, angle, scale, isRoom} = object;
   const unit = isRoom ? ROOM_METERS : PLAIN;
   return (
     <Section title="Transform">
       <TripleField
         label="Position"
         values={position}
+        axes={axes}
         step={2}
         onChange={(index, value, preview) => edit({position: withAxis(position, index, value), preview})}
       />
@@ -69,7 +72,7 @@ export default function Transform({object, isModel, edit}: Props) {
           label="Facing"
           values={[angle[0] / UNITS_PER_DEGREE, angle[1] / UNITS_PER_DEGREE, angle[2] / UNITS_PER_DEGREE]}
           step={1}
-          shown={(index) => isModel || AXES[index] === "y"}
+          shown={(index) => isModel || AXES[index]?.line === "y"}
           onChange={(index, value, preview) => edit({angle: withAxis(angle, index, toUnits(value)), preview})}
         />
       )}

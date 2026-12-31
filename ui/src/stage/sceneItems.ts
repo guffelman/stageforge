@@ -131,6 +131,7 @@ export function placeNodes(title: string, items: SceneItem[]): TreeNode<SceneIte
 
 export function sceneNodes(stage: string, items: SceneItem[]): TreeNode<SceneItem>[] {
   if (stage === "") return [];
+  const hasRooms = items.some(({room}) => room !== null);
   const rooms = [...Map.groupBy(items, ({room}) => room)].sort(([a], [b]) => (a ?? -1) - (b ?? -1));
   return [{
     key: "stage",
@@ -140,7 +141,7 @@ export function sceneNodes(stage: string, items: SceneItem[]): TreeNode<SceneIte
     color: COLORS.stage,
     count: items.length,
     startsOpen: true,
-    children: rooms.map(([room, own]) => ({
+    children: !hasRooms ? groupNodes("place", items) : rooms.map(([room, own]) => ({
       key: `room ${room ?? "stage"}`,
       title: roomTitle(stage, room),
       icon: room === null ? "project" : "folder",

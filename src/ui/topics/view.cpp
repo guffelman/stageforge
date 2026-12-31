@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "courage/level/light_json.hpp"
+#include "scene/building.hpp"
 #include "stagekit/utility/json_numbers.hpp"
 #include "ui/topics/object_json.hpp"
 
@@ -50,8 +52,27 @@ json weatherNames(const std::shared_ptr<const OpenPlace>& place) {
     return out;
 }
 
+json qualityMessage(const ViewQuality& quality) {
+    json steps = json::array();
+    std::ranges::transform(kQualitySteps, std::back_inserter(steps), &QualityStep::name);
+    return {{"type", "quality"},
+            {"step", quality.step().name},
+            {"steps", std::move(steps)},
+            {"scale", quality.scale()},
+            {"stepScale", quality.step().scale},
+            {"ownScale", quality.hasOwnScale()},
+            {"leastScale", kLeastScale},
+            {"mostScale", kMostScale},
+            {"width", quality.drawn().width},
+            {"height", quality.drawn().height}};
+}
+
 json stateMessage(Editor& editor) {
+    const std::vector<const Object*> picked = editor.selection().objects();
     const Object* object = editor.selection().only();
+    if (object == nullptr && editor.world().isOpen() && !picked.empty()) {
+        object = mainOf(picked);
+    }
     return {{"type", "state"},
             {"selected", object != nullptr ? details(*object, editor) : json(nullptr)},
             {"selectedIds", editor.selection().ids()},
@@ -84,7 +105,8 @@ json stateMessage(Editor& editor) {
 
 }  // namespace
 
-void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<Area>& area) {
+void addView(const UiPorts& ui, Editor& editor, FramePace& pace, ViewQuality& quality,
+             std::optional<Area>& area) {
     ui.commands.add("viewport", [&](const json& in) {
         area = Area{in.at("x").get<float>(), in.at("y").get<float>(),
                     std::max(in.at("width").get<float>(), 1.0F),
@@ -115,6 +137,14 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
         "hour", [&](const json& in) { editor.navigator().setHour(in.at("hour").get<float>()); });
     ui.commands.add("frameRate",
                     [&](const json& in) { pace.setRate(in.at("rate").get<unsigned>()); });
+    ui.commands.add("quality", [&](const json& in) {
+        quality.choose(readQuality(in.at("step").get<std::string>()));
+    });
+    ui.commands.add("viewScale", [&](const json& in) {
+        const json& percent = in.at("percent");
+        quality.setScale(percent.is_null() ? std::nullopt
+                                           : std::optional(readScale(percent.get<int>())));
+    });
     ui.commands.add("paths", [&](const json& in) {
         editor.navigator().showPaths(in.value("on", !editor.view().paths()));
     });
@@ -143,6 +173,7 @@ void addView(const UiPorts& ui, Editor& editor, FramePace& pace, std::optional<A
     ui.commands.add(
         "tab", [&](const json& in) { editor.views().setTab(in.at("tab").get<std::string>()); });
     ui.feed.watch([&] { return stateMessage(editor); });
+    ui.feed.watch([&] { return qualityMessage(quality); });
     ui.feed.watch([&] { return editor.pointTool().revision(); },
                   [&] { return pointedMessage(editor.pointTool()); });
 }

@@ -4,12 +4,16 @@ import Icon, {COLORS, type IconName} from "../controls/Icon";
 import IconTile from "../controls/IconTile";
 import type {PanelProps} from "../controls/panel";
 import {stageTitle} from "../courage";
+import {usePlaceWord} from "../stage/placeWord";
 import {useStageGroups} from "../stage/StagePicker";
 import {openPanel, openWorkspace, turnDrawer} from "../state/layouts";
 import {problemCount} from "../state/log";
+import type {Module, Send} from "../state/protocol";
 import {useGoTo, useLatest} from "../state/store";
 import {PROBLEMS} from "./ProblemsPanel";
 import {PROJECT_PAGE} from "./settingsPages";
+import {ModuleReason} from "./ModuleCard";
+import {useMissingGame} from "./useMissingGame";
 import {useProblems} from "./useProblems";
 import {VERSIONS_TAB} from "./VersionsPanel";
 
@@ -43,6 +47,18 @@ function Group({title, children}: {title: string; children: ReactNode}) {
   );
 }
 
+function MissingGame({module, send}: {module: Module; send: Send}) {
+  return (
+    <div className="module-about">
+      <ModuleReason module={module} />
+      <span className="quiet">Your project is safe. The list fills once the files are there</span>
+      <div className="actions">
+        <button className="action" onClick={() => send({type: "lookAgain"})}>Try again</button>
+      </div>
+    </div>
+  );
+}
+
 export default function Overview({height, send}: PanelProps) {
   const {name, author, version} = useLatest("project");
   const {own, changed} = useStageGroups();
@@ -59,7 +75,9 @@ export default function Overview({height, send}: PanelProps) {
   const hasPlaces = gameParts.includes("worlds");
   const hasMods = gameParts.includes("mods");
   const goTo = useGoTo();
+  const word = usePlaceWord();
   const problems = useProblems();
+  const missing = useMissingGame();
   const open = (stage: string) => {
     if (stage === current) openWorkspace("world");
     else send({type: "open", stage});
@@ -90,21 +108,22 @@ export default function Overview({height, send}: PanelProps) {
         {hasMods && <button className="action" onClick={() => send({type: "exportMod"})}>Export Mod...</button>}
       </div>
       {hasPlaces && (
-        <Group title="Places">
+        <Group title={word.Many}>
+          {missing !== undefined && <MissingGame module={missing} send={send} />}
           {places.map(({stage, title, objects}) => (
-            <Card key={stage} icon="stage" color={COLORS.stage} title={title} note={stage === current ? "Open now" : `${objects} objects`} on={stage === current} onPick={() => open(stage)} />
+            <Card key={stage} icon="stage" color={COLORS.stage} title={title} note={stage === current ? "Open now" : `${objects.toLocaleString()} objects`} on={stage === current} onPick={() => open(stage)} />
           ))}
         </Group>
       )}
       {!hasPlaces && (
         <>
-          <Group title="Your stages">
+          <Group title={`Your ${word.many}`}>
             {own.map((stage) => stageCard(stage, "Made by you"))}
-            <Card icon="add" color={COLORS.quiet} title="New stage" note="Start with an empty field" onPick={() => send({type: "create"})} />
+            <Card icon="add" color={COLORS.quiet} title={`New ${word.one}`} note="Start with an empty field" onPick={() => send({type: "create"})} />
           </Group>
-          <Group title="Game stages you changed">
+          <Group title={`Game ${word.many} you changed`}>
             {changed.map((stage) => stageCard(stage, stage))}
-            <Card icon="game" color={COLORS.stage} title="Open a game stage" note="Change a place that is already in the game" onPick={() => goTo("game/stages")} />
+            <Card icon="stage" color={COLORS.stage} title={`Open a game ${word.one}`} note="Change one that is already in the game" onPick={() => goTo("game/stages")} />
           </Group>
         </>
       )}

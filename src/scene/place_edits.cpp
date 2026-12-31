@@ -1,5 +1,6 @@
 #include "scene/place_edits.hpp"
 
+#include <format>
 #include <map>
 #include <ranges>
 #include <string_view>
@@ -7,12 +8,20 @@
 
 namespace stageforge {
 
-stagekit::PlaceEdits editsBetween(const Scene& original, const Scene& now, const OpenPlace& open) {
+std::string addedName(std::string_view prefix, ObjectId id) {
+    return std::format("{}{}", prefix, id);
+}
+
+stagekit::PlaceEdits editsBetween(const Scene& original, const Scene& now, const OpenPlace& open,
+                                  std::string_view addedPrefix) {
     stagekit::PlaceEdits out;
     for (const auto& [id, object] : now.objects()) {
         const Object* before = original.find(id);
         if (before == nullptr) {
             out.added.push_back(placedFrom(object, open));
+            if (!addedPrefix.empty()) {
+                out.added.back().id = addedName(addedPrefix, id);
+            }
         } else if (*before != object) {
             out.changed.push_back(placedFrom(object, open));
         }
@@ -20,6 +29,17 @@ stagekit::PlaceEdits editsBetween(const Scene& original, const Scene& now, const
     for (const auto& [id, object] : original.objects()) {
         if (now.find(id) == nullptr) {
             out.removed.push_back(placedFrom(object, open));
+        }
+    }
+    return out;
+}
+
+std::vector<stagekit::PlacedObject> originalsOf(const Scene& original, const Scene& now) {
+    std::vector<stagekit::PlacedObject> out;
+    for (const auto& [id, object] : original.objects()) {
+        const Object* after = now.find(id);
+        if (after == nullptr || *after != object) {
+            out.push_back(*object.prop);
         }
     }
     return out;

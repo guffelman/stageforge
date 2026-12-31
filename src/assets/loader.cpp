@@ -126,7 +126,7 @@ void Loader::showAround(const fs::path& folder, const Surroundings& around, cons
 void Loader::requestModels(const std::vector<Object>& objects) {
     for (const Object& object : objects) {
         if (object.isProp()) {
-            worlds_.request(object.model);
+            worlds_.request(modelOf(object));
         }
     }
     if (!hasGame_) {

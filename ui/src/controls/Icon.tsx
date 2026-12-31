@@ -20,6 +20,7 @@ const PATHS = {
   exit: "M9.5 2.5h-7v11h7M6 8h8M11.5 5.5L14 8l-2.5 2.5",
   arrival: "M8 1.5a4 4 0 0 1 4 4c0 3-4 6-4 6s-4-3-4-6a4 4 0 0 1 4-4M4.5 14.5h7",
   add: "M8 3v10M3 8h10",
+  less: "M3 8h10",
   up: "M8 13V3M4 7l4-4 4 4",
   water: "M1.5 5.5c2-2 4.5-2 6.5 0s4.5 2 6.5 0M1.5 10.5c2-2 4.5-2 6.5 0s4.5 2 6.5 0",
   light: "M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1",
@@ -56,10 +57,25 @@ const PATHS = {
   check: "M3 8.5l3.5 3.5L13 4.5",
   warning: "M8 2l6.5 11.5h-13zM8 6.5v3.5M8 11.7v.1",
   info: "M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13M8 7v4.5M8 4.6v.1",
+  map: "M1.5 4l4.5-2 4 2 4.5-2v10l-4.5 2-4-2-4.5 2zM6 2v10M10 4v10",
+  layers: "M8 2l6.5 3.3L8 8.6 1.5 5.3zM1.5 8L8 11.3 14.5 8M1.5 10.7L8 14l6.5-3.3",
+  box: "M2 5l6-3 6 3v6.5l-6 3-6-3zM2 5l6 3 6-3M8 8v6.5M5 3.5l6 3",
+  leaf: "M13.5 2.5C7 2.5 3 5.5 3 9.5c0 2 1.3 3.5 3.5 3.5 4.5 0 7-4.5 7-10.5M2 14.5C4 11 6.5 8.5 10 6.5",
+  flag: "M3.5 14.5V2M3.5 2.5h9.5l-2.5 3 2.5 3H3.5",
+  seat: "M4 2v7.5h7.5V14M4 9.5V14M11.5 6.5v3",
+  star: "M8 1.8l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.5l-3.9 2.2.9-4.4-3.3-3 4.4-.5z",
+  house: "M1.5 8L8 2.5 14.5 8M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4",
+  terrain: "M1.5 11c2.5 0 3-5 6-5s3.5 3 7 3M1.5 14h13M4 3.5h.1M11.5 4.5h.1",
+  road: "M5 2L2.5 14M11 2l2.5 12M8 2.5v2M8 7v2M8 11.5v2",
+  car: "M1.5 11V8.5l2-.7L5 4.5h6l1.5 3.3 2 .7V11zM4.5 11v1.8M11.5 11v1.8M3.5 7.8h9",
+  window: "M2.5 2.5h11v11h-11zM8 2.5v11M2.5 8h11",
   search: "M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.5 3.5",
 } as const;
 
 export type IconName = keyof typeof PATHS;
+
+const isIcon = (name: string): name is IconName => name in PATHS;
+export const iconNamed = (name: string | undefined, other: IconName): IconName => (name !== undefined && isIcon(name) ? name : other);
 
 export const COLORS = {
   path: "#fa9e40",

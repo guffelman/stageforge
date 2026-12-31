@@ -14,6 +14,7 @@ import AssetDetails from "./AssetDetails";
 import {allAssets, findFolder, folderNodes, type Asset, type AssetKind, type Folder} from "./assets";
 import {useAssetDrag} from "./useAssetDrag";
 import {useAssets} from "./useAssets";
+import {usePlaceWord} from "../stage/placeWord";
 
 const TREE_WIDTH = 240;
 const DETAILS_WIDTH = 250;
@@ -50,6 +51,7 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
   const place = useLatest("folder");
   const roots = useAssets();
   const goTo = useGoTo();
+  const {one} = usePlaceWord();
   const {stage, objects} = useLatest("scene");
   const placed = useMemo(() => new Set(objects.map(({name}) => name)), [objects]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -61,10 +63,10 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
   const choices = useMemo(
     (): Choice<Asset>[] => [
       ...(Object.keys(KINDS) as AssetKind[]).map((kind) => ({key: kind, ...KINDS[kind], test: (asset: Asset) => asset.kind === kind})),
-      {key: "placed", title: "In this stage", color: COLORS.white, test: ({kind, code}) => kind === "actor" && placed.has(code)},
+      {key: "placed", title: `In this ${one}`, color: COLORS.white, test: ({kind, code}) => kind === "actor" && placed.has(code)},
       {key: "own", title: "Changed or yours", color: COLORS.path, test: ({own}) => own === true},
     ],
-    [placed],
+    [placed, one],
   );
   const filter = useFilter(inside, choices, textOf);
   useEffect(filter.clear, [stage]);

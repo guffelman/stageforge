@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 #include "editor/editor.hpp"
@@ -49,6 +50,7 @@ private:
     LiveStage& live_;
     Seen seen_;
     Clock::time_point changed_;
+    std::optional<unsigned> restartedAt_;
     bool pending_ = false;
 };
 

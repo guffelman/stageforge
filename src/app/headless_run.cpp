@@ -100,6 +100,10 @@ void HeadlessRun::shoot() {
         }
         SDL_Delay(kFramePause);
     }
+    while (!window_.isStill()) {
+        window_.update();
+        window_.present();
+    }
     window_.graphics().picture().savePng(options_.shot);
 }
 

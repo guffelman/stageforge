@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -18,6 +19,7 @@ public:
     explicit UiFeed(Push push) : push_(std::move(push)) {}
 
     void watch(Make make);
+    void watchSlowly(Make make);
     template <typename Revision>
     void watch(Revision revision, Make make) {
         topics_.push_back([this, revision, make = std::move(make),
@@ -41,7 +43,10 @@ public:
     void confirm(const nlohmann::json& command, std::string_view reason);
 
 private:
+    using Clock = std::chrono::steady_clock;
+
     [[nodiscard]] static std::string toText(const nlohmann::json& event);
+    void follow(Make make, Clock::duration pause);
 
     Push push_;
     std::vector<nlohmann::json> early_;

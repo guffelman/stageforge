@@ -18,6 +18,7 @@
 #include "editor/gizmo.hpp"
 #include "scene/level.hpp"
 #include "scene/object_kind.hpp"
+#include "scene/own_look.hpp"
 
 namespace stageforge {
 namespace {
@@ -110,6 +111,10 @@ Tint modelTint(const Object& object) {
     return object.use == ModelUse::Barrier ? kBarrierTint : Tint{};
 }
 
+std::array<float, 4> lookOf(const Object& object) {
+    return object.isProp() ? ownLook(*object.prop) : std::array<float, 4>{};
+}
+
 LightKind lightOf(Plant plant) {
     const bool grass = plant == Plant::Grass || plant == Plant::WaterGrass;
     return grass ? LightKind::Grass : LightKind::Actor;
@@ -190,7 +195,7 @@ std::vector<InstanceGroup> ScenePainter::groups(std::span<const Object* const> n
             placement.scale = placed->scale;
             if (!view_.showsBaked() || !isBaked(object) || selected.contains(object.id)) {
                 models[{placed->key, room, lightOf(object)}].push_back(
-                    {placement.matrix().cells(), tint});
+                    {placement.matrix().cells(), tint, lookOf(object)});
             }
             add(view_.modelLamps(object), room, models);
         }

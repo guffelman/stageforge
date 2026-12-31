@@ -1,11 +1,16 @@
 #include "ui/topics/topics.hpp"
 
+#include <array>
+#include <string_view>
+
 #include "stagekit/framework/option_json.hpp"
 
 namespace stageforge {
 namespace {
 
 using nlohmann::json;
+
+constexpr std::array<std::string_view, 3> kLinkStates{"off", "connecting", "connected"};
 
 json playerMessage(const stagekit::LiveGame& game) {
     if (!game.status) {
@@ -108,16 +113,42 @@ json liveMessage(const LiveStage& live, const stagekit::GameLink& link) {
             {"canKeep", live.canKeepPlace()}};
 }
 
+json worldMessage(const LiveWorld& world) {
+    return {{"type", "liveWorld"},
+            {"state", kLinkStates[static_cast<std::size_t>(world.state())]},
+            {"here", world.active()},
+            {"camera", nameOf(world.mode())},
+            {"steers", world.can(stagekit::GameAbility::Camera)},
+            {"places", world.can(stagekit::GameAbility::Player)},
+            {"frozen", world.frozen()},
+            {"pace", world.pace()},
+            {"strangeWeather", world.strangeWeather()},
+            {"freezes", world.can(stagekit::GameAbility::Freeze)},
+            {"advances", world.can(stagekit::GameAbility::Advance)},
+            {"leftOut", world.leftOut()},
+            {"waits", world.edits().waiting()},
+            {"refusal", world.edits().refusal()}};
+}
+
 }  // namespace
 
-void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live) {
+void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live, LiveWorld& world) {
     ui.commands.add("connectGame", [&](const json&) {
         playtest.connect();
-        ui.feed.say("Waiting for the game. If it is already open, open its mods menu once");
+        if (world.state() == RunningLink::State::Off) {
+            ui.feed.say("Waiting for the game. If it is already open, open its mods menu once");
+        }
     });
     ui.commands.add("liveCamera", [&](const json& in) {
         live.camera().setMode(readCameraMode(in.at("camera").get<std::string>()));
     });
+    ui.commands.add("worldCamera", [&](const json& in) {
+        world.setMode(readCameraMode(in.at("camera").get<std::string>()));
+    });
+    ui.commands.add("placeInWorld", [&](const json&) { world.placePlayer(); });
+    ui.commands.add("freezeWorld", [&](const json& in) { world.freeze(in.at("on").get<bool>()); });
+    ui.commands.add("advanceWorld", [&](const json&) { world.advance(); });
+    ui.commands.add("leaveGame", [&](const json&) { playtest.running().disconnect(); });
     ui.commands.add("freeze", [&](const json& in) { live.freeze(in.at("on").get<bool>()); });
     ui.commands.add("advance", [&](const json&) { playtest.link().advance(); });
     ui.commands.add("playInGame", [&](const json& in) {
@@ -164,6 +195,7 @@ void addLive(const UiPorts& ui, Playtest& playtest, LiveStage& live) {
     ui.feed.watch(heard, [&] { return testsMessage(game); });
     ui.feed.watch([&] { return game.profilesHeard; }, [&] { return profileMessage(game); });
     ui.feed.watch([&] { return liveMessage(live, playtest.link()); });
+    ui.feed.watch([&] { return worldMessage(world); });
 }
 
 }  // namespace stageforge

@@ -29,6 +29,7 @@ public:
     [[nodiscard]] LiveCamera& camera() { return camera_; }
     [[nodiscard]] const LiveCamera& camera() const { return camera_; }
     [[nodiscard]] bool active() const { return active_; }
+    [[nodiscard]] bool following() const { return link_.connected() && camera_.follows(); }
     [[nodiscard]] bool frozen() const { return link_.connected() && link_.game().frozen; }
     [[nodiscard]] bool canKeepPlace() const;
     [[nodiscard]] bool needsReload() const;

@@ -14,7 +14,7 @@
 layout(location = 0) in vec3 coords[8];
 layout(location = 8) in vec4 raster0;
 layout(location = 9) in vec4 raster1;
-layout(location = 10) in vec4 tint;
+layout(location = 10) flat in vec4 tint;
 layout(location = 11) in float depth;
 
 struct PixelMaterial {
@@ -62,6 +62,8 @@ const uint FOG_TO_BLACK = 7u;
 const float TINT_SOLID = 2.0;
 const float TINT_WIRE = 3.0;
 const float TINT_SURFACE = 4.0;
+const float TINT_GHOST = 5.0;
+const float GHOST_SHARE = 0.3;
 const float WIRE_PIXELS = 1.6;
 
 vec4 registers[4];
@@ -298,6 +300,10 @@ vec4 colored(vec4 color) { return color; }
 #endif
 
 void main() {
+    if (tint.a >= TINT_GHOST) {
+        outColor = vec4(tint.rgb, GHOST_SHARE);
+        return;
+    }
     if (tint.a >= TINT_SURFACE) {
         outColor = solidSurface();
         return;

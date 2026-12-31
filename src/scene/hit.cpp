@@ -66,4 +66,12 @@ std::optional<float> hitTriangle(const Ray& ray, const std::array<Vec3, 3>& corn
     return distance;
 }
 
+std::optional<float> hitShape(const Ray& ray, const SolidShape& shape, Faces faces) {
+    std::optional<float> nearest;
+    for (std::size_t triangle = 0; triangle < shape.size(); ++triangle) {
+        nearest = nearer(nearest, hitTriangle(ray, shape[triangle], faces));
+    }
+    return nearest;
+}
+
 }  // namespace stageforge

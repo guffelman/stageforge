@@ -21,7 +21,9 @@
 #include "scene/place_light.hpp"
 #include "scene/plant_cache.hpp"
 #include "scene/rooms.hpp"
+#include "scene/view_quality.hpp"
 #include "stagekit/link/live_game.hpp"
+#include "world/world_stream.hpp"
 
 namespace stageforge {
 
@@ -44,11 +46,7 @@ public:
         stagekit::Bounds bounds;
         float scale = 1;
         std::shared_ptr<const ModelPreview> custom;
-        std::shared_ptr<const stagekit::Collision> shape;
-
-        [[nodiscard]] const stagekit::Collision* solid() const {
-            return custom != nullptr ? &custom->source->shape : shape.get();
-        }
+        std::shared_ptr<const SolidShape> shape;
     };
     struct PlacedModel {
         std::string_view key;
@@ -65,54 +63,76 @@ public:
         stagekit::Vec3 from;
         stagekit::Vec3 to;
         bool isHit = false;
+        bool operator==(const TrailLine&) const = default;
     };
     struct Trail {
         ObjectId id = 0;
         std::vector<TrailLine> lines;
+        bool operator==(const Trail&) const = default;
     };
 
     struct StandIn {
         stagekit::Vec3 position;
         std::int16_t heading = 0;
         bool hidden = false;
+        bool operator==(const StandIn&) const = default;
     };
 
-    SceneView(const Scene& scene, const ActorModels& actorModels)
-        : scene_(scene), actorModels_(actorModels) {}
+    SceneView(const Scene& scene, const ActorModels& actorModels, WorldStream* world = nullptr)
+        : scene_(scene), actorModels_(actorModels), world_(world) {}
 
     void reset();
     void addRoom(RoomData room);
     void addActor(const ActorData& actor);
+    void removeActor(const std::string& key) {
+        models_.erase(key);
+        ++looks_;
+    }
     void addModel(const std::shared_ptr<const ModelPreview>& model);
     void setCustomStage(const level::CustomStage& stage, const StagePreview& preview);
     void setAdded(const AddedPreview& added);
-    void setRoom(std::optional<unsigned> room) { rooms_.show(room); }
+    void setRoom(std::optional<unsigned> room) {
+        if (room != rooms_.current()) {
+            ++looks_;
+        }
+        rooms_.show(room);
+    }
     void placeRooms();
-    stagekit::Matrix enter(std::optional<unsigned> room) { return rooms_.enter(room); }
+    stagekit::Matrix enter(std::optional<unsigned> room);
     void setLayer(std::optional<unsigned> layer);
     void setPlace(std::shared_ptr<const OpenPlace> place, const stagekit::Daylight& day);
     void setEye(const stagekit::Vec3& eye) { eye_ = eye; }
-    void showMissing(bool on) { showsMissing_ = on; }
-    void setSight(float sight) { sight_ = sight; }
-    void setWeather(std::size_t weather) { weather_ = weather; }
-    void showSolids(bool on) { solids_ = on; }
-    void showPaths(bool on) { paths_ = on; }
-    void showProbes(bool on) { showsProbes_ = on; }
-    void setProbes(stagekit::ProbeGrid probes) { probes_ = std::move(probes); }
+    void showMissing(bool on) { change(showsMissing_, on); }
+    void setSight(float sight) { change(hasWorld() ? worldSight_ : sight_, sight); }
+    void setWeather(std::size_t weather) { change(weather_, weather); }
+    void setShadowReach(float reach) { change(shadowReach_, reach); }
+    void showSolids(bool on) { change(solids_, on); }
+    void showPaths(bool on) { change(paths_, on); }
+    void showProbes(bool on) { change(showsProbes_, on); }
+    void setProbes(stagekit::ProbeGrid probes) {
+        probes_ = std::move(probes);
+        ++looks_;
+    }
     void hide(std::set<ObjectId> objects);
-    void setPose(ObjectId id, Pose pose) { poses_[id] = std::move(pose); }
-    void stopPose(ObjectId id) { poses_.erase(id); }
-    void setTrail(Trail trail) { trail_ = std::move(trail); }
+    void setPose(ObjectId id, Pose pose) {
+        poses_[id] = std::move(pose);
+        ++looks_;
+    }
+    void stopPose(ObjectId id) { looks_ += static_cast<unsigned>(poses_.erase(id)); }
+    void setTrail(Trail trail) { change(trail_, std::move(trail)); }
     void clearPoses() {
         poses_.clear();
         previewed_.reset();
+        ++looks_;
     }
-    void setFlags(std::optional<stagekit::LiveFlags> flags) { flags_ = std::move(flags); }
-    void preview(std::optional<ObjectId> id) { previewed_ = id; }
-    void setStandIns(std::map<ObjectId, StandIn> standIns) { standIns_ = std::move(standIns); }
-    void showPiece(std::optional<unsigned> room) { pieceRoom_ = room; }
-    void showBaked(bool on) { baked_ = on; }
-    void showAsset(bool on) { asset_ = on; }
+    void setFlags(std::optional<stagekit::LiveFlags> flags) { change(flags_, std::move(flags)); }
+    void preview(std::optional<ObjectId> id) { change(previewed_, id); }
+    void setStandIns(std::map<ObjectId, StandIn> standIns) {
+        change(standIns_, std::move(standIns));
+    }
+    void showPiece(std::optional<unsigned> room) { change(pieceRoom_, room); }
+    void showBaked(bool on) { change(baked_, on); }
+    void showAsset(bool on) { change(asset_, on); }
 
     [[nodiscard]] const Rooms& rooms() const { return rooms_; }
     [[nodiscard]] bool showsAsset() const { return asset_; }
@@ -145,14 +165,17 @@ public:
     }
     [[nodiscard]] const stagekit::Bounds* roomBounds(unsigned room) const;
     [[nodiscard]] bool shows(const Object& object) const;
-    [[nodiscard]] float sight() const { return sight_; }
+    [[nodiscard]] float sight() const { return hasWorld() ? worldSight_ : sight_; }
+    [[nodiscard]] bool hasWorld() const { return world_ != nullptr && world_->isOpen(); }
     [[nodiscard]] bool showsMissing() const { return showsMissing_; }
     [[nodiscard]] bool showsBox(const Object& prop) const {
         return !prop.isStockProp() || (showsMissing_ && prop.prop->nearest == 0);
     }
-    [[nodiscard]] Box propBox(const Object& prop) const;
+    [[nodiscard]] Box propBox(const Object& prop) const { return boxOf(modelOf(prop)); }
+    [[nodiscard]] Box boxOf(const ModelName& model) const;
     [[nodiscard]] bool hasPlace(const Object& object) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] unsigned looks() const { return looks_ + revision_; }
     [[nodiscard]] Box boundingBox(const Object& object) const;
     [[nodiscard]] stagekit::Bounds boundsOf(const std::vector<const Object*>& objects) const;
     [[nodiscard]] const std::map<unsigned, Collision>& collision() const { return collision_; }
@@ -168,9 +191,18 @@ public:
     [[nodiscard]] std::optional<unsigned> pieceRoom() const { return pieceRoom_; }
 
 private:
+    template <typename T>
+    void change(T& held, T value) {
+        if (held != value) {
+            held = std::move(value);
+            ++looks_;
+        }
+    }
     void findExitFloors(unsigned room, const stagekit::Collision& collision);
     [[nodiscard]] std::vector<stagekit::Lamp> lamps(std::span<const Object* const> near) const;
     [[nodiscard]] Lighting stageLighting() const;
+    [[nodiscard]] const std::vector<stagekit::PlaceLamp>* propLamps(const ModelName& model) const;
+    [[nodiscard]] const stagekit::Bounds* sizeOf(const ModelName& model) const;
     [[nodiscard]] bool isInSight(const Object& prop) const;
     [[nodiscard]] float reachOf(const Object& prop) const;
     [[nodiscard]] bool castsIntoView(const Object& prop) const;
@@ -179,6 +211,7 @@ private:
 
     const Scene& scene_;
     const ActorModels& actorModels_;
+    WorldStream* world_;
     std::map<unsigned, Collision> collision_;
     std::map<std::pair<unsigned, unsigned>, stagekit::Bounds> exitFloors_;
     std::unordered_map<std::string, Model> models_;
@@ -195,6 +228,8 @@ private:
     stagekit::Daylight day_;
     stagekit::Vec3 eye_;
     float sight_ = kUsualSight;
+    float worldSight_ = kWorldSight;
+    float shadowReach_ = stepOf(kUsualQuality).shadowReach;
     std::size_t weather_ = 0;
     bool showsMissing_ = false;
     bool solids_ = false;
@@ -205,6 +240,7 @@ private:
     bool baked_ = false;
     std::optional<unsigned> pieceRoom_;
     unsigned revision_ = 0;
+    unsigned looks_ = 0;
     mutable std::shared_ptr<const StageLight> light_;
     mutable Lighting lighting_;
 };

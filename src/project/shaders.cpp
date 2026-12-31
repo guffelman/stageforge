@@ -31,6 +31,16 @@ std::optional<Shader> toShader(const fs::path& file) {
 
 }  // namespace
 
+const std::string& ShaderTexts::read(const fs::path& file) {
+    const stagekit::FileTime changed = stagekit::fileTime(file);
+    const std::uintmax_t size = fs::file_size(file);
+    auto kept = kept_.find(file);
+    if (kept == kept_.end() || kept->second.changed != changed || kept->second.size != size) {
+        kept = kept_.insert_or_assign(file, Kept{changed, size, stagekit::readText(file)}).first;
+    }
+    return kept->second.text;
+}
+
 std::vector<Shader> shadersIn(const fs::path& root) {
     std::vector<Shader> out;
     for (const std::string_view group : {std::string_view(), stagekit::kMaterialEffects}) {

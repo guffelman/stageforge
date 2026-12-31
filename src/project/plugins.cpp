@@ -43,6 +43,10 @@ stagekit::ScriptValues readValues(const json& in) {
     return out;
 }
 
+bool hasSystem(const fs::path& folder) {
+    return fs::is_regular_file(stagekit::scriptFile(folder, stagekit::kSystemScript));
+}
+
 fs::path clone(const std::string& address, const fs::path& target) {
     fs::remove_all(target);
     fs::create_directories(target.parent_path());
@@ -66,13 +70,21 @@ const ProjectPart& pluginsPart() {
     return plugins;
 }
 
+void Plugins::useExtensions(stagekit::Extensions extensions) {
+    extensions_ = std::move(extensions);
+    features_.clear();
+    for (const stagekit::Plugin& feature : extensions_.features()) {
+        features_.push_back(featureEntry(feature.name));
+    }
+}
+
 void Plugins::addDefaults() {
     if (!fs::is_directory(defaults_) || !part_.held().empty()) {
         return;
     }
     for (const auto& plugin : fs::directory_iterator(defaults_)) {
         if (plugin.is_directory()) {
-            install(plugin.path());
+            install(plugin.path(), !hasSystem(plugin.path()));
         }
     }
 }
@@ -97,12 +109,13 @@ json Plugins::entries() const {
             out.push_back(one);
         }
     }
-    for (const stagekit::Plugin& feature : extensions_.features()) {
-        if (isBuiltIn(feature.name)) {
-            const auto found = changed.find(feature.name);
-            out.push_back(found == changed.end() ? featureEntry(feature.name) : found->second);
-        } else if (!has(feature.name)) {
-            out.push_back({{"name", feature.name}, {"on", false}, {"values", json::object()}});
+    for (const json& feature : features_) {
+        const auto name = feature.at("name").get<std::string>();
+        if (isBuiltIn(name)) {
+            const auto found = changed.find(name);
+            out.push_back(found == changed.end() ? feature : found->second);
+        } else if (!has(name)) {
+            out.push_back({{"name", name}, {"on", false}, {"values", json::object()}});
         }
     }
     return out;
@@ -110,9 +123,8 @@ json Plugins::entries() const {
 
 json Plugins::featureEntry(const std::string& name) const {
     const auto folder = extensions_.feature(name);
-    const bool hasSystem =
-        folder && fs::is_regular_file(stagekit::scriptFile(*folder, stagekit::kSystemScript));
-    return {{"name", name}, {"on", !hasSystem}, {"values", json::object()}};
+    const bool isOn = !folder || !hasSystem(*folder);
+    return {{"name", name}, {"on", isOn}, {"values", json::object()}};
 }
 
 void Plugins::edit(json entries) {
@@ -286,7 +298,7 @@ void Plugins::addShaders(std::map<std::string, std::string>& shaders) const {
         const auto name = plugin.at("name").get<std::string>();
         for (const Shader& shader : shadersIn(extensions_.folder(name))) {
             if (shader.on) {
-                shaders.try_emplace(shader.name, stagekit::readText(shader.file));
+                shaders.try_emplace(shader.name, shaderTexts_.read(shader.file));
             }
         }
     }

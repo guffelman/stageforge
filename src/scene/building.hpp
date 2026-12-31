@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -29,5 +30,7 @@ private:
 };
 
 [[nodiscard]] std::vector<ObjectId> partsOf(const Scene& scene, ObjectId id, bool whole);
+[[nodiscard]] const Object* mainOf(std::span<const Object* const> pieces);
+[[nodiscard]] Object carriedAlong(Object standIn, const Object& before, const Object& after);
 [[nodiscard]] std::vector<Building> buildingsOf(const Scene& scene, const OpenPlace& open);
 }  // namespace stageforge

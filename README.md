@@ -78,7 +78,7 @@ The Guide (F1) covers everything else.
 
 ## Plugins
 
-Plugins add to a mod. They can't add a game or a file format yet.
+Plugins add to a mod. The plugin of another game can bring the places of its map too.
 
 A plugin is a folder with a `plugin.json` and some scripts. A script named `system` runs in every stage, and the others
 can be given to any actor.

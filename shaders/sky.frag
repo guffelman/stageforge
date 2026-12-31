@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "place_light.glsl"
+#include "sky_light.glsl"
 
 layout(location = 0) in vec3 ray;
 layout(location = 0) out vec4 outColor;
@@ -39,5 +40,5 @@ void main() {
     float height = eye.y / UNITS_PER_METER;
     float haze = 1.0 - clearThroughFog(height, height + direction.y * SKY_METERS, SKY_METERS);
     sky = mix(sky, skyLight(vec3(direction.x, 0.02, direction.z)), haze);
-    outColor = vec4(toScreen(sky), 1.0);
+    outColor = vec4(toScreen(sky), toLight.w > 0.0 ? 0.0 : 1.0);
 }

@@ -6,6 +6,8 @@ import {openPanel, setFinding} from "./layouts";
 import {addLines, type ShownLine} from "./log";
 import {addProfile} from "./profile";
 import type {
+  Areas,
+  Module,
   Triple,
   Actor,
   Arrival,
@@ -27,6 +29,7 @@ import type {
   Live,
   LiveFields,
   LiveScript,
+  LiveWorld,
   Menu,
   Message,
   ModelDetails,
@@ -34,6 +37,7 @@ import type {
   ModClash,
   ModItem,
   ModMenu,
+  OpenMarker,
   OpenScript,
   OpenSound,
   OptionGroup,
@@ -51,7 +55,7 @@ import type {
   Building,
   PropKind,
   Question,
-  RecentProject,
+  Start,
   Saves,
   ScriptHint,
   ScriptProblem,
@@ -59,10 +63,25 @@ import type {
   Send,
   Talk,
   Profile,
+  Progress,
+  ViewQuality,
   SuiteTest,
   TestRun,
   StageCamera,
   Water,
+  PageRows,
+  World,
+  WorldMap,
+  WorldLayer,
+  LayerShape,
+  MapShapes,
+  MapTiles,
+  MarkerGroup,
+  MarkerDetails,
+  Markers,
+  Uses,
+  ViewMarker,
+  ViewThing,
 } from "./protocol";
 import {panelOf, SEARCH, type WorkspaceKey} from "./workspaces";
 
@@ -85,7 +104,56 @@ interface Picking {
   command: (picked: ListedObject) => Command;
 }
 
+interface Page {
+  total: number;
+  from: number;
+  rows: PageRows[keyof PageRows][];
+}
+
+const NO_WORLD: World = {
+  open: false,
+  objects: 0,
+  regions: 0,
+  spots: 0,
+  layers: 0,
+  models: 0,
+  added: 0,
+  changed: 0,
+  removed: 0,
+  lost: 0,
+  axes: ["X", "Y", "Z"],
+  groups: [],
+  conditions: [],
+  target: null,
+  canGoBack: false,
+  canGoForward: false,
+};
+
+const NO_MAP: WorldMap = {square: null, lastLevel: 0, tile: 256, sea: null};
+
 interface Latest {
+  world: World;
+  progress: Progress;
+  quality: ViewQuality;
+  map: WorldMap;
+  tiles: MapTiles;
+  mapShapes: MapShapes;
+  outlineRow: {row: number | null; whole: string};
+  drawn: ReadonlySet<string>;
+  layers: {layers: WorldLayer[]};
+  shape: {shape: LayerShape | null};
+  markers: Markers;
+  mapMarkers: {groups: MarkerGroup[]};
+  marker: {marker: OpenMarker | null};
+  markerDetails: MarkerDetails;
+  viewMarkers: {markers: ViewMarker[]};
+  viewThings: {things: ViewThing[]};
+  uses: Uses;
+  eye: {position: Triple | null; place: string; area: string; yaw: number};
+  areas: Areas;
+  area: {area: number | null; row: number | null};
+  borders: {borders: [number, number][][][] | null};
+  pages: Partial<Record<keyof PageRows, Page>>;
   actors: {actors: Actor[]};
   arrivals: Record<string, Arrival[]>;
   clips: Clips;
@@ -104,6 +172,7 @@ interface Latest {
   flags: {flags: GameFlags | null};
   heard: {at: number | null};
   live: Live;
+  liveWorld: LiveWorld;
   loading: {active: boolean};
   log: ShownLine[];
   menus: {menus: Menu[]};
@@ -123,7 +192,8 @@ interface Latest {
   player: {status: PlayerStatus | null};
   project: Project;
   question: Question | null;
-  recent: {projects: RecentProject[] | null; first: boolean};
+  start: Start | null;
+  modules: Module[];
   saves: Saves;
   otherMods: OtherMods;
   savesShown: boolean;
@@ -156,6 +226,28 @@ interface Latest {
 type Topic = keyof Latest;
 
 let latest: Latest = {
+  world: NO_WORLD,
+  progress: {regions: 0, wanted: 0, models: 0, regionBytes: 0, modelBytes: 0, full: false, squeezed: false},
+  quality: {step: "high", steps: [], scale: 100, stepScale: 100, ownScale: false, leastScale: 25, mostScale: 200, width: 0, height: 0},
+  map: NO_MAP,
+  tiles: {tiles: [], share: 0, waiting: 0, failed: 0, missing: 0, problem: ""},
+  mapShapes: {layers: [], isTooWide: false},
+  outlineRow: {row: null, whole: ""},
+  drawn: new Set(),
+  layers: {layers: []},
+  shape: {shape: null},
+  markers: {reading: false, problem: "", total: 0, kinds: []},
+  mapMarkers: {groups: []},
+  marker: {marker: null},
+  markerDetails: {details: null, script: null},
+  viewMarkers: {markers: []},
+  viewThings: {things: []},
+  uses: {model: "", count: 0, listed: 0, ready: false, done: 0, total: 0, unread: 0},
+  eye: {position: null, place: "", area: "", yaw: 0},
+  areas: {levels: [], areas: []},
+  area: {area: null, row: null},
+  borders: {borders: null},
+  pages: {},
   actors: {actors: []},
   arrivals: {},
   clips: {clips: [], playing: null, default: null, changed: false, motions: [], motion: ""},
@@ -174,6 +266,7 @@ let latest: Latest = {
   flags: {flags: null},
   heard: {at: null},
   live: {connected: false, here: false, stage: "", camera: "free", frozen: false, profiling: false, recording: false, reason: "", canKeep: false},
+  liveWorld: {state: "off", here: false, camera: "follow", steers: false, places: false, frozen: false, pace: 1, strangeWeather: "", freezes: false, advances: false, leftOut: 0, waits: 0, refusal: ""},
   loading: {active: false},
   log: [],
   menus: {menus: []},
@@ -193,7 +286,8 @@ let latest: Latest = {
   player: {status: null},
   project: {name: "", id: "", author: "", version: "", folder: "", stages: []},
   question: null,
-  recent: {projects: null, first: false},
+  start: null,
+  modules: [],
   saves: {folders: [], chosen: null},
   clashes: {clashes: []},
   waters: {waters: []},
@@ -269,18 +363,24 @@ export function useLatest<Name extends Topic>(name: Name): Latest[Name] {
 export const clearLog = () => update({log: []});
 export const showSaves = (savesShown: boolean) => update({savesShown});
 export const closeQuestion = () => update({question: null});
-export const closeRecent = () => update({recent: {projects: null, first: false}});
 export const usePlace = (panel: string) => useLatest("places")[panel] ?? panel;
 export const setShowsFlow = (showsFlow: boolean) => update({showsFlow});
 export const forgetPointed = () => update({worldPointed: {point: null, object: null}});
 export const offerFlow = (offer: Offer | null) => update({offer});
 export const setPointing = (pointing: Pointing | null) => update({pointing});
 export const setPicking = (picking: Picking | null) => update({picking});
+export const dropPage = (list: keyof PageRows) => update({pages: {...latest.pages, [list]: undefined}});
 export const clearMessage = () => update({message: null});
 
 function receive(event: Event) {
   switch (event.type) {
     case "scene": return update(event.stage === latest.scene.stage ? {scene: event} : {scene: event, arrivals: {}});
+    case "world": return update({world: event.open ? event : NO_WORLD});
+    case "modules": return update({modules: event.modules});
+    case "start": return update({start: event.open ? event : null});
+    case "map": return update({map: {...NO_MAP, ...event}});
+    case "drawn": return update({drawn: new Set([...latest.drawn, ...event.files])});
+    case "page": return update({pages: {...latest.pages, [event.list]: event}});
     case "arrivals": return update({arrivals: {...latest.arrivals, [event.stage]: event.arrivals}});
     case "log": return update({log: addLines(latest.log, event.lines)});
     case "profile": return event.profile && update({profiles: addProfile(latest.profiles, event.profile)});

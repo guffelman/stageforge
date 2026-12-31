@@ -3,6 +3,7 @@ import TextField from "./TextField";
 
 interface Props {
   axis: "x" | "y" | "z";
+  name?: string;
   value: number;
   step: number;
   onChange: (value: number, preview: boolean) => void;
@@ -10,7 +11,7 @@ interface Props {
 
 const rounded = (value: number) => Math.round(value * 100) / 100;
 
-export default function NumberField({axis, value, step, onChange}: Props) {
+export default function NumberField({axis, name = axis.toUpperCase(), value, step, onChange}: Props) {
   return (
     <div className="number">
       <div
@@ -31,7 +32,7 @@ export default function NumberField({axis, value, step, onChange}: Props) {
           );
         }}
       >
-        <span>{axis.toUpperCase()}</span>
+        <span>{name}</span>
       </div>
       <TextField
         value={String(rounded(value))}

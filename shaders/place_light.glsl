@@ -1,3 +1,5 @@
+#include "tone_curve.glsl"
+
 const float PI = 3.14159265;
 const float UNITS_PER_METER = 100.0;
 
@@ -34,13 +36,6 @@ float noise(vec2 p) {
                mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-vec3 skyLight(vec3 direction) {
-    float rise = clamp(direction.y, 0.0, 1.0);
-    vec3 sky = mix(horizon.rgb, zenith.rgb, 1.0 - pow(1.0 - rise, 4.0));
-    float near = max(dot(direction, toLight.xyz), 0.0);
-    return sky + light.rgb * (0.012 * pow(near, 12.0) + 0.05 * pow(near, 180.0));
-}
-
 float fogBelow(float height) {
     float over = height - fog.y;
     return over < 0.0 ? over : fog.z * (1.0 - exp(-over / fog.z));
@@ -53,9 +48,16 @@ float clearThroughFog(float from, float to, float meters) {
     return exp(-fog.x * share * meters);
 }
 
+float nearness(vec3 at) { return UNITS_PER_METER / max(dot(at - eye.xyz, forward.xyz), 0.0001); }
+
 vec3 toScreen(vec3 color) {
-    vec3 x = color * eye.w;
-    x = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-    x = clamp(x, 0.0, 1.0);
-    return mix(12.92 * x, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x));
+    vec3 seen = color * eye.w;
+    return toLight.w > 0.0 ? squeezed(seen) : toneCurve(seen);
+}
+
+vec3 toScreen(vec3 color, vec4 tint) {
+    if (toLight.w > 0.0 && tint.a > 0.0) {
+        return squeezed(beforeToneCurve(mix(toneCurve(color * eye.w), tint.rgb, tint.a)));
+    }
+    return mix(toScreen(color), tint.rgb, tint.a);
 }

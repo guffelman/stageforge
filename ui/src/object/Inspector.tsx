@@ -6,12 +6,12 @@ import Row from "../controls/Row";
 import Section from "../controls/Section";
 import Subject from "../controls/Subject";
 import TextField from "../controls/TextField";
-import {groupOf, GROUPS, objectTitle, roomTitle, versionTitle} from "../courage";
+import {bitsOf, groupOf, GROUPS, isCheck, objectTitle, roomTitle, versionTitle} from "../courage";
+import {useHasRooms} from "../stage/Rooms";
 import LiveScripts from "../script/LiveScripts";
 import type {Edit, SceneObject, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
 import Animations from "./Animations";
-import {bitsOf, isCheck} from "./checks";
 import Connections from "./Connections";
 import ExitSection from "./ExitSection";
 import FlameSection from "./FlameSection";
@@ -70,6 +70,7 @@ const NUMBER_MEANING = "People, events and the story use this exit by its number
 export default function Inspector({object, send}: {object: SceneObject; send: Send}) {
   const {stage} = useLatest("scene");
   const {id, room, exit, layer: version} = object;
+  const hasRooms = useHasRooms();
   const isCreature = object.kind === "creature";
   const isModel = object.kind === "model" || isCreature;
   const isRow = object.row;
@@ -98,9 +99,8 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {isActor && <LiveState send={send} />}
       {(isModel || isActor) && <KeepPrefab send={send} />}
       <Section title="Details">
-        <Row label={isModel ? "File" : "Room"}>
-          <span className="line-name">{isModel ? object.model.split("/").pop() : roomTitle(stage, room)}</span>
-        </Row>
+        {isModel && <Row label="File"><span className="line-name">{object.model.split("/").pop()}</span></Row>}
+        {!isModel && hasRooms && <Row label="Room"><span className="line-name">{roomTitle(stage, room)}</span></Row>}
         {isActor && (
           <Row label="Shown in">
             <span>{version === null ? "Every version" : `Version ${version}  ${versionTitle(stage, room, version)}`}</span>

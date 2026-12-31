@@ -40,6 +40,7 @@ void GameProcess::update() {
             return;
         }
         stopping_.get();
+        readLog();
         process_.reset();
         setState(State::Stopped);
         if (next_) {
@@ -103,6 +104,9 @@ void GameProcess::addLine(std::string_view line) {
         try {
             if (const auto problem = log->findProblem(line)) {
                 addProblem(*problem);
+            }
+            if (log->isArrival(line)) {
+                noteArrival();
             }
             read = log->readLogLine(line);
         } catch (const std::exception& error) {

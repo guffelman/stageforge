@@ -19,7 +19,8 @@ namespace stageforge {
 class Ui final : public creact::IBridgeRouter {
 public:
     Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
-       LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
+       LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
+       Modules& modules, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
        const std::filesystem::path& shaders, const std::filesystem::path& storage);
 
@@ -43,11 +44,14 @@ public:
     [[nodiscard]] bool stale() const { return host_->needsRedraw(); }
 
 private:
-    void addTopics(Playtest& playtest, LiveStage& live, FramePace& pace);
+    void addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, FramePace& pace,
+                   ViewQuality& quality);
     void openHost(stratus::Device& device, const std::filesystem::path& interface,
                   const std::filesystem::path& storage);
     void setTyping(bool active, const SDL_Rect& area);
     void run(const MenuItem& item);
+    void showMenus();
+    [[nodiscard]] std::string shownGame() const;
 
     SDL_Window* window_;
     Editor& editor_;
@@ -55,12 +59,16 @@ private:
     std::unique_ptr<creact::Host> host_;
     UiFeed feed_;
     Commands commands_;
+    Pages pages_;
     FilePicker picker_;
     SoundPlayer player_;
     ScriptCheck scriptCheck_;
-    UiPorts ports_{commands_, feed_, picker_};
+    UiPorts ports_{commands_, feed_, picker_, pages_};
     Session session_;
     std::optional<Area> area_;
+    const Playtest& playtest_;
+    const FramePace& pace_;
+    std::string menuGame_;
     std::vector<Menu> menus_;
     std::unique_ptr<IMenuBar> menuBar_;
     bool typing_ = false;

@@ -1,5 +1,6 @@
-import {readSetting, settingsOf, unsetOf} from "../courage";
-import type {ListedObject, StageBit} from "../state/protocol";
+import type {ListedObject} from "../state/protocol";
+import type {StageBit} from "./kinds";
+import {readSetting, settingsOf, unsetOf} from "./settings";
 
 const SWITCHED: Record<string, boolean> = {"Appears with switch": true, "Stays gone once switch is on": false};
 const LAST_KEPT = {chest: 64, taken: 128, switch: 192} as const;

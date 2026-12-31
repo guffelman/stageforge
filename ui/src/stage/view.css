@@ -213,3 +213,32 @@
   font-size: var(--heading);
   white-space: pre-wrap;
 }
+
+.view-group.quality {
+  position: relative;
+}
+
+.view-group.quality .view-word {
+  gap: 6px;
+}
+
+.view-group.quality .quality-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  right: 0;
+  left: auto;
+  top: 36px;
+  padding: 10px;
+}
+
+.quality-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.quality-held,
+.quality-note {
+  color: var(--quiet);
+  font-size: var(--small);
+}

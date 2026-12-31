@@ -1,23 +1,16 @@
+import {useMemo} from "react";
+
 import Empty from "../controls/Empty";
 import {useFilter} from "../controls/filter";
 import FilterBar, {useFilterBar} from "../controls/FilterBar";
-import Icon, {COLORS, type IconName} from "../controls/Icon";
+import Icon, {COLORS} from "../controls/Icon";
 import type {PanelProps} from "../controls/panel";
-import {GUIDE_PAGES} from "../courage";
+import {usePlaceWord} from "../stage/placeWord";
 import type {Shortcut} from "../state/protocol";
 import {useGoTo, useLatest, usePlace} from "../state/store";
-
-interface Page {
-  title: string;
-  icon: IconName;
-  place?: string;
-  text: string;
-  steps: string[];
-}
+import {KEYS, type Page, pagesFor} from "./guidePages";
 
 export const GUIDE = "guide";
-const KEYS: Page = {title: "Keys", icon: "settings", text: "", steps: []};
-const PAGES: Page[] = [...(GUIDE_PAGES as Page[]), KEYS];
 const LIST_WIDTH = 240;
 const NO_CHOICES: never[] = [];
 
@@ -42,7 +35,11 @@ export default function GuidePanel({height}: PanelProps) {
   const place = usePlace("guide");
   const goTo = useGoTo();
   const bar = useFilterBar();
-  const filter = useFilter(PAGES, NO_CHOICES, textOf);
+  const {framework, parts} = useLatest("play");
+  const word = usePlaceWord();
+  const {open} = useLatest("world");
+  const pages = useMemo(() => pagesFor(framework, word, open || parts.includes("worlds")), [framework, word, open, parts]);
+  const filter = useFilter(pages, NO_CHOICES, textOf);
   const page = filter.shown.find((one) => pagePlace(one) === place) ?? filter.shown[0];
   return (
     <div className="settings" style={{height}}>

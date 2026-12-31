@@ -7,6 +7,7 @@
 #include <string>
 
 #include "editor/gizmo.hpp"
+#include "scene/view_quality.hpp"
 
 namespace stageforge {
 
@@ -21,6 +22,8 @@ struct Options {
     Tool tool = Tool::Move;
     float seconds = 0;
     std::optional<float> hour;
+    std::optional<Quality> quality;
+    std::optional<int> scale;
     std::optional<unsigned> layer;
     std::optional<std::array<float, 2>> hover;
     std::optional<std::array<float, 5>> eye;
@@ -32,6 +35,9 @@ struct Options {
     [[nodiscard]] static Options parse(std::span<char*> arguments);
     [[nodiscard]] bool asksProject() const {
         return projects.empty() && stage.empty() && !create && !exportMod && !play;
+    }
+    [[nodiscard]] bool opensProject() const {
+        return !projects.empty() && stage.empty() && !create && !hidden();
     }
     [[nodiscard]] bool hidden() const { return exportMod || play || !shot.empty(); }
 };

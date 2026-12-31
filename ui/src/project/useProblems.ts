@@ -1,7 +1,13 @@
 import {useMemo} from "react";
 
-import {findProblems} from "../courage";
+import {findProblems, type Problem} from "../courage";
 import {useLatest} from "../state/store";
+import {useMissingGame} from "./useMissingGame";
+
+function useGameProblem(): Problem[] {
+  const missing = useMissingGame();
+  return useMemo(() => (missing === undefined ? [] : [{title: missing.title, text: missing.reason}]), [missing]);
+}
 
 export function useProblems() {
   const {talks} = useLatest("talks");
@@ -19,8 +25,9 @@ export function useProblems() {
   const {stage, objects} = useLatest("scene");
   const {changed: sounds} = useLatest("sound");
   const files = useLatest("files");
+  const game = useGameProblem();
   return useMemo(
-    () => findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, known: [...own, ...names], stage, objects, files, sounds}),
-    [talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, names, stage, objects, files, sounds],
+    () => [...game, ...findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, known: [...own, ...names], stage, objects, files, sounds})],
+    [game, talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, names, stage, objects, files, sounds],
   );
 }

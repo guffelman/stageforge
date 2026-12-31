@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "assets/room_mesh.hpp"
+#include "assets/solid_shape.hpp"
 #include "courage/level/swaps.hpp"
 #include "scene/level.hpp"
 #include "scene/plants.hpp"
@@ -72,7 +73,8 @@ struct ActorData {
     GameFile clip;
     std::optional<Plant> plant;
     stagekit::Bounds bounds;
-    std::shared_ptr<const stagekit::Collision> shape;
+    std::shared_ptr<const SolidShape> shape;
+    std::size_t firstStep = 0;
 
     [[nodiscard]] std::vector<std::vector<stagekit::Matrix>> skinMatrices(
         float seconds, const Wind& wind = {}) const;

@@ -5,9 +5,10 @@ import Row from "../controls/Row";
 import Slider from "../controls/Slider";
 import TextField from "../controls/TextField";
 import {Tip, useTip} from "../controls/Tip";
-import {freeNumber, HELD_FLAGS, isNumbered, isSwitchOn, lifeOf, objectTitle, readLive, Says, SceneStart, type Setting, sharedWith, unsetOf, useEffectOptions, useItems, writeLive} from "../courage";
+import {freeNumber, HELD_FLAGS, isNumbered, isSet, isSwitchOn, lifeOf, objectTitle, readLive, Says, SceneStart, type Setting, sharedWith, unsetOf, useEffectOptions, useItems, writeLive} from "../courage";
 import type {ListedObject, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
+import {usePlaceWord} from "../stage/placeWord";
 
 const NOTHING = {
   item: "Nothing",
@@ -102,18 +103,18 @@ function Shared({setting, value, onChange, object, objects, send}: Props) {
   const life = lifeOf(setting, value);
   const isOpen = setting.kind === "switch" ? value === unsetOf(setting) : linked.length > 0;
   const free = isOpen ? freeNumber(objects, setting) : null;
-  const isSet = value !== unsetOf(setting) || setting.kind === "chest";
+  const hasNumber = isSet(setting, value);
   return (
     <>
-      {isSet && setting.kind === "switch" && object.room !== null && <LiveSwitch value={value} room={object.room} send={send} />}
-      {isSet && life !== null && <span className="quiet">{life}</span>}
-      {isSet &&
+      {hasNumber && setting.kind === "switch" && object.room !== null && <LiveSwitch value={value} room={object.room} send={send} />}
+      {hasNumber && life !== null && <span className="quiet">{life}</span>}
+      {hasNumber &&
         linked.slice(0, MOST_LINKS).map((other) => (
           <div key={other.id} className="line clip" onClick={() => send({type: "select", id: other.id, frame: true})}>
             <span className="line-name">{`Shared with ${objectTitle(other)}`}</span>
           </div>
         ))}
-      {isSet && more > 0 && <span className="quiet">{`and ${more} more`}</span>}
+      {hasNumber && more > 0 && <span className="quiet">{`and ${more} more`}</span>}
       {free !== null && (
         <button className="link" onClick={() => onChange(free)}>
           {`Use a free one (${free})`}
@@ -129,6 +130,7 @@ function Item({setting, value, onChange, object, send}: Props) {
   const options = [{key: String(unsetOf(setting)), title: NOTHING.item}, ...useItems()];
   const inStage = options.find(({key}) => key === String(value))?.title ?? `Number ${value}`;
   const live = readLive(setting, object.name, fields) ?? value;
+  const {one} = usePlaceWord();
   const change = (next: number) => {
     const command = writeLive(setting, object.name, fields, next);
     if (command !== null) send(command);
@@ -138,7 +140,7 @@ function Item({setting, value, onChange, object, send}: Props) {
     <div className="modded">
       <Choices value={live} onChange={change} options={options} />
       {live !== value && (
-        <div className="info" {...tipProps(`Changed by a mod. The stage has ${inStage}`)}>
+        <div className="info" {...tipProps(`Changed by a mod. The ${one} has ${inStage}`)}>
           <Icon name="info" size={15} color={COLORS.text} />
         </div>
       )}

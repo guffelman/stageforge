@@ -216,3 +216,17 @@
   height: 26px;
   padding: 0 10px;
 }
+
+.plugins-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.unused-modules {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gap);
+}

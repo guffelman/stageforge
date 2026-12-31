@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 
 #include "courage/level/angles.hpp"
 #include "courage/level/exits.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
+#include "world/world_picker.hpp"
 
 namespace stageforge {
 namespace {
@@ -14,6 +16,7 @@ namespace {
 using stagekit::Vec3;
 
 constexpr float kMarkerReach = 70;
+constexpr float kPickReach = kFarthest * kUnitsPerMeter;
 
 std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
                              const stagekit::Collision& mesh, Picker::Layer layer,
@@ -29,6 +32,16 @@ std::optional<float> hitMesh(const Ray& ray, const stagekit::Bounds& bounds,
         nearest = nearer(nearest, hitTriangle(ray, triangle.corners, faces));
     }
     return nearest;
+}
+
+std::optional<float> hitModel(const Ray& ray, const SceneView::Model& model, Picker::Layer layer,
+                              Faces faces) {
+    if (model.custom != nullptr) {
+        return hitMesh(ray, model.bounds, model.custom->source->shape, layer, faces);
+    }
+    const Vec3 half = model.bounds.size() * 0.5F + Vec3{1, 1, 1};
+    return hitBox(ray, model.bounds.center(), half) ? hitShape(ray, *model.shape, faces)
+                                                    : std::nullopt;
 }
 
 bool isIn(Picker::Layer layer, ModelUse use) {
@@ -72,12 +85,19 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
         const SceneView::Model& model = *view_.findModel(object)->model;
         const Ray local = ray.inside(object.placement().matrix());
         const Faces faces = object.plan ? Faces::Front : Faces::Both;
-        nearest.offer(hitMesh(local, model.bounds, *model.solid(), layer, faces), {.model = id});
+        nearest.offer(hitModel(local, model, layer, faces), {.model = id});
     }
     for (const auto& [room, collision] : view_.collision()) {
         if (view_.rooms().shows(room)) {
             const Ray local = ray.inside(view_.rooms().shift(room));
             nearest.offer(hitMesh(local, collision.bounds, collision.mesh, layer), {.room = room});
+        }
+    }
+    if (view_.hasWorld()) {
+        const StockPick pick{.farthest = std::min(nearest.distance, kPickReach),
+                             .boxes = layer == Layer::Everything && view_.showsMissing()};
+        if (const auto stock = hitWorld(world_->stream(), ray, pick)) {
+            nearest.offer(stock->distance, {.stock = stock->object});
         }
     }
     if (nearest.value) {
@@ -130,7 +150,10 @@ std::optional<ObjectId> Picker::pick(const Ray& ray) const {
         return nearest.value;
     }
     const auto area = pickArea(ray, reach);
-    return area || !wall ? area : wall->model;
+    if (area || !wall) {
+        return area;
+    }
+    return wall->stock ? world_->take(*wall->stock) : wall->model;
 }
 
 std::vector<ObjectId> Picker::inside(const ScreenBox& area, const CameraView& camera) const {
@@ -149,6 +172,11 @@ std::vector<ObjectId> Picker::inside(const ScreenBox& area, const CameraView& ca
         if (std::ranges::all_of(cornersOf(box.half), isInside)) {
             out.push_back(id);
         }
+    }
+    if (view_.hasWorld()) {
+        std::ranges::copy(
+            world_->take(stockInside(world_->stream(), area, camera, WorldObjects::kMostTaken + 1)),
+            std::back_inserter(out));
     }
     return out;
 }

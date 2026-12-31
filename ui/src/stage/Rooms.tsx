@@ -6,6 +6,11 @@ import type {Send} from "../state/protocol";
 import {useLatest} from "../state/store";
 import {numbersOf} from "./sceneItems";
 
+export function useHasRooms() {
+  const {objects} = useLatest("scene");
+  return useMemo(() => objects.some(({room}) => room !== null), [objects]);
+}
+
 export default function Rooms({send}: {send: Send}) {
   const {stage, objects} = useLatest("scene");
   const {room: shown} = useLatest("state");

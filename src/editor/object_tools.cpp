@@ -32,6 +32,8 @@ constexpr float kCopyOffset = 105;
 constexpr float kStepBack = 60;
 constexpr float kMinFlat = 0.1F;
 constexpr float kRoomToSee = 1.2F;
+constexpr float kSizesSeen = 60;
+constexpr float kLeastSeen = 150;
 
 std::string fullPath(const std::filesystem::path& file) {
     return stagekit::localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
@@ -153,6 +155,13 @@ void ObjectTools::addPiece(const PieceMade& piece) {
 }
 
 void ObjectTools::addProp(const std::string& model) {
+    if (view_.hasWorld()) {
+        const float size = stagekit::length(view_.boxOf({model, {}}).half) * 2 / kUnitsPerMeter;
+        add(facingView(
+            propFrom({.model = model, .farthest = std::fmax(size * kSizesSeen, kLeastSeen)},
+                     *document_.place())));
+        return;
+    }
     const auto props = std::views::values(document_.scene().objects());
     const auto found = std::ranges::find_if(
         props, [&](const Object& object) { return object.isProp() && object.model == model; });

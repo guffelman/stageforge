@@ -19,6 +19,7 @@ struct Area {
     float width = 1;
     float height = 1;
 
+    bool operator==(const Area&) const = default;
     [[nodiscard]] float aspect() const { return width / height; }
     [[nodiscard]] bool holds(float px, float py) const {
         return px >= x && px < x + width && py >= y && py < y + height;

@@ -7,6 +7,7 @@
 #include <set>
 #include <utility>
 
+#include "scene/air_tables.hpp"
 #include "stagekit/formats/layout.hpp"
 #include "stagekit/utility/angles.hpp"
 
@@ -19,7 +20,6 @@ using Turn = std::array<float, 4>;
 constexpr const char* kPlainWeather = "Clear";
 constexpr float kFlatTurn = 0.99999F;
 constexpr float kStartHalf = 40;
-constexpr float kFarthest = 1e6F;
 constexpr float kDegrees = 180 / std::numbers::pi_v<float>;
 
 float middle(std::vector<float> values) {
@@ -62,12 +62,6 @@ Turn turnOf(const Vec3& degrees) {
             cy * cx * cz + sy * sx * sz};
 }
 
-Turn normalized(const Turn& turn) {
-    const auto& [x, y, z, w] = turn;
-    const float size = std::sqrt(x * x + y * y + z * z + w * w);
-    return size > 0 ? Turn{x / size, y / size, z / size, w / size} : Turn{0, 0, 0, 1};
-}
-
 Vec3 startOf(const stagekit::Place& place) {
     std::set<std::string_view> readable;
     for (const stagekit::PlaceModel& model : place.models) {
@@ -89,7 +83,44 @@ Vec3 startOf(const stagekit::Place& place) {
     return middleOf(shown.empty() ? all : shown);
 }
 
+std::vector<stagekit::Weather> sorted(std::vector<stagekit::Weather> weathers) {
+    std::erase_if(weathers, [](const stagekit::Weather& weather) { return weather.hours.empty(); });
+    for (stagekit::Weather& weather : weathers) {
+        std::ranges::sort(weather.hours, {}, &stagekit::WeatherHour::hour);
+    }
+    if (weathers.empty()) {
+        weathers.push_back({kPlainWeather, {stagekit::WeatherHour{}}});
+    }
+    return weathers;
+}
+
+stagekit::WorldLight sorted(stagekit::WorldLight light) {
+    std::ranges::sort(light.path, {}, &stagekit::SkyLight::hour);
+    if (light.exposure) {
+        std::ranges::sort(light.exposure->curve, {}, &stagekit::ExposurePoint::need);
+    }
+    light.vignette = std::clamp(light.vignette, 0.0F, 1.0F);
+    return light;
+}
+
+Vec3 rounded(const Vec3& at) { return {std::round(at.x), std::round(at.y), std::round(at.z)}; }
+
+stagekit::Bounds around(const Vec3& center) {
+    const Vec3 half = Vec3{1, 1, 1} * (kStartHalf * kUnitsPerMeter);
+    return {center - half, center + half};
+}
+
+std::shared_ptr<const AirTables> airOf(const stagekit::WorldLight& light) {
+    return light.air ? std::make_shared<const AirTables>(*light.air) : nullptr;
+}
+
 }  // namespace
+
+Turn normalized(const Turn& turn) {
+    const auto& [x, y, z, w] = turn;
+    const float size = std::sqrt(x * x + y * y + z * z + w * w);
+    return size > 0 ? Turn{x / size, y / size, z / size, w / size} : Turn{0, 0, 0, 1};
+}
 
 std::optional<PlaceName> PlaceName::read(std::string_view stage) {
     const std::size_t split = stage.find('/');
@@ -100,22 +131,14 @@ std::optional<PlaceName> PlaceName::read(std::string_view stage) {
 }
 
 OpenPlace openPlace(const PlaceName& name, const stagekit::Place& place,
-                    std::vector<stagekit::Weather> weathers) {
+                    std::vector<stagekit::Weather> weathers, stagekit::WorldLight light) {
     const Vec3 start = startOf(place);
     OpenPlace out{.name = name,
-                  .origin = {std::round(start.x), std::round(start.y), std::round(start.z)},
-                  .weathers = std::move(weathers)};
-    std::erase_if(out.weathers,
-                  [](const stagekit::Weather& weather) { return weather.hours.empty(); });
-    for (stagekit::Weather& weather : out.weathers) {
-        std::ranges::sort(weather.hours, {}, &stagekit::WeatherHour::hour);
-    }
-    if (out.weathers.empty()) {
-        out.weathers.push_back({kPlainWeather, {stagekit::WeatherHour{}}});
-    }
-    const Vec3 center = out.inScene(start);
-    const Vec3 half = Vec3{1, 1, 1} * (kStartHalf * kUnitsPerMeter);
-    out.start = {center - half, center + half};
+                  .origin = rounded(start),
+                  .weathers = sorted(std::move(weathers)),
+                  .light = sorted(std::move(light))};
+    out.air = airOf(out.light);
+    out.start = around(out.inScene(start));
     std::map<std::string_view, std::size_t> uses;
     for (const stagekit::PlacedObject& object : place.objects) {
         ++uses[object.model];
@@ -130,6 +153,20 @@ OpenPlace openPlace(const PlaceName& name, const stagekit::Place& place,
                                    model.bounds.high * kUnitsPerMeter};
         }
     }
+    return out;
+}
+
+OpenPlace openWorld(const PlaceName& name, std::shared_ptr<const WorldInfo> world,
+                    const stagekit::Bounds& bounds, std::vector<stagekit::Weather> weathers,
+                    stagekit::WorldLight light) {
+    const Vec3 middle = bounds.center();
+    OpenPlace out{.name = name,
+                  .origin = rounded({middle.x, 0, middle.z}),
+                  .weathers = sorted(std::move(weathers)),
+                  .light = sorted(std::move(light)),
+                  .world = std::move(world)};
+    out.air = airOf(out.light);
+    out.start = around(out.inScene(middle));
     return out;
 }
 
@@ -148,6 +185,8 @@ Object propFrom(const stagekit::PlacedObject& placed, const OpenPlace& open) {
     return out;
 }
 
+ModelName modelOf(const Object& prop) { return {prop.model, prop.prop->variation}; }
+
 Object ownProp(Object prop, std::string whole) {
     stagekit::PlacedObject facts = *prop.prop;
     facts.id.clear();
@@ -158,14 +197,26 @@ Object ownProp(Object prop, std::string whole) {
 
 stagekit::PlacedObject placedFrom(const Object& prop, const OpenPlace& open) {
     stagekit::PlacedObject out = *prop.prop;
-    out.position = open.inGame(prop.position);
-    out.turn = turnOf(prop.placement().degrees);
+    const Vec3 before = open.inScene(out.position);
+    const Vec3 now = open.inGame(prop.position);
+    for (const auto axis : {&Vec3::x, &Vec3::y, &Vec3::z}) {
+        if (prop.position.*axis != before.*axis) {
+            out.position.*axis = now.*axis;
+        }
+    }
+    if (prop.angle != anglesOf(normalized(out.turn))) {
+        out.turn = turnOf(prop.placement().degrees);
+    }
     out.scale = prop.scale;
     return out;
 }
 
+Scene emptyScene(const PlaceName& name) {
+    return {name.text(), {{.room = 0, .original = stagekit::Layout().write()}}};
+}
+
 Scene sceneOf(const OpenPlace& open, const stagekit::Place& place) {
-    Scene out(open.name.text(), {{.room = 0, .original = stagekit::Layout().write()}});
+    Scene out = emptyScene(open.name);
     for (const stagekit::PlacedObject& placed : place.objects) {
         out.add(propFrom(placed, open));
     }

@@ -24,7 +24,7 @@ void MaterialEffects::set(EffectTexts texts) {
     texts_ = std::move(texts);
     const auto isGone = [&](const auto& entry) { return !texts_.contains(entry.first); };
     std::erase_if(tried_, isGone);
-    std::erase_if(effects_, isGone);
+    revision_ += static_cast<unsigned>(std::erase_if(effects_, isGone));
 }
 
 bool MaterialEffects::update() {

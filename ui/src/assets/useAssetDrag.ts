@@ -1,10 +1,15 @@
 import {useState} from "react";
 
-import type {Asset} from "./assets";
+import type {Action} from "./assets";
 import {followPointer} from "../controls/drag";
 import type {Send} from "../state/protocol";
 
 const START = 6;
+
+interface Grabbed {
+  title: string;
+  actions: Pick<Action, "command" | "places">[];
+}
 
 interface Held {
   title: string;
@@ -14,7 +19,7 @@ interface Held {
 
 export function useAssetDrag(send: Send) {
   const [held, setHeld] = useState<Held | null>(null);
-  const grab = ({title, actions}: Asset, event: {clientX: number; clientY: number}) => {
+  const grab = ({title, actions}: Grabbed, event: {clientX: number; clientY: number}) => {
     const command = actions.find(({places}) => places)?.command;
     if (command === undefined) return;
     const {clientX, clientY} = event;

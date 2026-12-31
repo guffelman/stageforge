@@ -5,6 +5,7 @@ import {stageTitle} from "../courage";
 import type {Send} from "../state/protocol";
 import {useLatest} from "../state/store";
 import OtherMods from "./OtherMods";
+import {usePlaceWord} from "../stage/placeWord";
 
 const FIELDS = [
   {key: "name", label: "Name"},
@@ -13,6 +14,7 @@ const FIELDS = [
 ] as const;
 
 export default function ProjectPage({height, send}: {height: number; send: Send}) {
+  const word = usePlaceWord();
   const project = useLatest("project");
   const {id, folder, stages} = project;
   return (
@@ -32,9 +34,9 @@ export default function ProjectPage({height, send}: {height: number; send: Send}
       <div className="project-column">
         <OtherMods send={send} />
         <div className="project-form">
-          <span className="form-title">{`Stages in the mod (${stages.length})`}</span>
+          <span className="form-title">{`${word.Many} in the mod (${stages.length})`}</span>
           <span className="quiet">
-            {stages.length === 0 ? "Every stage you save goes into one mod" : `The mod is called ${id}`}
+            {stages.length === 0 ? `Every ${word.one} you save goes into one mod` : `The mod is called ${id}`}
           </span>
           {stages.length > 0 && (
             <div className="well">

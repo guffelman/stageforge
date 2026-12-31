@@ -2,12 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <set>
 #include <utility>
 
 #include "courage/level/angles.hpp"
 #include "courage/level/layout_patch.hpp"
-#include "scene/building.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 
@@ -16,6 +16,7 @@ namespace {
 
 constexpr float kSizeOnScreen = 0.16F;
 constexpr float kMinSize = 20;
+constexpr float kLayerReach = 60;
 
 }  // namespace
 
@@ -71,8 +72,25 @@ std::vector<Object> Handles::grabbed() const {
     return out;
 }
 
+bool Handles::pickLayer(const Pointer& pointer) {
+    if (!layers_.anyShown()) {
+        return false;
+    }
+    const auto wall = picker_.ground(pointer.ray, {}, Picker::Layer::Everything);
+    const float farthest = wall ? wall->distance + kLayerReach : std::numeric_limits<float>::max();
+    auto hit = layers_.pick(pointer.ray, farthest);
+    layers_.select(hit ? std::optional(std::move(hit->shape)) : std::nullopt);
+    if (hit) {
+        selection_.clear();
+    }
+    return hit.has_value();
+}
+
 void Handles::pick(const Pointer& pointer) {
     gesture_.emplace<BoxSelect>(pointer);
+    if (!pointer.add && pickLayer(pointer)) {
+        return;
+    }
     const auto id = picker_.pick(pointer.ray);
     if (!id) {
         if (!pointer.add) {
@@ -80,7 +98,7 @@ void Handles::pick(const Pointer& pointer) {
         }
         return;
     }
-    const std::vector<ObjectId> parts = partsOf(document_.scene(), *id, picksWhole_);
+    const std::vector<ObjectId> parts = world_.partsOf(*id, picksWhole_);
     if (!pointer.add) {
         selection_.set(parts);
     } else {

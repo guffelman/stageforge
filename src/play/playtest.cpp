@@ -6,7 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
-#include "stagekit/utility/angles.hpp"
+#include "play/play_settings.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 
@@ -15,25 +15,6 @@ namespace stageforge {
 using nlohmann::json;
 namespace fs = std::filesystem;
 namespace {
-
-constexpr std::string_view kSettings = "play.json";
-constexpr float kEyeHeight = 200;
-constexpr float kLookHeight = 130;
-constexpr float kEyeDistance = 400;
-
-stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
-    const stagekit::Vec3 up{0, 1, 0};
-    return {.stage = stage,
-            .room = from.room,
-            .layer = from.layer,
-            .position = from.position,
-            .angle = stagekit::headingOf(from.facing),
-            .camera = {.eye = from.position + up * kEyeHeight - from.facing * kEyeDistance,
-                       .target = from.position + up * kLookHeight},
-            .hour = from.hour,
-            .memory = {},
-            .bits = from.bits};
-}
 
 fs::path defaultProgram(const stagekit::ILauncher& launcher) {
     for (const fs::path& path : launcher.defaultPaths()) {
@@ -57,18 +38,19 @@ const stagekit::IGame* firstOf(const stagekit::Games& games) {
 
 void writeSettings(const fs::path& folder, const json& settings) {
     fs::create_directories(folder);
-    stagekit::replaceText(folder / kSettings, settings.dump(2) + "\n");
+    stagekit::replaceText(folder / kPlaySettings, settings.dump(2) + "\n");
 }
 
 }  // namespace
 
-Playtest::Playtest(stagekit::Games games, PlayPaths paths)
+Playtest::Playtest(stagekit::Games games, PlayPaths paths, std::function<void()> wake)
     : games_(std::move(games)),
       paths_(std::move(paths)),
       project_(paths_.data / "play"),
       chosen_(firstOf(games_)),
       wanted_(chosen_->id()),
-      saves_(paths_.data / "saves.json", paths_.bundledSaves) {
+      saves_(paths_.data / "saves.json", paths_.bundledSaves),
+      running_(std::move(wake)) {
     readSettings();
 }
 
@@ -79,13 +61,17 @@ void Playtest::setProject(const fs::path& folder) {
 }
 
 void Playtest::readSettings() {
-    const fs::path own = project_ / kSettings;
-    const fs::path file = fs::is_regular_file(own) ? own : paths_.data / kSettings;
+    const fs::path own = project_ / kPlaySettings;
+    const fs::path file = fs::is_regular_file(own) ? own : paths_.data / kPlaySettings;
+    const stagekit::IGame* before = chosen_;
     try {
         read(file);
     } catch (const std::exception& error) {
         programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
+    }
+    if (chosen_ != before) {
+        running_.disconnect();
     }
     readGame();
 }
@@ -113,8 +99,13 @@ const stagekit::IGame& Playtest::game(const std::string& id) const {
     return **found;
 }
 
+bool Playtest::hasGame(const std::string& id) const {
+    return std::ranges::find(games_, id, &stagekit::IGame::id) != games_.end();
+}
+
 void Playtest::chooseGame(const std::string& id) {
     chosen_ = &game(id);
+    running_.disconnect();
     wanted_ = id;
     readGame();
     ++revision_;
@@ -174,7 +165,8 @@ void Playtest::setProgram(const fs::path& chosen) {
 }
 
 void Playtest::start(const stagekit::IMod& mod, const std::string& stage, const StartPoint& from,
-                     const fs::path& program) {
+                     const fs::path& program, const fs::path& changedMaps) {
+    changedMaps_ = changedMaps;
     launch(mod, toPlace(stage, from), program);
 }
 
@@ -195,8 +187,10 @@ void Playtest::launch(const stagekit::IMod& mod, stagekit::StartPlace place,
                            .disc = paths_.disc,
                            .home = home(),
                            .gameFiles = gameFiles(),
+                           .projectFiles = changedMaps_,
                            .save = saves_.chosen(),
                            .link = &link_});
+    ++launches_;
 }
 
 void Playtest::move(const std::string& stage, const StartPoint& to) {
@@ -212,10 +206,12 @@ void Playtest::requireConnected(std::string_view what) const {
     }
 }
 
-void Playtest::restart(const stagekit::IMod& mod, const StartPoint& from) {
+void Playtest::restart(const stagekit::IMod& mod, const StartPoint& from,
+                       const fs::path& changedMaps) {
     if (std::exchange(restarting_, true)) {
         return;
     }
+    changedMaps_ = changedMaps;
     stagekit::StartPlace place = toPlace(link_.game().stage, from);
     link_.readMemory([this, mod = std::shared_ptr<const stagekit::IMod>(mod.copy()),
                       place = std::move(place)](bool failed, const std::string& answer) mutable {
@@ -235,7 +231,9 @@ void Playtest::update() {
     const bool isStopped = game_.state() == GameProcess::State::Stopped;
     if (!std::exchange(wasStopped_, isStopped) && isStopped) {
         link_.disconnect();
+        running_.disconnect();
     }
+    updateRunning();
     if (game_.state() == GameProcess::State::Playing) {
         otherMods_.watch(*chosen_);
     }
@@ -246,6 +244,17 @@ void Playtest::update() {
         game_.noteArrival();
     }
     for (const std::string& problem : link_.takeProblems()) {
+        game_.addProblem(problem);
+    }
+}
+
+void Playtest::updateRunning() {
+    const bool isPlaying = game_.state() == GameProcess::State::Playing;
+    if (!std::exchange(wasPlaying_, isPlaying) && isPlaying && chosen_->running() != nullptr) {
+        connect();
+    }
+    running_.update();
+    for (const std::string& problem : running_.takeProblems()) {
         game_.addProblem(problem);
     }
 }
@@ -302,6 +311,12 @@ void Playtest::runCode(const std::string& code) {
     });
 }
 
+void Playtest::note(const std::string& text) {
+    answers_.push_back({.source = stagekit::LogLine::Source::Engine,
+                        .level = stagekit::LogLine::Level::Warning,
+                        .text = text});
+}
+
 std::vector<stagekit::LogLine> Playtest::takeLines() {
     std::vector<stagekit::LogLine> lines = game_.takeLines();
     std::ranges::move(std::exchange(answers_, {}), std::back_inserter(lines));
@@ -309,6 +324,10 @@ std::vector<stagekit::LogLine> Playtest::takeLines() {
 }
 
 void Playtest::connect() {
+    if (const stagekit::IRunningGames* games = chosen_->running()) {
+        running_.connect(*games, program());
+        return;
+    }
     stagekit::required(chosen_->launcher(), *chosen_).installLink(link_, program());
 }
 

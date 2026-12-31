@@ -19,5 +19,5 @@ void main() {
         vec2 inside = fract(at) - 0.5;
         drops += isDrop * smoothstep(0.09, 0.0, abs(inside.x)) * smoothstep(0.42, 0.1, abs(inside.y)) / depth;
     }
-    outColor = vec4(toScreen(above.rgb * 1.6 + 0.4), clamp(drops * 0.28, 0.0, 0.4));
+    outColor = vec4(toneCurve((above.rgb * 1.6 + 0.4) * eye.w), clamp(drops * 0.28, 0.0, 0.4));
 }

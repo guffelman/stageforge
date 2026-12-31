@@ -8,12 +8,24 @@
 #include "scene/level.hpp"
 #include "stagekit/utility/error.hpp"
 #include "utility/overloaded.hpp"
+#include "world/world_info.hpp"
 
 namespace stageforge {
 namespace {
 
 constexpr float kModelYaw = 0.45F;
 constexpr float kModelPitch = -0.12F;
+
+StartPoint inGame(StartPoint start, const OpenPlace& place) {
+    start.position = place.inGame(start.position);
+    if (start.camera) {
+        start.camera->eye = place.inGame(start.camera->eye);
+        start.camera->target = place.inGame(start.camera->target);
+    } else {
+        start.camera = cameraBehind(start.position, start.facing, 1);
+    }
+    return start;
+}
 
 }  // namespace
 
@@ -24,13 +36,17 @@ Editor::Editor(Loader& loader, const ActorModels& actorModels, const stagekit::I
       actorModels_(actorModels),
       document_(loader, game, std::move(projects), std::move(previews), std::move(play)),
       views_(document_.project().root()),
-      view_(document_.scene(), actorModels),
-      picker_(document_.scene(), view_),
+      world_(loader.worlds()),
+      objects_(document_, world_),
+      view_(document_.scene(), actorModels, &world_),
+      picker_(document_.scene(), view_, &objects_),
       painter_(document_.scene(), view_),
       connections_(document_),
       selection_(document_.scene(), actorModels, [this] { finishTool(); }),
       navigator_(document_.scene(), view_, picker_, selection_),
-      handles_(document_, view_, picker_, selection_, navigator_.camera()),
+      desk_(loader.worlds(), objects_, navigator_, selection_),
+      handles_(document_, objects_, view_, picker_, selection_, navigator_.camera(),
+               desk_.layers()),
       tools_(document_, view_, picker_, selection_, navigator_.camera()),
       shelf_(loader, document_, std::move(pieces)),
       pieceTool_(loader, document_, view_, shelf_),
@@ -47,6 +63,20 @@ IPointerTool& Editor::pointerTool() {
         case Mode::Edit: break;
     }
     return handles_;
+}
+
+ShownMarks Editor::shown() {
+    return {.scene = document_.revision(),
+            .view = view_.looks(),
+            .layers = desk_.layers().revision(),
+            .selected = selection_.ids(),
+            .hour = navigator_.hour(),
+            .handles = pointerTool().instances()};
+}
+
+const ChangeList& Editor::changes() {
+    changes_.update(document_);
+    return changes_;
 }
 
 void Editor::setMode(Mode mode) {
@@ -88,6 +118,26 @@ bool Editor::openLast() {
 
 StageView Editor::stageView() const {
     return view_.showsAsset() ? beforeModel_ : navigator_.stageView();
+}
+
+StartPoint Editor::startPoint() const {
+    StartPoint start = navigator_.startPoint(stageView());
+    const auto& place = document_.place();
+    if (place == nullptr) {
+        return start;
+    }
+    const stagekit::CameraView seen = navigator_.seen();
+    start.camera = stagekit::CameraPose{seen.eye, seen.target, seen.fov};
+    if (view_.weather() < place->weathers.size()) {
+        start.weather = place->weathers[view_.weather()].name;
+    }
+    return inGame(std::move(start), *place);
+}
+
+StartPoint Editor::inFrontOf(const Object& object) const {
+    StartPoint start = navigator_.inFrontOf(object, stageView());
+    const auto& place = document_.place();
+    return place != nullptr ? inGame(std::move(start), *place) : start;
 }
 
 void Editor::keepView() {
@@ -137,11 +187,45 @@ void Editor::useGame(const stagekit::IGame& game) {
     document_.useGame(game);
 }
 
+void Editor::setQuality(const QualityStep& step) {
+    lines_ = step.lines;
+    view_.setShadowReach(step.shadowReach);
+    world_.setDetail(
+        {.nearer = step.detail, .mostPixels = step.mostPixels, .firstStep = step.firstStep});
+    loader_.worlds().setFirstStep(step.firstStep);
+}
+
 void Editor::lookAround() {
     if (const auto& place = document_.place()) {
-        const stagekit::Vec3& eye = navigator_.camera().eye();
-        view_.setEye(eye);
-        loader_.worlds().aim(place->inGame(eye), view_.sight());
+        if (world_.isOpen()) {
+            lookAroundWorld();
+        } else {
+            const stagekit::Vec3& eye = navigator_.camera().eye();
+            view_.setEye(eye);
+            loader_.worlds().aim(place->inGame(eye), view_.sight());
+        }
+    }
+}
+
+void Editor::lookAroundWorld() {
+    if (selection_.ids() != held_) {
+        held_ = selection_.ids();
+        if (!held_.empty()) {
+            desk_.layers().select(std::nullopt);
+            desk_.markers().select(std::nullopt);
+        }
+        objects_.release(held_);
+    }
+    const auto look = [&] {
+        const Camera& camera = navigator_.camera();
+        view_.setEye(camera.eye());
+        world_.look(camera.eye(), view_.sight(), camera.forward(), camera.finest(lines_));
+        world_.update();
+    };
+    look();
+    desk_.follow(document_);
+    if (desk_.update()) {
+        look();
     }
 }
 
@@ -216,6 +300,17 @@ void Editor::receive(LoadEvent event) {
             document_.setAdded(built);
             view_.setAdded(*built.added);
         },
+        [&](RegionRead& read) { world_.receive(read.block); },
+        [&](PictureRead& read) { world_.receive(read); },
+        [&](PlantsRead& read) { world_.receive(*read.block); },
+        [](const PlantsDropped&) {},
+        [&](ModelMissing& missing) { world_.miss(missing.model); },
+        [&](ModelDropped& dropped) { view_.removeActor(dropped.model); },
+        [](ErrandDone& done) {
+            if (done.finish) {
+                done.finish();
+            }
+        },
         [&](RoomData& room) { view_.addRoom(std::move(room)); },
         [&](ActorData& actor) { addActor(actor); },
         [&](ClipList& list) { document_.animations().setClipList(list); },
@@ -259,14 +354,22 @@ void Editor::receive(LoadEvent event) {
             shelf_.drawMissing();
         },
         [](LoadFailed&) {},
+        [](LoadNote&) {},
     };
     std::visit(handler, event);
 }
 
 void Editor::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
     selection_.clear();
+    held_.clear();
     pointerTool().reset();
+    desk_.close();
+    world_.close();
     document_.setScene(std::move(scene), place);
+    if (place != nullptr && place->world != nullptr) {
+        world_.open(place, document_.scene(), document_.taken());
+        desk_.open(place);
+    }
     view_.reset();
     view_.setPlace(place, document_.project().firstLight().day);
     document_.loadChanges();
@@ -274,6 +377,10 @@ void Editor::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
         navigator_.goToArrival(*std::exchange(arriving_, std::nullopt));
     } else if (const StageView* view = views_.find(document_.scene().stage())) {
         navigator_.goTo(*view);
+    } else if (world_.isOpen() && !world_.info().spots.empty()) {
+        StageView view = desk_.travel().stopAt(world_.info().spots.front()).view;
+        view.hour = navigator_.hour();
+        navigator_.goTo(view);
     } else if (place != nullptr) {
         navigator_.lookOver(place->start);
     } else {
@@ -296,6 +403,7 @@ void Editor::addActor(const ActorData& actor) {
         return;
     }
     view_.addActor(actor);
+    world_.receive(actor);
     if (const ActorModel* model = actorModels_.byKey(actor.key)) {
         document_.animations().addActor(*model, actor);
     }

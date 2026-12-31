@@ -1,112 +1,93 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "place_light.glsl"
+#include "sky_light.glsl"
 #include "surface.glsl"
+#include "picture_step.glsl"
+#include "shine.glsl"
 
 layout(location = 0) in vec3 world;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec2 uv;
-layout(location = 3) in vec4 color;
+layout(location = 3) centroid in vec4 corner;
 layout(location = 4) in vec4 tint;
-
-struct GridLamp {
-    vec4 place;
-    vec4 color;
-    vec4 direction;
-};
+layout(location = 5) flat in vec4 own;
+layout(location = 6) centroid in vec3 palette;
+layout(location = 8) centroid in vec3 dirtAt;
+layout(location = 9) centroid in vec2 heightAt;
 
 layout(set = 0, binding = 0) uniform texture2D colorPicture;
 layout(set = 0, binding = 1) uniform texture2D glowPicture;
 layout(set = 0, binding = 2) uniform texture2D shadowPicture;
+layout(set = 0, binding = 3) uniform texture2D normalPicture;
+layout(set = 0, binding = 4) uniform texture2D surfacePicture;
+layout(set = 0, binding = 5) uniform texture2D maskPicture;
+layout(set = 0, binding = 7) uniform texture2D dirtPicture;
+layout(set = 0, binding = 8) uniform texture2D heightPicture;
 layout(set = 1, binding = 0) uniform sampler colorWrap;
 layout(set = 1, binding = 1) uniform sampler glowWrap;
 layout(set = 1, binding = 2) uniform sampler shadowWrap;
-layout(std430, set = 2, binding = 0) readonly buffer Lamps { GridLamp lamps[]; };
-layout(std430, set = 2, binding = 1) readonly buffer Cells { uint cells[]; };
-
+layout(set = 1, binding = 3) uniform sampler normalWrap;
+layout(set = 1, binding = 4) uniform sampler surfaceWrap;
+layout(set = 1, binding = 5) uniform sampler maskWrap;
+layout(location = 7) flat in vec2 part;
 layout(location = 0) out vec4 outColor;
 
-const int GRID_SIDE = 64;
+#include "lit_surface.glsl"
+#include "step_blend.glsl"
 
-float lightReaching(vec3 n) {
-    float texel = weather.w;
-    vec3 from = world + n * texel * 2.0;
-    vec3 at = (shadowProjection * vec4(from, 1.0)).xyz;
-    vec2 edge = abs(at.xy);
-    float share = smoothstep(0.85, 1.0, max(edge.x, edge.y));
-    if (share >= 1.0) {
-        return 1.0;
-    }
-    vec2 size = vec2(textureSize(sampler2D(shadowPicture, shadowWrap), 0));
-    vec2 middle = vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5) * size - 0.5;
-    vec2 part = fract(middle);
-    ivec2 first = ivec2(floor(middle));
-    float open = 0.0;
-    for (int y = -1; y <= 2; ++y) {
-        for (int x = -1; x <= 2; ++x) {
-            vec2 weight = clamp(vec2(x == -1 ? 1.0 - part.x : x == 2 ? part.x : 1.0,
-                                     y == -1 ? 1.0 - part.y : y == 2 ? part.y : 1.0), 0.0, 1.0);
-            ivec2 cell = clamp(first + ivec2(x, y), ivec2(0), ivec2(size) - 1);
-            float depth = texelFetch(sampler2D(shadowPicture, shadowWrap), cell, 0).r;
-            open += weight.x * weight.y * (at.z <= depth + 0.0004 ? 1.0 : 0.0);
-        }
-    }
-    return mix(open / 9.0, 1.0, share);
+float edgeShare(float value) { return clamp((value - cut) / max(fwidth(value), 0.0001) + 0.5, 0.0, 1.0); }
+
+vec4 dirtSeen() {
+    ivec2 size = textureSize(sampler2D(dirtPicture, colorWrap), 0);
+    return textureGrad(sampler2D(dirtPicture, colorWrap), kept(dirtAt.xy, size, (marks & DIRT_CLAMPS) != 0u),
+                       dFdx(dirtAt.xy), dFdy(dirtAt.xy));
 }
 
-vec3 lampLight(vec3 n) {
-    ivec2 cell = ivec2(floor((world.xz - grid.xy) / grid.z));
-    if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, ivec2(GRID_SIDE)))) {
-        return vec3(0.0);
+float shownOf(float alpha, float cornerAlpha) {
+    if ((marks & HAS_HEIGHT) == 0u) {
+        return covered(alpha, cornerAlpha);
     }
-    uint header = uint(cell.y * GRID_SIDE + cell.x) * 2u;
-    uint first = cells[header];
-    uint count = cells[header + 1u];
-    vec3 total = vec3(0.0);
-    for (uint index = 0u; index < count; ++index) {
-        GridLamp lamp = lamps[cells[first + index]];
-        vec3 toLamp = lamp.place.xyz - world;
-        float range = length(toLamp);
-        float share = range / max(lamp.place.w, 1.0);
-        if (share >= 1.0) {
-            continue;
-        }
-        toLamp /= max(range, 0.001);
-        float window = 1.0 - share * share * share * share;
-        float meters = range / UNITS_PER_METER;
-        float amount = max(dot(n, toLamp), 0.0) * window * window / (meters * meters + 0.05);
-        amount *= smoothstep(lamp.direction.w, lamp.color.w, -dot(toLamp, lamp.direction.xyz));
-        total += lamp.color.rgb * amount;
-    }
-    return total;
+    ivec2 size = textureSize(sampler2D(heightPicture, colorWrap), 0);
+    vec4 height = textureGrad(sampler2D(heightPicture, colorWrap), kept(heightAt, size, (marks & HEIGHT_CLAMPS) != 0u),
+                              dFdx(heightAt), dFdy(heightAt));
+    float shown = covered(height[(marks >> HEIGHT_CHANNEL_SHIFT) & 3u], cornerAlpha);
+    return (marks & HEIGHT_USES_ALPHA) != 0u ? shown * alpha : shown;
 }
 
 void main() {
-    vec4 surface = texture(sampler2D(colorPicture, colorWrap), uv) * color;
-    if (surface.a < cut) {
+    vec4 color = clamp(corner, 0.0, 1.0);
+    vec4 surface = texture(sampler2D(colorPicture, colorWrap), uv);
+    if (cutsByEdge()) {
+        surface.a = edgeShare(surface.a);
+    }
+    surface = vec4(surface.rgb * color.rgb, shownOf(surface.a, color.a));
+    int samples = stepSamples(part);
+    if (cutsByShare()) {
+        float facing = abs(dot(normalize(normal), normalize(eye.xyz - world)));
+        samples &= leafSamples(leafShare(surface.a, facing, isShrunk(uv, textureSize(sampler2D(colorPicture, colorWrap), 0))), uv);
+    }
+    gl_SampleMask[0] = samples;
+    if ((!cutsByShare() && !cutsByEdge() && surface.a < cut) || samples == 0) {
         discard;
     }
-    vec3 toEye = eye.xyz - world;
-    float range = length(toEye);
-    toEye /= max(range, 0.001);
-    vec3 n = normalize(normal);
-    n = gl_FrontFacing || dot(n, toEye) >= 0.0 ? n : -n;
-    vec3 albedo = pow(surface.rgb, vec3(2.2));
-
-    float wet = weather.y * smoothstep(0.5, 0.95, n.y);
-    albedo *= 1.0 - 0.45 * wet;
-    float facing = max(dot(n, toLight.xyz), 0.0);
-    float open = facing > 0.0 ? lightReaching(n) : 0.0;
-    vec3 around = mix(below.rgb, above.rgb, n.y * 0.5 + 0.5);
-    vec3 lit = albedo * (around + (light.rgb * facing * open + lampLight(n)) / PI);
-    if (wet > 0.0) {
-        float grazing = pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
-        lit = mix(lit, skyLight(reflect(-toEye, n)), wet * (0.04 + 0.7 * grazing));
+    Seen seen = seenFrom(normal);
+    vec3 leaning = texture(sampler2D(normalPicture, normalWrap), uv).xyz;
+    if ((marks & HAS_NORMALS) != 0u) {
+        vec3 bump = bumpOf(leaning.xy);
+        seen.n = bumped(seen.n, world, uv, bump);
     }
-    lit += glow * pow(texture(sampler2D(glowPicture, glowWrap), uv).rgb, vec3(2.2));
-
-    float meters = range / UNITS_PER_METER;
-    float clear = clearThroughFog(eye.y / UNITS_PER_METER, world.y / UNITS_PER_METER, meters);
-    lit = mix(skyLight(vec3(-toEye.x, 0.02, -toEye.z)), lit, clear);
-    outColor = vec4(mix(toScreen(lit), tint.rgb, tint.a), surface.a);
+    if (kind == WATER && seen.n.y > 0.7) {
+        seen.n = rippled();
+    }
+    vec3 albedo = pow(surface.rgb, vec3(2.2));
+    vec4 look = texture(sampler2D(surfacePicture, surfaceWrap), uv);
+    albedo *= mix(vec3(1.0), palette, texture(sampler2D(maskPicture, maskWrap), uv).a);
+    albedo = recolored(albedo, own, look.a);
+    if ((marks & HAS_DIRT) != 0u) {
+        albedo = dirtied(albedo, dirtSeen(), dirtAt.z);
+    }
+    Coat coat = Coat(albedo, faded(surface.a), widened(look.g * rough, leaning), look.b * metal, look.r, (marks & HAS_SURFACE) != 0u);
+    vec3 glowing = glow * pow(texture(sampler2D(glowPicture, glowWrap), uv).rgb, vec3(2.2));
+    outColor = litSurface(seen, coat, glowing, tint);
 }

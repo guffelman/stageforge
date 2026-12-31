@@ -1,5 +1,7 @@
 import type {RawAnswer} from "luauflow/editor";
 
+import type {GameKind, MissionGoal, StageBit} from "../courage";
+
 export interface FileChanges {
   added: string[];
   changed: string[];
@@ -34,7 +36,7 @@ export interface Exit extends Destination {
   fadeSpeed: number;
 }
 
-export type Kind = "spawn" | "exit" | "actor" | "door" | "chest" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp" | "prop";
+export type Kind = "spawn" | "exit" | "actor" | "door" | "area" | "model" | "creature" | "numberedExit" | "light" | "pathPoint" | "lamp" | "prop" | GameKind;
 
 export type ModelUse = "solid" | "shown" | "water" | "barrier" | "creature";
 
@@ -99,6 +101,8 @@ export interface Place {
   stage: string;
   title: string;
   objects: number;
+  inWorld: boolean;
+  group: string;
 }
 
 export interface Building {
@@ -141,8 +145,14 @@ export interface OwnMaterial {
   effect: string;
 }
 
+export interface PlaceAxis {
+  name: string;
+  line: "x" | "y" | "z";
+}
+
 export interface SceneObject extends ListedObject {
   position: Triple;
+  axes: [PlaceAxis, PlaceAxis, PlaceAxis];
   spot: Triple;
   scale: Triple | null;
   scriptValues: Record<string, OptionValue>;
@@ -151,6 +161,9 @@ export interface SceneObject extends ListedObject {
   materials: OwnMaterial[];
   model: string;
   facts: [string, string][];
+  area: string;
+  prop: {id: string; region: string; whole: string; split: boolean} | null;
+  asset: WorldAsset | null;
   isRoom: boolean;
   triggers: boolean;
   sources: number[] | null;
@@ -311,8 +324,6 @@ export interface ModItem {
   use: string;
   used: {action: string; value: OptionValue};
 }
-
-export type MissionGoal = "told" | "item" | "rupees" | "beat" | "stage" | "switch" | "story";
 
 export interface MissionStep {
   text: string;
@@ -600,21 +611,16 @@ export interface Saves {
   chosen: {file: string; name: string; slot: number} | null;
 }
 
+export type WorldPart = "regions" | "lists" | "catalogue" | "layers" | "markers";
 export type GamePart = "mods" | "scripting" | "launcher" | "saves" | "options" | "log" | "worlds";
 
 export interface Play {
   state: "stopped" | "starting" | "playing" | "stopping";
   framework: string;
-  frameworks: {id: string; title: string}[];
+  frameworks: {id: string; title: string; place: {one: string; many: string}}[];
   parts: GamePart[];
   program: string;
   problems: string[];
-}
-
-export interface StageBit {
-  kind: "chest" | "taken" | "switch";
-  number: number;
-  on: boolean;
 }
 
 export interface OtherMod {
@@ -751,6 +757,22 @@ export interface Live {
   canKeep: boolean;
 }
 
+export interface LiveWorld {
+  state: "off" | "connecting" | "connected";
+  here: boolean;
+  camera: CameraMode;
+  steers: boolean;
+  places: boolean;
+  frozen: boolean;
+  pace: number;
+  strangeWeather: string;
+  freezes: boolean;
+  advances: boolean;
+  leftOut: number;
+  waits: number;
+  refusal: string;
+}
+
 export interface Project {
   name: string;
   id: string;
@@ -764,6 +786,28 @@ export interface RecentProject {
   name: string;
   path: string;
   there: boolean;
+  module: string;
+  problem: string;
+}
+
+export interface Module {
+  id: string;
+  plugin: string;
+  title: string;
+  about: string;
+  version: string;
+  state: "ready" | "missing" | "needsConsent" | "needsRestart" | "failed";
+  reason: string;
+}
+
+export type StartStep = "modules" | "projects";
+
+export interface Start {
+  step: StartStep;
+  first: boolean;
+  last: string;
+  projects: RecentProject[];
+  asks: {name: string; path: string; module: string} | null;
 }
 
 export interface Message {
@@ -781,7 +825,353 @@ export interface Shortcut {
   keys: string;
 }
 
+export type Json = string | number | boolean | null | Json[] | {[key: string]: Json};
+
+export interface SpotRow {
+  spot: number;
+  title: string;
+  group: string;
+  place: string;
+}
+
+export interface AssetKindInfo {
+  title: string;
+  icon: string;
+}
+
+export interface WorldAsset {
+  title: string;
+  kind: AssetKindInfo | null;
+  area: string;
+  tags: string[];
+  size: Triple;
+  readable: boolean;
+}
+
+export type PictureState = 0 | 1 | 2 | 3;
+
+export interface AssetRow extends WorldAsset {
+  model: string;
+  picture: string;
+  state: PictureState;
+}
+
+export type FacetName = "kind" | "area" | "tag";
+
+export interface FacetRow {
+  name: string;
+  title: string;
+  icon: string;
+  count: number;
+}
+
+export interface UseRow {
+  use: number;
+  object: string;
+  region: string;
+  position: Triple;
+  place: string;
+  area: string;
+  distance: number;
+}
+
+export interface ChangeRow {
+  type: "change";
+  id: number;
+  told: "added" | "changed" | "removed";
+  lost: boolean;
+  title: string;
+  kind: AssetKindInfo | null;
+  position: Triple;
+}
+
+export interface PlacedRow {
+  region: string;
+  object: string;
+  whole: string;
+  title: string;
+  icon: string;
+}
+
+export type OutlineRow =
+  | {type: "changes"; key: string; title: string; count: number; open: boolean}
+  | ChangeRow
+  | {type: "group"; key: string; title: string; icon: string; count: number; open: boolean}
+  | ({type: "item"; key: string; count: number; distance: number; open: boolean} & PlacedRow)
+  | ({type: "piece"} & PlacedRow);
+
+export interface PieceRow {
+  id: number;
+  title: string;
+  model: string;
+  kind: AssetKindInfo | null;
+  change: ListedObject["change"];
+  building: string;
+}
+
+export interface ShapeRow {
+  layer: number;
+  id: string;
+  title: string;
+  distance: number;
+}
+
+export type AreaRow = {key: string; depth: number; title: string; note: string} & (
+  | {type: "world" | "group"; count: number; open: boolean}
+  | {type: "area"; area: number; count: number; open: boolean; more: boolean; icon?: string; color?: Triple | null}
+  | {type: "spot"; spot: number}
+  | {type: "marker"; marker: number}
+);
+
+export interface Area {
+  title: string;
+  level: number;
+  parent: number | null;
+  x: number;
+  z: number;
+  size: number;
+}
+
+export interface Areas {
+  levels: string[];
+  areas: Area[];
+}
+
+export interface PageRows {
+  areas: AreaRow;
+  spots: SpotRow;
+  assets: AssetRow;
+  facets: FacetRow;
+  uses: UseRow;
+  outline: OutlineRow;
+  changes: ChangeRow;
+  pieces: PieceRow;
+  shapes: ShapeRow;
+  markers: MarkerRow;
+  markersHere: MarkerRow;
+  markerCounts: number;
+}
+
+export interface MarkerKind {
+  title: string;
+  group: string;
+  color: Triple;
+  file: string | null;
+  count: number;
+  on: boolean;
+}
+
+export interface Markers {
+  reading: boolean;
+  problem: string;
+  total: number;
+  kinds: MarkerKind[];
+}
+
+export interface MarkerRow {
+  marker: number;
+  kind: number;
+  title: string;
+  file: string | null;
+  position: Triple;
+}
+
+export type Sides = [west: number, north: number, east: number, south: number];
+
+export interface MarkerGroup extends MarkerRow {
+  count: number;
+  around: Sides;
+}
+
+export interface ViewMarker extends MarkerRow {
+  left: number;
+  top: number;
+}
+
+export interface ViewThing {
+  left: number;
+  top: number;
+}
+
+export interface OpenMarker extends MarkerRow {
+  id: string;
+  place: string;
+}
+
+export interface DetailRow {
+  title: string;
+  value: string;
+  target: "marker" | "model" | "script" | null;
+  targetId: string;
+  certain: boolean;
+}
+
+export interface DetailSection {
+  id: string;
+  title: string;
+  rows: DetailRow[];
+  sections: DetailSection[];
+}
+
+export interface MarkerDetails {
+  details: {reading: boolean; problem: string; sections: DetailSection[]} | null;
+  script: {id: string; reading: boolean; problem: string; title: string; language: string; text: string} | null;
+}
+
+export interface MapSquare {
+  x: number;
+  z: number;
+  size: number;
+}
+
+export interface WorldMap {
+  square: MapSquare | null;
+  lastLevel: number;
+  tile: number;
+  sea: (MapSquare & {file: string}) | null;
+}
+
+export type TileAt = [level: number, x: number, y: number];
+
+export interface MapTile {
+  level: number;
+  x: number;
+  y: number;
+  file: string;
+}
+
+export interface MapTiles {
+  tiles: MapTile[];
+  share: number;
+  waiting: number;
+  failed: number;
+  missing: number;
+  problem: string;
+}
+
+export interface MapShape {
+  id: string;
+  points: [number, number][];
+  closed: boolean;
+}
+
+export interface MapShapes {
+  layers: {layer: number; color: Triple; shapes: MapShape[]; hasMore: boolean}[];
+  isTooWide: boolean;
+}
+
+export interface WorldLayer {
+  layer: number;
+  title: string;
+  icon: string;
+  color: Triple;
+  on: boolean;
+  count: number;
+  reading: boolean;
+  problem: string;
+}
+
+export interface ShapeLink {
+  id: string;
+  layer: number;
+  layerTitle: string;
+  title: string | null;
+}
+
+export interface LayerShape {
+  layer: number;
+  layerTitle: string;
+  icon: string;
+  color: Triple;
+  id: string;
+  title: string;
+  place: string;
+  points: number;
+  length: number;
+  width: number;
+  closed: boolean;
+  facts: [string, string][];
+  links: ShapeLink[];
+  searching: boolean;
+  reach: number;
+  linkProblem: string;
+  linkCount: number;
+}
+
+export interface Uses {
+  model: string;
+  count: number;
+  listed: number;
+  ready: boolean;
+  done: number;
+  total: number;
+  unread: number;
+}
+
+export interface World {
+  open: boolean;
+  objects: number;
+  regions: number;
+  spots: number;
+  layers: number;
+  models: number;
+  added: number;
+  changed: number;
+  removed: number;
+  lost: number;
+  axes: [string, string, string];
+  groups: string[];
+  conditions: {name: string; on: boolean}[];
+  target: string | null;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+export interface ViewQuality {
+  step: string;
+  steps: string[];
+  scale: number;
+  stepScale: number;
+  ownScale: boolean;
+  leastScale: number;
+  mostScale: number;
+  width: number;
+  height: number;
+}
+
+export interface Progress {
+  regions: number;
+  wanted: number;
+  models: number;
+  regionBytes: number;
+  modelBytes: number;
+  full: boolean;
+  squeezed: boolean;
+}
+
 export type Event =
+  | ({type: "world"} & (World | {open: false}))
+  | ({type: "progress"} & Progress)
+  | ({type: "quality"} & ViewQuality)
+  | ({type: "map"} & Partial<WorldMap>)
+  | ({type: "tiles"} & MapTiles)
+  | ({type: "areas"} & Areas)
+  | {type: "area"; area: number | null; row: number | null}
+  | {type: "borders"; borders: [number, number][][][] | null}
+  | ({type: "mapShapes"} & MapShapes)
+  | {type: "outlineRow"; row: number | null; whole: string}
+  | {type: "drawn"; files: string[]}
+  | {type: "layers"; layers: WorldLayer[]}
+  | {type: "shape"; shape: LayerShape | null}
+  | ({type: "markers"} & Markers)
+  | {type: "mapMarkers"; groups: MarkerGroup[]}
+  | {type: "marker"; marker: OpenMarker | null}
+  | ({type: "markerDetails"} & MarkerDetails)
+  | {type: "viewMarkers"; markers: ViewMarker[]}
+  | {type: "viewThings"; things: ViewThing[]}
+  | ({type: "uses"} & Uses)
+  | {type: "eye"; position: Triple | null; place: string; yaw: number}
+  | {type: "page"; list: keyof PageRows; total: number; from: number; rows: PageRows[keyof PageRows][]}
   | {type: "place"; tab: string}
   | {type: "show"; tab: string}
   | {type: "showSaves"}
@@ -789,7 +1179,9 @@ export type Event =
   | {type: "menus"; menus: Menu[]}
   | {type: "shortcuts"; shortcuts: Shortcut[]}
   | ({type: "project"} & Project)
-  | {type: "recent"; projects: RecentProject[] | null; first: boolean}
+  | ({type: "start"; open: true} & Start)
+  | {type: "start"; open: false}
+  | {type: "modules"; modules: Module[]}
   | {type: "stages"; names: string[]; own: string[]; places: Place[]}
   | {type: "props"; props: PropKind[]}
   | {type: "buildings"; buildings: Building[]}
@@ -823,6 +1215,7 @@ export type Event =
   | {type: "arrivals"; stage: string; arrivals: Arrival[]}
   | ({type: "play"} & Play)
   | ({type: "live"} & Live)
+  | ({type: "liveWorld"} & LiveWorld)
   | {type: "player"; status: PlayerStatus | null}
   | {type: "options"; groups: OptionGroup[]}
   | {type: "flags"; flags: GameFlags | null}
@@ -847,7 +1240,7 @@ export type Event =
 
 export type Edit = Partial<Omit<SceneObject, "id" | "kind" | "tag" | "row" | "layer" | "room" | "placed" | "arrival" | "path" | "live">> & {preview?: boolean};
 
-export type SwitchCommand = {type: "openProject" | "createProject" | "copyProject"; path: string; save?: boolean; sure?: boolean};
+export type SwitchCommand = {type: "openProject" | "createProject" | "copyProject"; path: string; module?: string; save?: boolean; sure?: boolean};
 
 export type GameCommand =
   | {type: "playGame" | "stopGame" | "quit"; sure?: boolean; move?: boolean; save?: boolean}
@@ -926,7 +1319,12 @@ export type Command =
   | {type: "setSwitch"; number: number; room: number; on: boolean}
   | {type: "setField"; name: string; value: string}
   | {type: "useSave"; file?: string; slot?: number}
-  | {type: "newProject" | "chooseProject" | "chooseProjectFolder" | "recentProjects" | "saveProjectAs"}
+  | {type: "newProject" | "chooseProject"; module?: string}
+  | {type: "chooseProjectFolder" | "recentProjects" | "saveProjectAs" | "chooseModule" | "showModules" | "lookAgain" | "closeStart"}
+  | {type: "allowPlugin"; plugin: string}
+  | {type: "turnArea"; key: string}
+  | {type: "selectArea"; area: number | null; go?: boolean}
+  | {type: "showBorders"; on: boolean}
   | {type: "showProject" | "leaveOut" | "exportMod"; save?: boolean}
   | ({type: "editProject"} & Partial<Pick<Project, "name" | "author" | "version">>)
   | {type: "tab"; tab: string}
@@ -943,9 +1341,10 @@ export type Command =
   | {type: "setModOption"; folder: string; id: string; value: OptionValue}
   | {type: "resetModOptions"; folder: string}
   | {type: "restartOnChange"; on: boolean}
-  | {type: "liveCamera"; camera: CameraMode}
-  | {type: "freeze"; on: boolean}
-  | {type: "advance"}
+  | {type: "liveCamera" | "worldCamera"; camera: CameraMode}
+  | {type: "placeInWorld" | "leaveGame"}
+  | {type: "freeze" | "freezeWorld"; on: boolean}
+  | {type: "advance" | "advanceWorld"}
   | {type: "profile"; on: boolean}
   | {type: "runTests"; script: string; names: string[]}
   | {type: "runSuite"; file: string; name: string}
@@ -988,8 +1387,30 @@ export type Command =
   | {type: "placeAt"; x: number; y: number; command: Command}
   | {type: "snap" | "solids" | "paths" | "probes" | "missing"; on?: boolean}
   | {type: "sight"; value: number}
+  | {type: "quality"; step: string}
+  | {type: "viewScale"; percent: number | null}
   | {type: "pickWhole"; on: boolean}
   | {type: "addProp"; model: string}
+  | {type: "page"; list: keyof PageRows; query: Json; from: number; count: number}
+  | {type: "closePage"; list: keyof PageRows}
+  | {type: "mapView"; tiles: TileAt[]; onScreen: number; box: [west: number, north: number, east: number, south: number] | null}
+  | {type: "turnLayer"; layer: number; on: boolean}
+  | {type: "selectShape"; layer: number; id: string; go?: boolean}
+  | {type: "dropShape" | "dropMarker" | "stopUses" | "putAllBack"}
+  | {type: "markerView"; box: Sides | null; apart: number}
+  | {type: "turnMarkers"; kinds: number[]; on: boolean}
+  | {type: "selectMarker"; marker: number; go?: boolean}
+  | {type: "goToMarker" | "openMarkerScript"; id: string}
+  | {type: "showUses"; model: string}
+  | {type: "goToObject"; region: string; object: string; model: string; position: Triple}
+  | {type: "turnOutline"; key: string}
+  | {type: "pickRow"; region: string; object: string; whole: boolean; add?: boolean; frame?: boolean}
+  | {type: "pickPiece" | "goToChange"; id: number}
+  | {type: "goToSpot"; spot: number}
+  | {type: "goToPoint"; numbers: Triple}
+  | {type: "goAbove"; x: number; z: number}
+  | {type: "goBack" | "goForward" | "stayHere"}
+  | {type: "condition"; name: string; on: boolean}
   | LeaveCommand
   | {type: "select"; id: number; frame?: boolean; add?: boolean}
   | {type: "add"; name: string}

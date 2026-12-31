@@ -6,6 +6,8 @@ import type {Mode, Send, Tool} from "../state/protocol";
 import {useLatest} from "../state/store";
 import {useOpenPlace} from "./PlacePanel";
 import Rooms from "./Rooms";
+import {usePlaceWord} from "./placeWord";
+import ViewQuality from "./ViewQuality";
 
 const TOOLS: {tool: Tool; title: string; keys: string}[] = [
   {tool: "move", title: "Move", keys: "1"},
@@ -33,6 +35,7 @@ interface ToolButton {
 }
 
 export default function ViewTools({send}: {send: Send}) {
+  const {many} = usePlaceWord();
   const {mode, tool: current, canPick, canShape, solids, paths, missing, sight, whole} = useLatest("state");
   const place = useOpenPlace();
   const {tip, tipProps} = useTip();
@@ -66,7 +69,7 @@ export default function ViewTools({send}: {send: Send}) {
             {canPick &&
               button({
                 icon: "piece",
-                title: "Pick pieces for your own stages",
+                title: `Pick pieces for your own ${many}`,
                 keys: "P",
                 on: mode === "pieces",
                 onClick: turnMode("pieces"),
@@ -76,11 +79,12 @@ export default function ViewTools({send}: {send: Send}) {
         <Rooms send={send} />
         {place !== undefined && (
           <div className="view-group">
-            {button({icon: "stage", title: "Pick whole buildings", on: whole, onClick: () => send({type: "pickWhole", on: true})})}
-            {button({icon: "piece", title: "Pick one piece", on: !whole, onClick: () => send({type: "pickWhole", on: false})})}
+            {button({icon: "house", title: "Pick whole buildings", on: whole, onClick: () => send({type: "pickWhole", on: true})})}
+            {button({icon: "box", title: "Pick one piece", on: !whole, onClick: () => send({type: "pickWhole", on: false})})}
           </div>
         )}
         <div className="grow" />
+        <ViewQuality send={send} />
         {place !== undefined && (
           <div className="view-group sight">
             <span className="quiet">Distance</span>

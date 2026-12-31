@@ -18,7 +18,7 @@ export default function PlacePanel({place}: {place: Place}) {
   const missing = props.filter(({readable}) => !readable).length;
   return (
     <div className="inspector">
-      <Subject icon="stage" color={COLORS.stage} title={place.title} note={`${place.objects} objects`} />
+      <Subject icon="stage" color={COLORS.stage} title={place.title} note={`${place.objects.toLocaleString()} objects`} />
       <Section title="What is in it">
         <Row label="Added by you"><span>{objects.filter(({change}) => change === "added").length}</span></Row>
         <Row label="Changed by you"><span>{objects.filter(({change}) => change === "changed").length}</span></Row>

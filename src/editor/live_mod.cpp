@@ -16,7 +16,9 @@ constexpr auto kSettled = 300ms;
 
 void LiveMod::update() {
     const OtherMods& others = playtest_.otherMods();
-    if (playing() && others.restartsGame() && others.changed() && live_.playerPoint()) {
+    if (playing() && others.restartsGame() && others.changed() && live_.playerPoint() &&
+        restartedAt_ != others.revision()) {
+        restartedAt_ = others.revision();
         restartHere(editor_, playtest_, live_);
         return;
     }

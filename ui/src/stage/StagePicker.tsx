@@ -5,18 +5,14 @@ import Icon, {COLORS} from "../controls/Icon";
 import List from "../controls/List";
 import Popover from "../controls/Popover";
 import Search from "../controls/Search";
-import {stageTitle} from "../courage";
-import type {Send} from "../state/protocol";
+import {stageGroupsOf, stageTitle} from "../courage";
+import type {Place, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
+import AreaTree from "../world/AreaTree";
 import {useOpenPlace} from "./PlacePanel";
+import {usePlaceWord} from "./placeWord";
 
 const LIST_HEIGHT = 380;
-const PLACES = [
-  {title: "Outdoors", start: "F_"},
-  {title: "Dungeons", start: "D_MN"},
-  {title: "Caves", start: "D_SB"},
-  {title: "Interiors", start: "R_"},
-];
 
 type StageRow = {key: string; heading: string} | {key: string; stage: string; title: string; note: string};
 
@@ -31,33 +27,44 @@ function rowsOf(title: string, stages: string[], note = ""): StageRow[] {
   return [{key: `heading ${title}`, heading: title}, ...stages.map((stage) => ({key: `${title} ${stage}`, stage, title: stageTitle(stage), note: note || stage}))];
 }
 
+function placeRows(places: Place[]): StageRow[] {
+  const row = ({stage, title, objects}: Place): StageRow => ({key: stage, stage, title, note: `${objects.toLocaleString()} objects`});
+  return [...Map.groupBy(places, ({group}) => group)].flatMap(([group, own]) => {
+    const heading = group === "" ? [] : [{key: `heading ${group}`, heading: group}];
+    return [...heading, ...own.map(row)];
+  });
+}
+
 export default function StagePicker({send}: {send: Send}) {
   const {stage: current} = useLatest("scene");
   const {own, changed, names} = useStageGroups();
   const {places} = useLatest("stages");
-  const {parts, frameworks, framework} = useLatest("play");
+  const {stages: changedPlaces} = useLatest("project");
+  const {parts} = useLatest("play");
+  const word = usePlaceWord();
   const place = useOpenPlace();
+  const {areas} = useLatest("areas");
+  const {area: here} = useLatest("eye");
   const hasPlaces = parts.includes("worlds");
+  const offered = useMemo(
+    () => places.filter(({stage, inWorld}) => !inWorld || stage === current || changedPlaces.includes(stage)),
+    [places, current, changedPlaces],
+  );
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState("");
   const rows = useMemo(() => {
     const matches = matcher(words);
-    if (hasPlaces) {
-      const shown = places.filter(({title}) => matches(title));
-      const game = frameworks.find(({id}) => id === framework);
-      return [
-        {key: "heading", heading: `Places of ${game?.title}`},
-        ...shown.map(({stage, title, objects}): StageRow => ({key: stage, stage, title, note: `${objects} objects`})),
-      ];
-    }
+    if (hasPlaces) return placeRows(offered.filter(({title, group}) => matches(`${title} ${group}`)));
     const found = (stages: string[]) => stages.filter((stage) => matches(`${stageTitle(stage)} ${stage}`));
     return [
-      ...rowsOf("Your stages", found(own), "yours"),
-      ...rowsOf("Game stages you changed", found(changed), "changed"),
-      ...PLACES.flatMap(({title, start}) => rowsOf(title, found(names.filter((stage) => stage.startsWith(start) && !changed.includes(stage))))),
+      ...rowsOf(`Your ${word.many}`, found(own), "yours"),
+      ...rowsOf(`Game ${word.many} you changed`, found(changed), "changed"),
+      ...stageGroupsOf(found(names.filter((stage) => !changed.includes(stage)))).flatMap(({title, stages}) => rowsOf(title, stages)),
     ];
-  }, [own, changed, names, places, hasPlaces, frameworks, framework, words]);
+  }, [own, changed, names, offered, hasPlaces, word, words]);
   const isOwn = own.includes(current);
+  const hasAreas = areas.length > 0;
+  const [byFile, setByFile] = useState(false);
   const close = () => {
     setOpen(false);
     setWords("");
@@ -66,14 +73,21 @@ export default function StagePicker({send}: {send: Send}) {
     <div className="stage-picker">
       <button className={open ? "tool-text open" : "tool-text"} onClick={() => setOpen(!open)}>
         <Icon name="stage" size={16} color={COLORS.stage} />
-        <span className="stage-name">{current === "" ? "Open a stage" : place?.title ?? stageTitle(current)}</span>
+        <span className="stage-name">{current === "" ? `Open ${word.a}` : hasAreas && here !== "" ? here : place?.title ?? stageTitle(current)}</span>
         {current !== "" && !isOwn && place === undefined && stageTitle(current) !== current && <span className="code">{current}</span>}
         <Icon name="closed" size={9} color={COLORS.quiet} />
       </button>
       {open && (
         <Popover className="menu-items stages" onClose={close}>
-          <Search hint={hasPlaces ? `Search ${places.length} places` : `Search ${own.length + names.length} stages`} value={words} onChange={setWords} />
-          <List items={rows} height={LIST_HEIGHT} keyOf={({key}) => key}>
+          {hasAreas && (
+            <div className="jump-groups">
+              <div className={byFile ? "chip" : "chip on"} onClick={() => setByFile(false)}><span>Areas</span></div>
+              <div className={byFile ? "chip on" : "chip"} onClick={() => setByFile(true)}><span>Map files</span></div>
+            </div>
+          )}
+          {hasAreas && !byFile && <AreaTree height={LIST_HEIGHT} send={send} />}
+          {(!hasAreas || byFile) && <Search hint={`Search ${hasPlaces ? offered.length : own.length + names.length} ${word.many}`} value={words} onChange={setWords} />}
+          {(!hasAreas || byFile) && <List items={rows} height={LIST_HEIGHT} keyOf={({key}) => key}>
             {(row) =>
               "heading" in row ? (
                 <div className="line stage-heading">{row.heading}</div>
@@ -93,7 +107,7 @@ export default function StagePicker({send}: {send: Send}) {
                 </div>
               )
             }
-          </List>
+          </List>}
           {!hasPlaces && (
             <button
               className="action"
@@ -103,7 +117,7 @@ export default function StagePicker({send}: {send: Send}) {
               }}
             >
               <Icon name="add" size={11} />
-              <span>New stage</span>
+              <span>{`New ${word.one}`}</span>
             </button>
           )}
         </Popover>

@@ -4,6 +4,7 @@ import App from "./app/App";
 import "./app/theme.css";
 import "./app/app.css";
 import "./stage/view.css";
+import "./world/world.css";
 import "./controls/controls.css";
 import "./controls/list.css";
 import "./assets/browser.css";

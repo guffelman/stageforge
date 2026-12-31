@@ -69,7 +69,10 @@ json partsOf(const stagekit::IGame& game) {
 json playMessage(const Playtest& playtest) {
     json frameworks = json::array();
     for (const auto& game : playtest.games()) {
-        frameworks.push_back({{"id", game->id()}, {"title", game->title()}});
+        const stagekit::PlaceWord word = game->placeWord();
+        frameworks.push_back({{"id", game->id()},
+                              {"title", game->title()},
+                              {"place", {{"one", word.one}, {"many", word.many}}}});
     }
     return {{"type", "play"},
             {"state", kGameStates[static_cast<std::size_t>(playtest.game().state())]},

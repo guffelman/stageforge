@@ -13,6 +13,7 @@
 
 #include "project/part_editor.hpp"
 #include "project/plugin_sources.hpp"
+#include "project/shaders.hpp"
 #include "stagekit/framework/plugin.hpp"
 #include "stagekit/framework/script_place.hpp"
 #include "stagekit/project/extensions.hpp"
@@ -46,7 +47,7 @@ public:
         outdated_.clear();
         checked_ = {};
     }
-    void useExtensions(stagekit::Extensions extensions) { extensions_ = std::move(extensions); }
+    void useExtensions(stagekit::Extensions extensions);
     void setDefaults(const std::filesystem::path& folder) { defaults_ = folder; }
     void setSources(const std::filesystem::path& file) { sources_ = PluginSources(file); }
     void addDefaults();
@@ -82,9 +83,11 @@ private:
 
     Installed installed_;
     stagekit::Extensions extensions_;
+    std::vector<nlohmann::json> features_;
     std::filesystem::path defaults_;
     PartEditor part_{pluginsPart()};
     PluginSources sources_;
+    mutable ShaderTexts shaderTexts_;
     std::set<std::string> outdated_;
     std::chrono::steady_clock::time_point checked_;
     std::deque<stagekit::PluginNeed> wanted_;

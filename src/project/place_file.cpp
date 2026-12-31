@@ -20,6 +20,9 @@ stagekit::PlacedObject readObject(const json& in) {
     stagekit::PlacedObject out{.id = in.value("id", std::string()),
                                .whole = in.value("whole", std::string()),
                                .model = in.at("model").get<std::string>(),
+                               .variation = in.value("variation", std::string()),
+                               .region = in.value("region", std::string()),
+                               .parent = in.value("parent", std::string()),
                                .position = stagekit::readVec3(in.at("position")),
                                .scale = stagekit::readVec3(in.at("scale")),
                                .nearest = stagekit::checkedNumber<float>(in.at("nearest")),
@@ -46,11 +49,21 @@ json toJson(const stagekit::PlacedObject& object) {
     for (const auto& [name, value] : object.facts) {
         facts.push_back({name, value});
     }
-    return {{"id", object.id},           {"whole", object.whole},
-            {"model", object.model},     {"position", toJson(object.position)},
-            {"turn", object.turn},       {"scale", toJson(object.scale)},
-            {"nearest", object.nearest}, {"farthest", object.farthest},
-            {"facts", std::move(facts)}};
+    json out{{"id", object.id},           {"whole", object.whole},
+             {"model", object.model},     {"position", toJson(object.position)},
+             {"turn", object.turn},       {"scale", toJson(object.scale)},
+             {"nearest", object.nearest}, {"farthest", object.farthest},
+             {"facts", std::move(facts)}};
+    if (!object.variation.empty()) {
+        out["variation"] = object.variation;
+    }
+    if (!object.region.empty()) {
+        out["region"] = object.region;
+    }
+    if (!object.parent.empty()) {
+        out["parent"] = object.parent;
+    }
+    return out;
 }
 
 json toJson(const std::vector<stagekit::PlacedObject>& objects) {
@@ -63,21 +76,26 @@ json toJson(const std::vector<stagekit::PlacedObject>& objects) {
 
 }  // namespace
 
-stagekit::PlaceEdits readPlaceFile(const std::filesystem::path& file) {
+SavedPlace readPlaceFile(const std::filesystem::path& file) {
     try {
         const json in = json::parse(stagekit::readText(file));
-        return {.added = readObjects(in, "added"),
-                .changed = readObjects(in, "changed"),
-                .removed = readObjects(in, "removed")};
+        return {{.added = readObjects(in, "added"),
+                 .changed = readObjects(in, "changed"),
+                 .removed = readObjects(in, "removed")},
+                readObjects(in, "originals")};
     } catch (const json::exception& error) {
         stagekit::fail("{} could not be read: {}", file.string(), error.what());
     }
 }
 
-void writePlaceFile(const std::filesystem::path& file, const stagekit::PlaceEdits& edits) {
-    const json out{{"added", toJson(edits.added)},
-                   {"changed", toJson(edits.changed)},
-                   {"removed", toJson(edits.removed)}};
+void writePlaceFile(const std::filesystem::path& file, const stagekit::PlaceEdits& edits,
+                    const std::vector<stagekit::PlacedObject>& originals) {
+    json out{{"added", toJson(edits.added)},
+             {"changed", toJson(edits.changed)},
+             {"removed", toJson(edits.removed)}};
+    if (!originals.empty()) {
+        out["originals"] = toJson(originals);
+    }
     std::filesystem::create_directories(file.parent_path());
     stagekit::replaceText(file, out.dump(2) + '\n');
 }

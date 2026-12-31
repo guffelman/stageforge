@@ -4,12 +4,27 @@ namespace stageforge {
 
 using nlohmann::json;
 
+namespace {
+
+constexpr std::chrono::milliseconds kSlowly{100};
+
+}  // namespace
+
+void UiFeed::watch(Make make) { follow(std::move(make), {}); }
+
+void UiFeed::watchSlowly(Make make) { follow(std::move(make), kSlowly); }
 std::string UiFeed::toText(const json& event) {
     return event.dump(-1, ' ', false, json::error_handler_t::replace);
 }
 
-void UiFeed::watch(Make make) {
-    topics_.push_back([this, make = std::move(make), sent = std::string()](bool fresh) mutable {
+void UiFeed::follow(Make make, Clock::duration pause) {
+    topics_.push_back([this, make = std::move(make), pause, sent = std::string(),
+                       next = Clock::time_point()](bool fresh) mutable {
+        const Clock::time_point now = Clock::now();
+        if (!fresh && now < next) {
+            return;
+        }
+        next = now + pause;
         if (std::string text = toText(make()); fresh || text != sent) {
             sent = std::move(text);
             push_(sent);

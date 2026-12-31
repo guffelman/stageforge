@@ -43,10 +43,19 @@ void SceneView::reset() {
     setLayer(scene_.firstLayer());
 }
 
+stagekit::Matrix SceneView::enter(std::optional<unsigned> room) {
+    const stagekit::Matrix way = rooms_.enter(room);
+    if (way.cells() != stagekit::Matrix().cells()) {
+        ++looks_;
+    }
+    return way;
+}
+
 void SceneView::addRoom(RoomData room) {
     plants_.setGround(room.room, room.collision.triangles);
     findExitFloors(room.room, room.collision);
     collision_[room.room] = {std::move(room.collision), room.mesh.bounds};
+    ++looks_;
 }
 
 void SceneView::placeRooms() {
@@ -55,14 +64,17 @@ void SceneView::placeRooms() {
         ground[room] = &collision.mesh;
     }
     rooms_.place(scene_, ground);
+    ++looks_;
 }
 
 void SceneView::addActor(const ActorData& actor) {
     models_[actor.key] = {actor.bounds, actor.scale, nullptr, actor.shape};
+    ++looks_;
 }
 
 void SceneView::addModel(const std::shared_ptr<const ModelPreview>& model) {
     models_[model->data.key] = {model->data.bounds, 1, model, nullptr};
+    ++looks_;
 }
 
 void SceneView::setCustomStage(const level::CustomStage& stage, const StagePreview& preview) {
@@ -98,6 +110,7 @@ void SceneView::setLayer(std::optional<unsigned> layer) {
     layer_ = layer;
     light_.reset();
     lighting_ = stageLighting();
+    ++looks_;
 }
 
 void SceneView::setPlace(std::shared_ptr<const OpenPlace> place, const stagekit::Daylight& day) {
@@ -105,6 +118,7 @@ void SceneView::setPlace(std::shared_ptr<const OpenPlace> place, const stagekit:
     day_ = day;
     weather_ = 0;
     lighting_ = stageLighting();
+    ++looks_;
 }
 
 Lighting SceneView::stageLighting() const {
@@ -190,8 +204,29 @@ std::vector<const Object*> SceneView::near(const CameraView& camera) const {
 }
 
 bool SceneView::isInSight(const Object& prop) const {
-    const float distance = stagekit::length(prop.position - eye_) / (kUnitsPerMeter * sight_);
+    const float distance = stagekit::length(prop.position - eye_) / (kUnitsPerMeter * sight());
+    if (hasWorld() && prop.isStockProp()) {
+        return world_->isInReach(prop, distance);
+    }
     return distance >= prop.prop->nearest && distance <= prop.prop->farthest;
+}
+
+const std::vector<stagekit::PlaceLamp>* SceneView::propLamps(const ModelName& model) const {
+    if (hasWorld()) {
+        const ModelTable::Model* known = world_->models().find(keyOf(model));
+        return known != nullptr ? &known->lamps : nullptr;
+    }
+    const auto found = place_->lamps.find(model.id);
+    return found != place_->lamps.end() ? &found->second : nullptr;
+}
+
+const stagekit::Bounds* SceneView::sizeOf(const ModelName& model) const {
+    if (hasWorld()) {
+        const ModelTable::Model* known = world_->models().find(keyOf(model));
+        return known != nullptr && !known->bounds.empty() ? &known->bounds : nullptr;
+    }
+    const auto found = place_->sizes.find(model.id);
+    return found != place_->sizes.end() ? &found->second : nullptr;
 }
 
 std::optional<PlaceLight> SceneView::placeLight(std::span<const Object* const> near,
@@ -199,15 +234,15 @@ std::optional<PlaceLight> SceneView::placeLight(std::span<const Object* const> n
     if (place_ == nullptr) {
         return std::nullopt;
     }
-    PlaceLight out{.day = dayLight(weatherAt(place_->weathers.at(weather_), hour))};
+    PlaceLight out = lightAt(place_->weathers.at(weather_), place_->light, hour, place_->air);
     out.day.fogHeight -= place_->origin.y;
     for (const Object* object : near) {
-        const auto found = place_->lamps.find(object->model);
-        if (!object->isProp() || hidden_.contains(object->id) || found == place_->lamps.end()) {
+        const auto* lamps = object->isProp() ? propLamps(modelOf(*object)) : nullptr;
+        if (hidden_.contains(object->id) || lamps == nullptr) {
             continue;
         }
         const stagekit::Matrix place = object->placement().matrix();
-        for (const stagekit::PlaceLamp& lamp : found->second) {
+        for (const stagekit::PlaceLamp& lamp : *lamps) {
             if (lamp.isLit(hour)) {
                 out.lamps.push_back(standing(lamp, place));
             }
@@ -226,21 +261,21 @@ float SceneView::reachOf(const Object& prop) const {
 bool SceneView::castsIntoView(const Object& prop) const {
     const float reach = reachOf(prop);
     return stagekit::length(prop.position - eye_) - reach <
-           std::min(kShadowSight, reach * kShadowSizes);
+           std::min(shadowSight(shadowReach_), reach * kShadowSizes);
 }
 
 bool SceneView::isInView(const Object& prop, const CameraView& camera) const {
     return camera.sees(prop.position, reachOf(prop));
 }
 
-SceneView::Box SceneView::propBox(const Object& prop) const {
-    const auto found = place_->sizes.find(prop.model);
-    if (found == place_->sizes.end()) {
+SceneView::Box SceneView::boxOf(const ModelName& model) const {
+    const stagekit::Bounds* size = sizeOf(model);
+    if (size == nullptr) {
         return {{}, {kMarkerHalf, kMarkerHalf, kMarkerHalf}};
     }
-    const Vec3 half = found->second.size() * 0.5F;
+    const Vec3 half = size->size() * 0.5F;
     return {
-        found->second.center(),
+        size->center(),
         {std::fmax(half.x, kMinHalf), std::fmax(half.y, kMinHalf), std::fmax(half.z, kMinHalf)}};
 }
 
@@ -268,7 +303,8 @@ std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
 
 std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object) const {
     if (object.isModel() || object.isProp()) {
-        const auto found = models_.find(object.isProp() ? object.model : modelKey(object));
+        const auto found =
+            models_.find(object.isProp() ? keyOf(modelOf(object)) : modelKey(object));
         if (found == models_.end()) {
             return std::nullopt;
         }

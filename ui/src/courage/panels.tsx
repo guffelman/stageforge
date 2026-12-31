@@ -9,6 +9,7 @@ import {ITEMS_TAB} from "./content/modItems";
 import MovesPanel, {MOVES_TAB} from "./content/MovesPanel";
 import PeoplePanel, {PEOPLE_TAB} from "./content/PeoplePanel";
 import {EFFECTS_TAB} from "./effects";
+import {COURAGE as GAME} from "./gameId";
 import CutscenePanel from "./story/CutscenePanel";
 import {CUTSCENES} from "./story/cutscenes";
 import {MISSIONS} from "./story/missions";
@@ -16,8 +17,6 @@ import MissionsPanel from "./story/MissionsPanel";
 import StoryFlags from "./story/StoryFlags";
 import TalkPanel from "./story/TalkPanel";
 import {TALKS} from "./story/talks";
-
-const GAME = "courage-reborn";
 
 function PlayerPanel({height, send}: PanelProps) {
   const {status} = useLatest("player");

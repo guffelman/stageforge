@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "scene/history.hpp"
 #include "scene/level.hpp"
 #include "scene/place.hpp"
+#include "scene/taken_objects.hpp"
 #include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
@@ -34,6 +36,7 @@ public:
     void useGame(const stagekit::IGame& game);
     void addDefaultPlugins();
     void setMod(const stagekit::ModInfo& mod);
+    void setGame(const std::string& id) { project_.setGame(id); }
     void leaveOut();
     void setScene(Scene scene, std::shared_ptr<const OpenPlace> place = nullptr);
     void loadChanges();
@@ -43,6 +46,7 @@ public:
         return builder_.problems();
     }
     stagekit::Mod save();
+    void finishWrites();
     [[nodiscard]] stagekit::Mod draft();
     void remakeStage() { builder_.remake(); }
     [[nodiscard]] bool isStageRemade() const { return builder_.isRemade(); }
@@ -71,6 +75,13 @@ public:
     void remove(const std::vector<const Object*>& objects);
     void edit(const std::vector<Object>& after);
     void putBack(const std::vector<ObjectId>& ids);
+    [[nodiscard]] std::vector<ObjectId> take(const std::vector<stagekit::PlacedObject>& stock);
+    void release(const std::set<ObjectId>& kept);
+    [[nodiscard]] const TakenObjects& taken() const { return taken_; }
+    bool standAt(ObjectId id, const Stand& stand);
+    bool leaveStands(const std::set<ObjectId>& kept = {});
+    [[nodiscard]] std::optional<ObjectId> named(std::string_view name) const;
+    [[nodiscard]] const std::string& addedPrefix() const { return addedPrefix_; }
     void connect(ObjectId target, const std::vector<ObjectId>& sources);
     void preview(const std::vector<Object>& after);
     void finishPreview();
@@ -145,7 +156,11 @@ private:
     void saveStage();
     void savePlace();
     void loadPlace();
+    void loadStock(const std::vector<stagekit::PlacedObject>& stock);
+    [[nodiscard]] bool isWorld() const { return place_ != nullptr && place_->world != nullptr; }
     [[nodiscard]] std::filesystem::path placeFile() const;
+    [[nodiscard]] Object standing(const Object& stock, const stagekit::PlacedObject& at) const;
+    void bringHome(std::vector<Object>& before);
     void buildChanged();
     void replaceScript(const std::filesystem::path& file, const std::string& from,
                        const std::string& to);
@@ -168,6 +183,10 @@ private:
     std::shared_ptr<const OpenPlace> place_;
     CreatureChecks creatureChecks_;
     std::vector<Object> beforePreview_;
+    TakenObjects taken_;
+    std::set<ObjectId> touched_;
+    std::set<ObjectId> stood_;
+    std::string addedPrefix_;
     UndoLog undoLog_;
     bool readable_ = false;
     unsigned revision_ = 0;

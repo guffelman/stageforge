@@ -74,10 +74,17 @@ stratus::PipelineHandle EffectLayer::pipeline(const stagekit::ParticleBlend& ble
                                          .cull = stratus::CullMode::None,
                                          .depthFormat = kDepthFormat,
                                          .depthClip = !device_.supportsDepthClamp(),
-                                         .samples = kSamples};
+                                         .samples = samples_};
         pipeline = {device_, device_.createPipeline(desc), "pipeline"};
     }
     return pipeline.get();
+}
+
+void EffectLayer::setSamples(std::uint32_t samples) {
+    if (samples_ != samples) {
+        samples_ = samples;
+        pipelines_.clear();
+    }
 }
 
 EffectLayer::Picture EffectLayer::makePicture(const stagekit::Texture& texture) const {

@@ -1,6 +1,9 @@
 #include "editor/document.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <format>
 #include <map>
 #include <ranges>
 #include <utility>
@@ -30,6 +33,13 @@ namespace {
 
 constexpr std::string_view kPlaces = "places";
 constexpr std::string_view kMaps = "maps";
+constexpr std::string_view kWorldMap = ".world";
+
+std::string newPrefix() {
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    return std::format("new-{:x}-",
+                       std::chrono::duration_cast<std::chrono::microseconds>(now).count());
+}
 
 void moveSaved(const Object& before, Object& after) {
     if (!after.saved || after.saved != before.saved) {
@@ -128,6 +138,10 @@ void Document::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
     history_ = {};
     builder_.clear();
     beforePreview_.clear();
+    taken_.clear();
+    touched_.clear();
+    stood_.clear();
+    addedPrefix_ = newPrefix();
     readable_ = false;
     animations_.open(folder(), {});
     undoLog_.restart(UndoScope::Stage);
@@ -162,16 +176,20 @@ void Document::loadChanges() {
 }
 
 std::filesystem::path Document::placeFile() const {
-    return stagekit::safePath(project_.root() / kPlaces, place_->name.text() + ".json");
+    const std::string name = isWorld() ? place_->name.game : place_->name.text();
+    return stagekit::safePath(project_.root() / kPlaces, name + ".json");
 }
 
 std::filesystem::path Document::mapFolder() const {
-    return stagekit::safePath(project_.root() / kMaps, place_->name.text());
+    return stagekit::safePath(
+        project_.root() / kMaps,
+        isWorld() ? place_->name.game + std::string(kWorldMap) : place_->name.text());
 }
 
 void Document::loadPlace() {
     if (const std::filesystem::path file = placeFile(); std::filesystem::exists(file)) {
-        const stagekit::PlaceEdits edits = readPlaceFile(file);
+        const SavedPlace edits = readPlaceFile(file);
+        loadStock(edits.originals);
         std::vector<Object> props;
         for (const stagekit::PlacedObject& added : edits.added) {
             props.push_back(propFrom(added, *place_));
@@ -181,6 +199,9 @@ void Document::loadPlace() {
         scene_.replace({}, props);
         const StockEdits stock = readStockEdits(original_, edits, *place_);
         scene_.replace(stock.change.before, stock.change.after);
+        for (const auto& [id, taken] : taken_.objects()) {
+            touched_.insert(taken.object);
+        }
         if (stock.lost > 0) {
             stagekit::fail(
                 "{} of your changes are to objects this game no longer has. {} keeps them, and "
@@ -197,18 +218,127 @@ void Document::savePlace() {
     }
     finishPreview();
     const stagekit::PlaceEdits edits = editsBetween(original_, scene_, *place_);
+    const stagekit::PlaceEdits named = editsBetween(original_, scene_, *place_, addedPrefix_);
+    if (isWorld()) {
+        writePlaceFile(placeFile(), edits, originalsOf(original_, scene_));
+        history_.markSaved();
+        loader_.worlds().writeLater(place_->name, named, mapFolder());
+        return;
+    }
     writePlaceFile(placeFile(), edits);
     history_.markSaved();
-    const std::filesystem::path draft = mapFolder().string() + ".draft";
-    std::filesystem::remove_all(draft);
-    if (!edits.empty()) {
-        std::filesystem::create_directories(draft);
-        loader_.worlds().write(place_->name, edits, draft);
+    loader_.worlds().write(place_->name, named, mapFolder());
+}
+
+void Document::finishWrites() {
+    loader_.worlds().finishWrites();
+    if (const std::string problem = loader_.worlds().writeProblem(); !problem.empty()) {
+        stagekit::fail("the game's files could not be written: {}", problem);
     }
-    std::filesystem::remove_all(mapFolder());
-    if (!edits.empty()) {
-        std::filesystem::rename(draft, mapFolder());
+}
+
+void Document::loadStock(const std::vector<stagekit::PlacedObject>& stock) {
+    if (isWorld()) {
+        (void)take(stock);
     }
+}
+
+std::vector<ObjectId> Document::take(const std::vector<stagekit::PlacedObject>& stock) {
+    std::vector<ObjectId> out;
+    std::vector<Object> fresh;
+    for (const stagekit::PlacedObject& placed : stock) {
+        if (const auto known = taken_.find(placed.id)) {
+            out.push_back(*known);
+            continue;
+        }
+        Object object = propFrom(placed, *place_);
+        object.id = scene_.nextId();
+        taken_.add(object);
+        out.push_back(object.id);
+        fresh.push_back(std::move(object));
+    }
+    original_.replace({}, fresh);
+    scene_.replace({}, fresh);
+    return out;
+}
+
+void Document::release(const std::set<ObjectId>& kept) {
+    std::vector<Object> unused;
+    for (const auto& [id, object] : original_.objects()) {
+        if (!kept.contains(id) && !touched_.contains(id) && !previews(id)) {
+            unused.push_back(object);
+        }
+    }
+    for (const Object& object : unused) {
+        stood_.erase(object.id);
+        taken_.forget(object.prop->id);
+    }
+    original_.replace(unused, {});
+    scene_.replace(unused, {});
+}
+
+Object Document::standing(const Object& stock, const stagekit::PlacedObject& at) const {
+    Object out = propFrom(at, *place_);
+    out.id = stock.id;
+    out.file = stock.file;
+    out.prop = stock.prop;
+    return out;
+}
+
+bool Document::standAt(ObjectId id, const Stand& stand) {
+    const Object* known = original_.find(id);
+    if (!isWorld() || known == nullptr || touched_.contains(id) || previews(id)) {
+        return false;
+    }
+    stagekit::PlacedObject at = *known->prop;
+    at.position = stand.position;
+    at.turn = stand.turn;
+    at.scale = stand.scale;
+    const std::vector<Object> moved{standing(*known, at)};
+    if (moved.front() == *known) {
+        return false;
+    }
+    original_.replace({}, moved);
+    scene_.replace({}, moved);
+    stood_.insert(id);
+    return true;
+}
+
+bool Document::leaveStands(const std::set<ObjectId>& kept) {
+    std::vector<Object> home;
+    for (const ObjectId id : stood_) {
+        if (!kept.contains(id) && !previews(id)) {
+            const Object& stock = *original_.find(id);
+            home.push_back(standing(stock, *stock.prop));
+        }
+    }
+    for (const Object& object : home) {
+        stood_.erase(object.id);
+    }
+    original_.replace({}, home);
+    scene_.replace({}, home);
+    return !home.empty();
+}
+
+void Document::bringHome(std::vector<Object>& before) {
+    for (Object& object : before) {
+        if (stood_.erase(object.id) > 0) {
+            object = standing(object, *object.prop);
+            original_.replace({}, {object});
+            scene_.replace({}, {object});
+        }
+    }
+}
+
+std::optional<ObjectId> Document::named(std::string_view name) const {
+    if (name.starts_with(addedPrefix_) && !addedPrefix_.empty()) {
+        const std::string_view number = name.substr(addedPrefix_.size());
+        ObjectId id = 0;
+        const auto read = std::from_chars(number.data(), number.data() + number.size(), id);
+        return read.ec == std::errc() && scene_.find(id) != nullptr ? std::optional(id)
+                                                                    : std::nullopt;
+    }
+    return taken_.find(name);
 }
 
 void Document::requireOpen() const {
@@ -491,9 +621,18 @@ void Document::moveCast(const std::vector<HomeMove>& moves) {
 }
 
 void Document::apply(Change change) {
+    bringHome(change.before);
     loader_.requestModels(change.after);
     undoLog_.note();
     const std::vector<HomeMove> moves = homeMoves(change);
+    if (isWorld()) {
+        for (const Object& object : change.before) {
+            touched_.insert(object.id);
+        }
+        for (const Object& object : change.after) {
+            touched_.insert(object.id);
+        }
+    }
     if (history_.apply(scene_, std::move(change))) {
         moveCast(moves);
         undoLog_.add({.scope = UndoScope::Stage,

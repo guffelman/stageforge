@@ -6,6 +6,9 @@
 #include <ranges>
 #include <string_view>
 
+#include "scene/hit.hpp"
+#include "stagekit/utility/angles.hpp"
+
 namespace stageforge {
 namespace {
 
@@ -52,6 +55,43 @@ std::vector<ObjectId> partsOf(const Scene& scene, ObjectId id, bool whole) {
     }
     out.push_back(id);
     return out;
+}
+
+const Object* mainOf(std::span<const Object* const> pieces) {
+    if (pieces.empty() || !pieces.front()->isProp() || pieces.front()->prop->whole.empty()) {
+        return nullptr;
+    }
+    const Object* found = nullptr;
+    for (const Object* piece : pieces) {
+        if (!piece->isProp() || piece->prop->whole != pieces.front()->prop->whole) {
+            return nullptr;
+        }
+        if (piece->prop->nearest > 0) {
+            continue;
+        }
+        if (found != nullptr) {
+            return nullptr;
+        }
+        found = piece;
+    }
+    return found;
+}
+
+Object carriedAlong(Object standIn, const Object& before, const Object& after) {
+    const float yaw = before.placement().degrees.y;
+    const Vec3 ratio{after.scale.x / before.scale.x, after.scale.y / before.scale.y,
+                     after.scale.z / before.scale.z};
+    const Vec3 offset = rotateY(standIn.position - before.position, -yaw);
+    standIn.position =
+        after.position + rotateY({offset.x * ratio.x, offset.y * ratio.y, offset.z * ratio.z},
+                                 after.placement().degrees.y);
+    const Vec3 turn = after.placement().degrees - before.placement().degrees;
+    const Vec3 degrees = standIn.placement().degrees + turn;
+    standIn.angle = {stagekit::toAngle(degrees.x), stagekit::toAngle(degrees.y),
+                     stagekit::toAngle(degrees.z)};
+    standIn.scale = {standIn.scale.x * ratio.x, standIn.scale.y * ratio.y,
+                     standIn.scale.z * ratio.z};
+    return standIn;
 }
 
 std::vector<Building> buildingsOf(const Scene& scene, const OpenPlace& open) {

@@ -249,11 +249,15 @@ std::optional<StartPoint> LiveStage::playerPoint() const {
     if (!link_.connected() || !game.player || game.room < 0) {
         return std::nullopt;
     }
-    return StartPoint{.room = static_cast<unsigned>(game.room),
-                      .layer = static_cast<unsigned>(std::max(0, game.layer)),
-                      .position = game.player->position,
-                      .facing = stagekit::facingOf(game.player->angle),
-                      .hour = game.hour};
+    StartPoint out{.room = static_cast<unsigned>(game.room),
+                   .layer = static_cast<unsigned>(std::max(0, game.layer)),
+                   .position = game.player->position,
+                   .facing = stagekit::facingOf(game.player->angle),
+                   .hour = game.hour};
+    if (editor_.document().place() != nullptr) {
+        out.camera = game.camera.value_or(cameraBehind(out.position, out.facing, 1));
+    }
+    return out;
 }
 
 bool LiveStage::matchesGame() const {

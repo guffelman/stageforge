@@ -11,18 +11,22 @@
 #include "editor/pointer_tool.hpp"
 #include "editor/scene_view.hpp"
 #include "editor/selection.hpp"
+#include "editor/world_objects.hpp"
+#include "world/layer_stream.hpp"
 
 namespace stageforge {
 
 class Handles final : public IPointerTool {
 public:
-    Handles(Document& document, const SceneView& view, const Picker& picker, Selection& selection,
-            const Camera& camera)
+    Handles(Document& document, WorldObjects& world, const SceneView& view, const Picker& picker,
+            Selection& selection, const Camera& camera, LayerStream& layers)
         : document_(document),
+          world_(world),
           view_(view),
           picker_(picker),
           selection_(selection),
-          camera_(camera) {}
+          camera_(camera),
+          layers_(layers) {}
 
     void setTool(Tool tool) { tool_ = tool; }
     void setSnapping(bool on) { snapping_ = on; }
@@ -44,15 +48,18 @@ public:
 private:
     [[nodiscard]] std::optional<Gizmo> gizmo() const;
     void pick(const Pointer& pointer);
+    [[nodiscard]] bool pickLayer(const Pointer& pointer);
     [[nodiscard]] std::vector<Object> grabbed() const;
     void preview(std::vector<Object> objects, bool fits);
     void moveObjects(const Drag& drag, const Pointer& pointer);
 
     Document& document_;
+    WorldObjects& world_;
     const SceneView& view_;
     const Picker& picker_;
     Selection& selection_;
     const Camera& camera_;
+    LayerStream& layers_;
     Tool tool_ = Tool::Move;
     bool snapping_ = false;
     bool picksWhole_ = true;

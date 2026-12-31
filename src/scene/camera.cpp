@@ -74,6 +74,8 @@ void Camera::aim(const Vec3& eye, const Vec3& target) {
     place(eye, std::atan2(-ahead.x, -ahead.z), std::asin(std::clamp(ahead.y, -1.0F, 1.0F)));
 }
 
+float Camera::finest(float lines) const { return 2 / (focal() * lines); }
+
 float Camera::focal() const { return 1 / std::tan(lens_ * std::numbers::pi_v<float> / 360); }
 
 void Camera::move(const stagekit::Matrix& by) {

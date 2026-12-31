@@ -7,6 +7,9 @@ import type {PanelProps} from "../controls/panel";
 import {groupOf, GROUPS, objectTitle, roomTitle, stageTitle} from "../courage";
 import type {ListedObject} from "../state/protocol";
 import {useLatest} from "../state/store";
+import WorldChanges from "../world/WorldChanges";
+import {usePlaceWord} from "../stage/placeWord";
+import {useHasRooms} from "../stage/Rooms";
 
 const FOOT = 40;
 const TOLD = {changed: "Changed", added: "Added", removed: "Removed"} as const;
@@ -21,9 +24,11 @@ function rowsOf(told: Told, objects: ListedObject[]): ChangeRow[] {
   ];
 }
 
-export default function ChangesPanel({height, send}: PanelProps) {
+function StageChanges({height, send}: PanelProps) {
   const {stage, objects, removed} = useLatest("scene");
   const {own} = useLatest("stages");
+  const word = usePlaceWord();
+  const hasRooms = useHasRooms();
   const {selected} = useLatest("state");
   const rows = useMemo(
     () => [
@@ -34,7 +39,7 @@ export default function ChangesPanel({height, send}: PanelProps) {
     [objects, removed],
   );
   const ids = rows.flatMap((row) => ("object" in row ? [row.object.id] : []));
-  if (own.includes(stage)) return <Empty icon="stage" text="This stage is all yours. Open one of the game's stages to see what you changed in it" height={height} />;
+  if (own.includes(stage)) return <Empty icon="stage" text={`This ${word.one} is all yours. Open one of the game's ${word.many} to see what you changed in it`} height={height} />;
   if (rows.length === 0) return <Empty icon="check" text={`${stageTitle(stage)} is still as it is in the game`} height={height} />;
   return (
     <div className="column">
@@ -51,7 +56,7 @@ export default function ChangesPanel({height, send}: PanelProps) {
             >
               <Icon name={icon} size={13} color={told === "removed" ? COLORS.faint : color} />
               <span className={told === "removed" ? "line-name quiet" : "line-name"}>{objectTitle(object)}</span>
-              <span className="quiet">{roomTitle(stage, object.room)}</span>
+              {hasRooms && <span className="quiet">{roomTitle(stage, object.room)}</span>}
               <div className="grow" />
               <button
                 className="link"
@@ -73,4 +78,9 @@ export default function ChangesPanel({height, send}: PanelProps) {
       </div>
     </div>
   );
+}
+
+export default function ChangesPanel(props: PanelProps) {
+  const {open: isWorld} = useLatest("world");
+  return isWorld ? <WorldChanges {...props} /> : <StageChanges {...props} />;
 }

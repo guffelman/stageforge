@@ -3,6 +3,7 @@ find_program(STAGEFORGE_GLSLC glslc REQUIRED)
 function(stageforge_add_shaders target)
     set(_out "${CMAKE_CURRENT_BINARY_DIR}/shaders")
     file(MAKE_DIRECTORY "${_out}")
+    file(GLOB _shared CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.glsl")
     foreach(_name IN LISTS ARGN)
         string(REPLACE "." "_" _symbol "${_name}")
         set(_source "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${_name}")
@@ -12,10 +13,7 @@ function(stageforge_add_shaders target)
             COMMAND "${CMAKE_COMMAND}" -DSYMBOL=${_symbol} -DKIND=spv -DDIR=${_out}
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/embed_shader.cmake"
             DEPENDS "${_source}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/draw.glsl"
-                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/light.glsl"
-                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/place_light.glsl"
-                "${CMAKE_CURRENT_SOURCE_DIR}/shaders/surface.glsl"
+                ${_shared}
                 "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/embed_shader.cmake"
             VERBATIM)
         target_sources(${target} PRIVATE "${_out}/${_symbol}.hpp")

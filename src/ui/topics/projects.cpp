@@ -1,6 +1,7 @@
 #include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
+#include "stagekit/plugin/plugin_store.hpp"
 #include "ui/open_file.hpp"
 #include "ui/session.hpp"
 
@@ -32,8 +33,11 @@ json projectMessage(const level::Project& project) {
 json stagesMessage(const Catalogue& catalogue) {
     json places = json::array();
     for (const PlaceEntry& place : catalogue.places()) {
-        places.push_back(
-            {{"stage", place.stage}, {"title", place.title}, {"objects", place.objects}});
+        places.push_back({{"stage", place.stage},
+                          {"title", place.title},
+                          {"objects", place.objects},
+                          {"inWorld", place.isInWorld},
+                          {"group", place.group}});
     }
     return {{"type", "stages"},
             {"names", catalogue.stages()},
@@ -64,19 +68,22 @@ void addLeaving(const UiPorts& ui, Session& session, const std::string& name, Co
 }
 
 void addSwitch(const UiPorts& ui, Playtest& playtest, Session& session, const char* name,
-               void (Session::*go)(const fs::path&)) {
-    addLeaving(ui, session, name, [&, go](const json& in) {
+               Commands::Action go) {
+    addLeaving(ui, session, name, [&, go = std::move(go)](const json& in) {
         if (session.mayStopGame(in)) {
             playtest.stop();
-            (session.*go)(in.at("path").get<std::string>());
+            go(in);
         }
     });
 }
 
 void addPick(const UiPorts& ui, const char* name, const FileChoice& choice, const char* command) {
-    ui.commands.add(name, [&, command](const json&) {
-        ui.picker.pick(choice, [&, command](const fs::path& file) {
-            ui.commands.perform({{"type", command}, {"path", file.string()}});
+    ui.commands.add(name, [&, command](const json& in) {
+        ui.picker.pick(choice, [&, command, in](const fs::path& file) {
+            json out = in;
+            out["type"] = command;
+            out["path"] = file.string();
+            ui.commands.perform(out);
         });
     });
 }
@@ -84,9 +91,15 @@ void addPick(const UiPorts& ui, const char* name, const FileChoice& choice, cons
 }  // namespace
 
 void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session) {
-    addSwitch(ui, playtest, session, "openProject", &Session::openProject);
-    addSwitch(ui, playtest, session, "createProject", &Session::createProject);
-    addSwitch(ui, playtest, session, "copyProject", &Session::copyProject);
+    addSwitch(ui, playtest, session, "openProject", [&](const json& in) {
+        session.openProject(in.at("path").get<std::string>(), in.value("module", ""));
+    });
+    addSwitch(ui, playtest, session, "createProject", [&](const json& in) {
+        session.createProject(in.at("path").get<std::string>(),
+                              in.value("module", playtest.chosenGame().id()));
+    });
+    addSwitch(ui, playtest, session, "copyProject",
+              [&](const json& in) { session.copyProject(in.at("path").get<std::string>()); });
     addPick(ui, "newProject", kNewProject, "createProject");
     addPick(ui, "chooseProject", kProject, "openProject");
     addPick(ui, "chooseProjectFolder", kProjectFolder, "openProject");
@@ -97,7 +110,15 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
             stagekit::required(playtest.chosenGame().mods(), playtest.chosenGame()).modFileType()};
         ui.picker.pick(choice, [&](const fs::path& file) { session.exportMod(file); });
     });
-    ui.commands.add("recentProjects", [&](const json&) { session.showRecent(); });
+    ui.commands.add("recentProjects",
+                    [&](const json&) { session.showStart(Session::StartStep::Projects); });
+    ui.commands.add("chooseModule",
+                    [&](const json&) { session.showStart(Session::StartStep::Modules); });
+    ui.commands.add("allowPlugin", [&](const json& in) {
+        session.allowPlugin(in.at("plugin").get<std::string>());
+    });
+    ui.commands.add("showModules", [&](const json&) { openFolder(stagekit::pluginsFolder()); });
+    ui.commands.add("closeStart", [&](const json&) { session.closeStart(); });
     ui.commands.add("editProject", [&](const json& in) { session.editProject(in); });
     ui.commands.add("showProject",
                     [&](const json&) { openFolder(editor.document().project().root()); });
@@ -105,6 +126,8 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     ui.commands.add("leaveOut", [&](const json&) { session.leaveOut(); });
     ui.commands.add("save", [&](const json&) { session.save(); });
     addLeaving(ui, session, "quit", [&](const json& in) { session.quit(in); });
+    ui.commands.add("lookAgain", [&](const json&) { session.tryAgain(); });
+    ui.feed.watch([&] { return session.modulesRevision(); }, [&] { return session.modules(); });
     ui.feed.watch([&] { return projectMessage(editor.document().project()); });
 }
 

@@ -33,13 +33,13 @@ export default function Dialog({icon, color, title, note, actions, onClose, wide
           )}
         </div>
         {children}
-        <div className="dialog-foot">
+        {actions.length > 0 && <div className="dialog-foot">
           {actions.map((action, index) => (
             <button key={action.title} className={index === 0 ? "action primary" : "action"} onClick={action.onPick}>
               {action.title}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
     </div>
   );

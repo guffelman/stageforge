@@ -26,6 +26,7 @@ RecentProjects::RecentProjects(fs::path file) : file_(std::move(file)) {
         for (const json& path : in.at("recent")) {
             paths_.emplace_back(path.get<std::string>());
         }
+        module_ = in.value("module", "");
     } catch (const std::exception& error) {
         paths_.clear();
         std::cerr << file_.string() << ": " << error.what() << '\n';
@@ -41,11 +42,23 @@ void RecentProjects::note(const fs::path& root, const fs::path& file) {
     std::erase(paths_, root);
     paths_.insert(paths_.begin(), path);
     paths_.resize(std::min(paths_.size(), kMostKept));
+    write();
+}
+
+void RecentProjects::noteModule(const std::string& id) {
+    if (module_ != id) {
+        module_ = id;
+        write();
+    }
+}
+
+void RecentProjects::write() const {
     json recent = json::array();
     for (const fs::path& kept : paths_) {
         recent.push_back(kept.string());
     }
-    stagekit::replaceText(file_, json{{"recent", std::move(recent)}}.dump(2) + "\n");
+    const json out{{"recent", std::move(recent)}, {"module", module_}};
+    stagekit::replaceText(file_, out.dump(2) + "\n");
 }
 
 }  // namespace stageforge

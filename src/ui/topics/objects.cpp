@@ -37,7 +37,9 @@ Object readEdit(Object object, const json& in, const Document& document) {
     }
     if (in.contains("position")) {
         const stagekit::Vec3 position = stagekit::readVec3(in.at("position"));
-        object.position = document.place() ? document.place()->inScene(position) : position;
+        object.position = document.place()
+                              ? document.place()->inScene(document.place()->axes.read(position))
+                              : position;
     }
     if (in.contains("scale")) {
         object.scale = fitScale(object, stagekit::readVec3(in.at("scale")));
@@ -60,6 +62,21 @@ Object readEdit(Object object, const json& in, const Document& document) {
     return object;
 }
 
+std::vector<Object> withStandIns(Object after, const Editor& editor) {
+    std::vector<Object> out{std::move(after)};
+    const std::vector<const Object*> picked = editor.selection().objects();
+    const Object* main = editor.world().isOpen() && picked.size() > 1 ? mainOf(picked) : nullptr;
+    if (main == nullptr || main->id != out.front().id) {
+        return out;
+    }
+    for (const Object* piece : picked) {
+        if (piece != main) {
+            out.push_back(carriedAlong(*piece, *main, out.front()));
+        }
+    }
+    return out;
+}
+
 json actorsMessage(const Editor& editor) {
     json items = json::array();
     for (const ActorEntry& entry : editor.catalogue().actors()) {
@@ -72,6 +89,12 @@ json actorsMessage(const Editor& editor) {
 }
 
 json sceneMessage(const Editor& editor) {
+    if (editor.world().isOpen()) {
+        return {{"type", "scene"},
+                {"stage", editor.scene().stage()},
+                {"objects", json::array()},
+                {"removed", json::array()}};
+    }
     json objects = json::array();
     for (const auto& [id, object] : editor.scene().objects()) {
         const Object* before =
@@ -178,7 +201,7 @@ void addObjects(const UiPorts& ui, Editor& editor) {
         const auto id = in.at("id").get<ObjectId>();
         editor.navigator().reveal(id);
         if (editor.document().place() != nullptr && editor.scene().find(id) != nullptr) {
-            editor.selection().set(partsOf(editor.scene(), id, editor.handles().picksWhole()));
+            editor.selection().set(editor.objects().partsOf(id, editor.handles().picksWhole()));
         }
         if (in.value("frame", false)) {
             editor.navigator().frameSelected();
@@ -187,11 +210,12 @@ void addObjects(const UiPorts& ui, Editor& editor) {
     ui.commands.add("edit", [&](const json& in) {
         const Object* object = editor.scene().find(in.at("id").get<ObjectId>());
         if (object != nullptr) {
-            const Object after = readEdit(*object, in, editor.document());
+            const std::vector<Object> after =
+                withStandIns(readEdit(*object, in, editor.document()), editor);
             if (in.value("preview", false)) {
-                editor.document().preview({after});
+                editor.document().preview(after);
             } else {
-                editor.document().edit({after});
+                editor.document().edit(after);
             }
         }
     });

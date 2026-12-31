@@ -58,6 +58,8 @@ export const triggeredSwitch = (object: Values) => switchIn(triggers, object);
 
 export const unsetOf = ({bits}: Setting) => 2 ** bits - 1;
 
+export const isSet = (setting: Setting, value: number) => value !== unsetOf(setting) || setting.kind === "chest";
+
 const bitsIn = ({shift, bits}: Setting, whole: number) => (whole >>> shift) & (2 ** bits - 1);
 
 function withBits(setting: Setting, whole: number, value: number): number {
