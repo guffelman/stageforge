@@ -181,7 +181,8 @@ bool SceneView::hasPlace(const Object& object) const {
 std::vector<const Object*> SceneView::near(const CameraView& camera) const {
     std::vector<const Object*> out;
     for (const Object& object : std::views::values(scene_.objects())) {
-        if (!object.isProp() || (isInSight(object) && (castsIntoView(object) || isInView(object, camera)))) {
+        if (!object.isProp() ||
+            (isInSight(object) && (castsIntoView(object) || isInView(object, camera)))) {
             out.push_back(&object);
         }
     }
@@ -217,8 +218,8 @@ std::optional<PlaceLight> SceneView::placeLight(std::span<const Object* const> n
 
 float SceneView::reachOf(const Object& prop) const {
     const auto [center, half] = propBox(prop);
-    const float scale = std::max({std::fabs(prop.scale.x), std::fabs(prop.scale.y),
-                                  std::fabs(prop.scale.z)});
+    const float scale =
+        std::max({std::fabs(prop.scale.x), std::fabs(prop.scale.y), std::fabs(prop.scale.z)});
     return (stagekit::length(center) + stagekit::length(half)) * scale;
 }
 

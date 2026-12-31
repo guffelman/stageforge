@@ -46,8 +46,8 @@ private:
     void setPicture(stratus::CommandList& commands, std::uint32_t slot, const Mesh& mesh,
                     const TextureRef& texture) const;
     void drawCaster(stratus::CommandList& commands, const PropDraw& draw) const;
-    static void drawBatch(stratus::CommandList& commands, const PropDraw& draw,
-                          const Batch& batch, std::uint32_t instances);
+    static void drawBatch(stratus::CommandList& commands, const PropDraw& draw, const Batch& batch,
+                          std::uint32_t instances);
 
     stratus::Device& device_;
     Shader surface_;

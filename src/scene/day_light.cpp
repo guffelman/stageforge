@@ -74,9 +74,8 @@ WeatherHour mix(const WeatherHour& a, const WeatherHour& b, float hour, float sh
 Tone sunlight(const WeatherHour& weather, float height) {
     const float air = (0.7F + 0.3F * std::min(weather.haze, 3.0F)) / (height + 0.06F);
     const float amount = kSunLux * weather.light * ramp(height, 0, 0.08F);
-    return tone([&](std::size_t at) {
-        return amount * weather.lightTint[at] * std::exp(-kAir[at] * air);
-    });
+    return tone(
+        [&](std::size_t at) { return amount * weather.lightTint[at] * std::exp(-kAir[at] * air); });
 }
 
 Tone skyTone(const Tone& day, const Tone& night, const Tone& dusk, const WeatherHour& weather,
@@ -127,9 +126,8 @@ DayLight dayLight(const WeatherHour& weather) {
     out.zenith = gray(zenith);
     out.horizon = gray(horizon);
     const float shade = std::clamp(weather.shade, 0.5F, 3.0F);
-    out.above = tone([&](std::size_t at) {
-        return mix(out.zenith[at], out.horizon[at], 0.45F) * shade;
-    });
+    out.above =
+        tone([&](std::size_t at) { return mix(out.zenith[at], out.horizon[at], 0.45F) * shade; });
     out.below = tone([&](std::size_t at) {
         return kGroundShare * (out.light[at] * std::fmax(out.toLight.y, 0.0F) / kPi) +
                0.35F * out.above[at];
@@ -141,9 +139,9 @@ DayLight dayLight(const WeatherHour& weather) {
     out.fogFade = std::fmax(weather.fogFade, 1.0F);
     out.rain = weather.rain;
     out.hour = weather.hour;
-    const float usual = kGroundShare * (brightness(out.light) * out.toLight.y / kPi +
-                                        brightness(out.above)) +
-                        kSkyShare * brightness(out.horizon);
+    const float usual =
+        kGroundShare * (brightness(out.light) * out.toLight.y / kPi + brightness(out.above)) +
+        kSkyShare * brightness(out.horizon);
     out.exposure = kMiddleGray / (usual + kDarkest);
     return out;
 }

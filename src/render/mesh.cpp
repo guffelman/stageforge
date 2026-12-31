@@ -8,10 +8,9 @@ using stratus::BufferUsage;
 
 Mesh::Mesh(Pictures& pictures, const MeshData& data)
     : vertices_(makeBuffer<MeshVertex>(pictures.device(), data.vertices, BufferUsage::Vertex)),
-      triangles_(
-          makeBuffer<std::uint32_t>(pictures.device(), data.triangles, BufferUsage::Index)),
-      keptVertexMaterials_(
-          makeBuffer<VertexMaterial>(pictures.device(), data.vertexMaterials, BufferUsage::Storage)),
+      triangles_(makeBuffer<std::uint32_t>(pictures.device(), data.triangles, BufferUsage::Index)),
+      keptVertexMaterials_(makeBuffer<VertexMaterial>(pictures.device(), data.vertexMaterials,
+                                                      BufferUsage::Storage)),
       keptPixelMaterials_(
           makeBuffer<PixelMaterial>(pictures.device(), data.pixelMaterials, BufferUsage::Storage)),
       vertexMaterialSlice_{keptVertexMaterials_.get()},

@@ -146,8 +146,7 @@ bool CameraView::sees(const Vec3& center, float radius) const {
         const float reach = radius * std::hypot(1.0F, stagekit::length(axis(row)));
         return std::fabs(along(row, center)) <= depth + reach;
     };
-    return isInside(0) && isInside(1) &&
-           radius * stagekit::length(axis(1)) >= depth * kLeastSeen;
+    return isInside(0) && isInside(1) && radius * stagekit::length(axis(1)) >= depth * kLeastSeen;
 }
 
 Ray Camera::ray(float x, float y, float aspect) const {

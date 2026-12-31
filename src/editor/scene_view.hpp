@@ -169,8 +169,7 @@ public:
 
 private:
     void findExitFloors(unsigned room, const stagekit::Collision& collision);
-    [[nodiscard]] std::vector<stagekit::Lamp> lamps(
-        std::span<const Object* const> near) const;
+    [[nodiscard]] std::vector<stagekit::Lamp> lamps(std::span<const Object* const> near) const;
     [[nodiscard]] Lighting stageLighting() const;
     [[nodiscard]] bool isInSight(const Object& prop) const;
     [[nodiscard]] float reachOf(const Object& prop) const;

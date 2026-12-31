@@ -168,24 +168,23 @@ void PlaceLayer::prepare(const Frame& frame, const PlaceLight& light, const Came
     const Vec3 forward = rowOf(camera, 2) * -1.0F;
     isLit_ = day.light[0] + day.light[1] + day.light[2] > 0 && day.toLight.y > 0;
     rains_ = day.rain > 0;
-    const FrameData data{
-        .viewProjection = camera.projection,
-        .shadowProjection = shadowView(day.toLight, camera.eye, forward),
-        .right = packed(rowOf(camera, 0) * (1 / focalOf(camera, 0))),
-        .up = packed(rowOf(camera, 1) * (1 / focalOf(camera, 1))),
-        .forward = packed(forward),
-        .eye = packed(camera.eye, day.exposure),
-        .toSun = packed(day.toSun, seconds),
-        .toLight = packed(day.toLight),
-        .light = packed(day.light),
-        .zenith = packed(day.zenith),
-        .horizon = packed(day.horizon),
-        .above = packed(day.above),
-        .below = packed(day.below),
-        .fog = {day.fog, day.fogHeight, day.fogFade, day.hour},
-        .weather = {day.clouds, day.rain, day.stars,
-                    2 * kShadowReach / static_cast<float>(kShadowSize)},
-        .grid = {grid.corner[0], grid.corner[1], LampGrid::kCell, 0}};
+    const FrameData data{.viewProjection = camera.projection,
+                         .shadowProjection = shadowView(day.toLight, camera.eye, forward),
+                         .right = packed(rowOf(camera, 0) * (1 / focalOf(camera, 0))),
+                         .up = packed(rowOf(camera, 1) * (1 / focalOf(camera, 1))),
+                         .forward = packed(forward),
+                         .eye = packed(camera.eye, day.exposure),
+                         .toSun = packed(day.toSun, seconds),
+                         .toLight = packed(day.toLight),
+                         .light = packed(day.light),
+                         .zenith = packed(day.zenith),
+                         .horizon = packed(day.horizon),
+                         .above = packed(day.above),
+                         .below = packed(day.below),
+                         .fog = {day.fog, day.fogHeight, day.fogFade, day.hour},
+                         .weather = {day.clouds, day.rain, day.stars,
+                                     2 * kShadowReach / static_cast<float>(kShadowSize)},
+                         .grid = {grid.corner[0], grid.corner[1], LampGrid::kCell, 0}};
     stratus::CommandList& commands = *frame.commands;
     frame_ = frameData<FrameData>(commands, {&data, 1}, stratus::BufferUsage::Uniform);
     lamps_ = frameData<GridLamp>(commands, grid.lamps, stratus::BufferUsage::Storage);
@@ -209,8 +208,8 @@ void PlaceLayer::setPicture(stratus::CommandList& commands, std::uint32_t slot, 
     commands.setSampler(slot, repeat_.get());
 }
 
-void PlaceLayer::drawBatch(stratus::CommandList& commands, const PropDraw& draw,
-                           const Batch& batch, std::uint32_t instances) {
+void PlaceLayer::drawBatch(stratus::CommandList& commands, const PropDraw& draw, const Batch& batch,
+                           std::uint32_t instances) {
     const SurfaceData data{batch.glow, batch.cut};
     commands.setConstants(std::as_bytes(std::span(&data, 1)));
     commands.drawIndexed(static_cast<std::uint32_t>(batch.count), instances,

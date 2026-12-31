@@ -49,9 +49,8 @@ LampGrid::LampGrid(std::span<const PlaceLamp> placed, const Vec3& eye)
     std::vector<const PlaceLamp*> nearest;
     std::ranges::transform(placed, std::back_inserter(nearest),
                            [](const PlaceLamp& lamp) { return &lamp; });
-    std::ranges::sort(nearest, {}, [&](const PlaceLamp* lamp) {
-        return stagekit::length(lamp->position - eye);
-    });
+    std::ranges::sort(
+        nearest, {}, [&](const PlaceLamp* lamp) { return stagekit::length(lamp->position - eye); });
     std::vector<std::vector<std::uint32_t>> held(kSide * kSide);
     for (const PlaceLamp* lamp : nearest) {
         const float reach = lamp->reach * kUnitsPerMeter;

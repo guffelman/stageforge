@@ -105,7 +105,8 @@ OpenPlace openPlace(const PlaceName& name, const stagekit::Place& place,
     OpenPlace out{.name = name,
                   .origin = {std::round(start.x), std::round(start.y), std::round(start.z)},
                   .weathers = std::move(weathers)};
-    std::erase_if(out.weathers, [](const stagekit::Weather& weather) { return weather.hours.empty(); });
+    std::erase_if(out.weathers,
+                  [](const stagekit::Weather& weather) { return weather.hours.empty(); });
     for (stagekit::Weather& weather : out.weathers) {
         std::ranges::sort(weather.hours, {}, &stagekit::WeatherHour::hour);
     }

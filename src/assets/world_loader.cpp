@@ -254,8 +254,8 @@ void WorldLoader::load(const stagekit::IWorlds& worlds, const PlaceName& name, u
         if (const std::size_t lost = std::erase_if(place.objects, std::not_fn(hasSpot))) {
             place.problems.push_back(std::format("{} objects have no position", lost));
         }
-        const auto open = std::make_shared<const OpenPlace>(
-            openPlace(name, place, worlds.weathers()));
+        const auto open =
+            std::make_shared<const OpenPlace>(openPlace(name, place, worlds.weathers()));
         for (const stagekit::PlaceModel& model : place.models) {
             if (!model.readable) {
                 missing.insert(model.id);

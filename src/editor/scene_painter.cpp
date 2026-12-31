@@ -263,8 +263,7 @@ void ScenePainter::addMarker(const Object& object, const std::array<float, 4>& t
     }
 }
 
-void ScenePainter::addPaths(std::span<const Object* const> near,
-                            std::vector<Instance>& out) const {
+void ScenePainter::addPaths(std::span<const Object* const> near, std::vector<Instance>& out) const {
     std::map<std::tuple<std::size_t, std::string_view, std::size_t, std::size_t>, const Object*>
         points;
     for (const Object* object : near) {
