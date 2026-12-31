@@ -62,12 +62,13 @@ else()
         src/platform/linux/native_window.cpp
         src/platform/slang_shader_check.cpp)
 endif()
-add_executable(stageforge src/main.cpp ${_app_sources})
+add_executable(stageforge WIN32 src/main.cpp ${_app_sources})
 stageforge_add_shaders(stageforge mesh.vert mesh.frag particle.vert particle.frag place.vert place.frag
     layered.vert layered.frag plant.vert shadow.vert shadow.frag sky.vert sky.frag rain.frag screen.vert bloom_down.frag bloom_up.frag
     meter.frag finish.frag compose.frag water.vert water_deep.frag water.frag)
 stageforge_add_effect_source(stageforge)
 set_target_properties(stageforge PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}>"
     BUILD_RPATH $<IF:$<PLATFORM_ID:Darwin>,@loader_path,$ORIGIN>)
 target_link_libraries(stageforge PRIVATE
     stageforge_core luauflow creact::creact creact::stratus creact::module_browser_layout
@@ -90,6 +91,11 @@ endforeach()
 configure_file("${stagekit_SOURCE_DIR}/games/courage_reborn/data/actor_models.json" "${CMAKE_CURRENT_BINARY_DIR}/data/actor_models.json" COPYONLY)
 configure_file(data/skies.json "${CMAKE_CURRENT_BINARY_DIR}/data/skies.json" COPYONLY)
 configure_file("${stagekit_SOURCE_DIR}/games/courage_reborn/data/pieces.json" "${CMAKE_CURRENT_BINARY_DIR}/data/pieces.json" COPYONLY)
+file(REMOVE_RECURSE
+    "${CMAKE_CURRENT_BINARY_DIR}/plugins/moviekit"
+    "${CMAKE_CURRENT_BINARY_DIR}/plugins/foliage"
+    "${CMAKE_CURRENT_BINARY_DIR}/features"
+    "${CMAKE_CURRENT_BINARY_DIR}/data/saves/courage-reborn")
 file(COPY "${moviekit_SOURCE_DIR}/" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/plugins/moviekit"
      PATTERN ".git" EXCLUDE)
 file(COPY "${foliage_SOURCE_DIR}/plugin.json" "${foliage_SOURCE_DIR}/scripts"
@@ -103,6 +109,7 @@ if(EXISTS "${STAGEFORGE_SAVE_DATABASE}/CourageReborn")
          FILES_MATCHING PATTERN "*.gci")
 endif()
 include(cmake/creact/interface.cmake)
+include(cmake/packaging/package.cmake)
 
 target_compile_options(stageforge_core PUBLIC $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 foreach(_target stageforge_core stageforge)

@@ -1,0 +1,35 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25 },
+  "configurePresets": [
+    {
+      "name": "release",
+      "displayName": "Package for a release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FETCHCONTENT_TRY_FIND_PACKAGE_MODE": "NEVER",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "26.0",
+        "STAGEKIT_CACHE": { "type": "STRING", "value": ".cache" },
+        "STAGEKIT_FEATURES": { "type": "STRING", "value": "features" }
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "release", "targets": ["stageforge"] }
+  ],
+  "packagePresets": [
+    { "name": "release", "configurePreset": "release" }
+  ],
+  "workflowPresets": [
+    {
+      "name": "release",
+      "steps": [
+        { "type": "configure", "name": "release" },
+        { "type": "build", "name": "release" },
+        { "type": "package", "name": "release" }
+      ]
+    }
+  ]
+}
