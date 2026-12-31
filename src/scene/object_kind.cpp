@@ -9,12 +9,13 @@
 namespace stageforge {
 namespace {
 
-constexpr std::array<std::pair<std::string_view, ObjectKind>, 12> kLists{{
+constexpr std::array<std::pair<std::string_view, ObjectKind>, 13> kLists{{
     {level::kSpawnList, ObjectKind::Spawn},
     {level::kModelList, ObjectKind::Model},
     {level::kExitList, ObjectKind::NumberedExit},
     {level::kLightList, ObjectKind::Light},
     {level::kLampList, ObjectKind::Lamp},
+    {level::kPropList, ObjectKind::Prop},
     {level::kRoomPointList, ObjectKind::PathPoint},
     {level::kStagePointList, ObjectKind::PathPoint},
     {"TRE", ObjectKind::Chest},

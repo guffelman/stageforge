@@ -27,6 +27,7 @@ public:
     Animations(Loader& loader, Play play) : loader_(loader), play_(std::move(play)) {}
 
     void open(std::filesystem::path folder, Swaps swaps);
+    void makeAgain();
 
     void addActor(const ActorModel& model, const ActorData& data);
     void setClipList(const ClipList& list);
@@ -46,6 +47,7 @@ public:
 
     [[nodiscard]] const Actor* find(const std::string& key) const;
     [[nodiscard]] std::vector<std::string> motions(const GameFile& clip) const;
+    [[nodiscard]] stagekit::Playback playback(const ClipInfo& clip) const;
     [[nodiscard]] const Swaps& swaps() const { return swaps_; }
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files() const;
     [[nodiscard]] unsigned revision() const { return revision_; }

@@ -16,6 +16,7 @@ constexpr std::string_view kUsage =
     "usage: stageforge [DISC] [PROJECT] [--stage NAME | --new] [--projects PROJECT] [--shot "
     "FILE.png] "
     "[--select ACTOR] [--tool move|turn|scale] [--layer NUMBER] [--hour HOUR] [--seconds TIME] "
+    "[--quality low|medium|high|extreme] [--scale PERCENT] "
     "[--hover X,Y] [--eye X,Y,Z,YAW,PITCH] [--solids] [--export] [--play] [--game PROGRAM] [--data "
     "FOLDER]\n";
 
@@ -67,6 +68,9 @@ const std::map<std::string_view, Reader> kReaders{
     {"--layer", [](Options& out, const std::string& text) { out.layer = readLayer(text); }},
     {"--hour", [](Options& out, const std::string& text) { out.hour = readHour(text); }},
     {"--seconds", [](Options& out, const std::string& text) { out.seconds = std::stof(text); }},
+    {"--quality", [](Options& out, const std::string& text) { out.quality = readQuality(text); }},
+    {"--scale",
+     [](Options& out, const std::string& text) { out.scale = readScale(std::stoi(text)); }},
     {"--hover",
      [](Options& out, const std::string& text) { out.hover = numbers<2>("--hover", text); }},
     {"--eye", [](Options& out, const std::string& text) { out.eye = numbers<5>("--eye", text); }},

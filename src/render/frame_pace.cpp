@@ -8,6 +8,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -24,7 +25,8 @@ unsigned displayRate(SDL_Window* window) {
 FramePace::FramePace(SDL_Window* window, std::filesystem::path file)
     : window_(window), file_(std::move(file)) {
     if (std::filesystem::exists(file_)) {
-        const json in = json::parse(stagekit::readText(file_), nullptr, false);
+        const json in =
+            stagekit::parseJson(stagekit::readText(file_), stagekit::DamagedJson::IsDiscarded);
         const auto kept = in.is_object() ? in.value("frameRate", kDisplayRate) : kDisplayRate;
         rate_ = std::ranges::find(kFrameRates, kept) != kFrameRates.end() ? kept : kDisplayRate;
     }

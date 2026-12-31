@@ -1,0 +1,298 @@
+.jump {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.menu-items.jump-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  top: 34px;
+  width: 380px;
+  padding: 8px;
+}
+
+.jump-list .action {
+  align-self: flex-start;
+}
+
+.jump-line {
+  padding-left: 6px;
+}
+
+.jump-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jump-here {
+  padding: 2px 4px;
+}
+
+.map {
+  position: relative;
+  overflow: hidden;
+}
+
+.map-ground {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  background: #10171f;
+  cursor: crosshair;
+}
+
+.map-tile,
+.map-pictures,
+.map-shapes,
+.map-eye {
+  position: absolute;
+  pointer-events: none;
+}
+
+.map-shapes {
+  left: 0;
+  top: 0;
+}
+
+.map-tools {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: var(--float);
+  border: 1px solid var(--divide);
+  border-radius: 6px;
+}
+
+.map-foot {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  font-size: var(--small);
+  background: var(--float);
+  border-radius: var(--corner);
+  pointer-events: none;
+}
+
+.map-problem {
+  pointer-events: auto;
+}
+
+.facets-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+
+.facet {
+  padding-left: 10px;
+}
+
+.world-assets-head,
+.world-tree-head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 12px;
+}
+
+.world-tree-head {
+  padding: 0 8px;
+}
+
+.world-tree-head .search {
+  flex: 1;
+}
+
+.world-line {
+  padding-left: 4px;
+}
+
+.asset-picture.world-asset-picture {
+  height: 130px;
+  object-fit: contain;
+  background: var(--field);
+}
+
+.asset-actions .row-label {
+  width: 70px;
+}
+
+.line.layer-row {
+  height: 30px;
+  padding-left: 12px;
+}
+
+.line.layer-line {
+  padding-left: 14px;
+}
+
+.line.layer-heading {
+  padding-left: 12px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.layer-note {
+  padding-top: 12px;
+}
+
+.marker-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background: #12161c;
+  border: 2px solid #ffffff;
+}
+
+.map-marker,
+.map-marker-name {
+  position: absolute;
+  pointer-events: none;
+}
+
+.map-marker-count {
+  position: absolute;
+  left: 17px;
+  top: -6px;
+  padding: 0 4px;
+  color: #12161c;
+  font-size: 10px;
+  background: #ffffff;
+  border-radius: 7px;
+}
+
+.map-marker-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 8px;
+  font-size: var(--small);
+  background: var(--float);
+  border-radius: var(--corner);
+}
+
+.markers-here-box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--float);
+  border: 1px solid var(--divide);
+  border-radius: 6px;
+}
+
+.line.marker-line,
+.line.marker-kind,
+.line.marker-group {
+  height: 26px;
+  padding-left: 10px;
+}
+
+.line.marker-kind {
+  padding-left: 24px;
+}
+
+.marker-line-kind {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+.detail.leads:hover {
+  background: var(--raised);
+}
+
+.detail-title {
+  width: 40%;
+  flex-shrink: 0;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+
+.detail-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-unsure {
+  color: #d8a13a;
+  font-size: var(--small);
+}
+
+.view-marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.view-marker-name {
+  padding: 3px 7px;
+  font-size: var(--small);
+  background: var(--float);
+  border-radius: 4px;
+}
+
+.view-thing {
+  position: absolute;
+  padding: 2px 6px;
+  font-size: var(--small);
+  color: var(--quiet);
+  background: var(--float);
+  border-radius: 4px;
+}
+
+.map-area {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  color: var(--strong);
+  font-size: var(--small);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+.map-area.level-0 {
+  font-size: var(--title);
+  font-weight: 600;
+}
+
+.map-area.level-1 {
+  font-size: var(--body);
+  font-weight: 600;
+}
+
+.map-area.on {
+  font-weight: 600;
+  text-decoration: underline;
+}

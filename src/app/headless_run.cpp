@@ -26,7 +26,7 @@ int HeadlessRun::run() {
         return play();
     }
     shoot();
-    return 0;
+    return window_.failed() ? 1 : 0;
 }
 
 void HeadlessRun::applyOptions() {
@@ -99,6 +99,10 @@ void HeadlessRun::shoot() {
             window_.handle(moved);
         }
         SDL_Delay(kFramePause);
+    }
+    while (!window_.isStill()) {
+        window_.update();
+        window_.present();
     }
     window_.graphics().picture().savePng(options_.shot);
 }

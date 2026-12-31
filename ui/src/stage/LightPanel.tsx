@@ -8,8 +8,10 @@ import Slider from "../controls/Slider";
 import Subject from "../controls/Subject";
 import {DAY_PARTS, fogUntil, MUSIC_PLACES, SKIES, stageTitle} from "../courage";
 import type {DayPart, Send, StageLight} from "../state/protocol";
+import {useLatest} from "../state/store";
 import BakeSettings from "./BakeSettings";
 import ScreenSection from "./ScreenSection";
+import {usePlaceWord} from "./placeWord";
 
 interface Props {
   light: StageLight;
@@ -45,6 +47,9 @@ const toShare = (fogEnd: number) =>
 const toFogEnd = (share: number) => NEAREST_FOG * (FARTHEST_FOG / NEAREST_FOG) ** share;
 
 export default function LightPanel({light, dayPart, stages, send, onChange}: Props) {
+  const word = usePlaceWord();
+  const {cameras} = useLatest("cameras");
+  const camera = cameras.find(({name}) => name === light.camera);
   const part = light.parts[dayPart];
   const change = (next: Partial<DayPart>, preview: boolean) =>
     onChange({...light, parts: light.parts.map((one, at) => (at === dayPart ? {...one, ...next} : one))}, preview);
@@ -70,7 +75,7 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
         </div>
         {stages.length > 0 && (
           <Picker
-            value={light.sky === "" ? "The sky of a stage in the game" : stageTitle(light.sky)}
+            value={light.sky === "" ? `The sky of ${word.a} in the game` : stageTitle(light.sky)}
             chosen={light.sky}
             options={stages.map((stage) => ({key: stage, title: stageTitle(stage), note: stage}))}
             onPick={(stage) => send({type: "takeSky", stage})}
@@ -84,7 +89,17 @@ export default function LightPanel({light, dayPart, stages, send, onChange}: Pro
           options={MUSIC}
           onPick={(music) => onChange({...light, music}, false)}
         />
-        <span className="quiet">Music and nature sounds of a place in the game</span>
+        <span className="quiet">{`Music and nature sounds of ${word.a} in the game`}</span>
+      </Section>
+      <Section title="Camera">
+        <Picker
+          value={camera?.title ?? light.camera}
+          chosen={light.camera}
+          options={cameras.map(({name, title, use}) => ({key: name, title, note: use}))}
+          onPick={(name) => onChange({...light, camera: name}, false)}
+        />
+        <span className="quiet">{camera?.use}</span>
+        <span className="quiet">Place a Camera Area to change it in one spot</span>
       </Section>
       <Section title="Time of day">
         <Segments

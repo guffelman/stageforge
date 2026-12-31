@@ -4,7 +4,7 @@
 #include <format>
 #include <string_view>
 
-#include "editor/asset_copy.hpp"
+#include "assets/asset_copy.hpp"
 #include "project/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
@@ -32,6 +32,7 @@ std::string safeName(std::string name) {
 void ModelEditor::setProject(const fs::path& root, ModelEdits edits) {
     root_ = root;
     built_.clear();
+    loader_.setEdits(root_, {}, ++request_);
     edits_ = std::move(edits);
     saved_ = edits_;
     close();
@@ -50,7 +51,7 @@ void ModelEditor::send() {
     for (const auto& [model, edit] : edits_) {
         watched_[model] = fileTimes(root_, edit);
     }
-    loader_.setEdits(root_, edits_);
+    loader_.setEdits(root_, edits_, ++request_);
     ++revision_;
 }
 
@@ -217,15 +218,21 @@ void ModelEditor::restoreMaterial(const std::string& name) {
     change(opened(), [&](ModelEdit& edit) { edit.materials.erase(name); });
 }
 
+void ModelEditor::setPaint(SharedPaint paint) {
+    change(opened(), [&](ModelEdit& edit) { edit.paint = std::move(paint); });
+}
+
 bool ModelEditor::ready() const {
-    return std::ranges::all_of(edits_,
-                               [&](const auto& entry) { return built_.contains(entry.first); });
+    return edits_.empty() ||
+           (made_ == request_ && std::ranges::all_of(edits_, [&](const auto& entry) {
+                return built_.contains(entry.first);
+            }));
 }
 
 void ModelEditor::requireBuilt() const {
     for (const auto& [model, edit] : edits_) {
         const auto found = built_.find(model);
-        if (found == built_.end() || !found->second) {
+        if (made_ != request_ || found == built_.end() || !found->second) {
             loader_.failUnbuilt("model " + stemOf(model));
         }
     }

@@ -22,6 +22,7 @@ public:
     void close();
     void show(ModelOpened& opened);
     void setBuilt(EditedFile& edited);
+    void noteMade(const EditsMade& made) { made_ = made.request; }
     void useSource(const SourceMade& made);
 
     [[nodiscard]] std::optional<std::filesystem::path> edit();
@@ -33,7 +34,9 @@ public:
     void setEdits(ModelEdits edits);
     void restorePicture(const std::string& name);
     void restoreMaterial(const std::string& name);
+    void setPaint(SharedPaint paint);
 
+    [[nodiscard]] const std::filesystem::path& root() const { return root_; }
     [[nodiscard]] bool isOpen() const { return open_; }
     [[nodiscard]] const ModelDetails* details() const { return details_ ? &*details_ : nullptr; }
     [[nodiscard]] const ModelEdit& current() const;
@@ -60,6 +63,8 @@ private:
     std::optional<ModelDetails> details_;
     bool open_ = false;
     unsigned revision_ = 0;
+    unsigned request_ = 0;
+    unsigned made_ = 0;
 };
 
 }  // namespace stageforge

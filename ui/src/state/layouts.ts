@@ -1,9 +1,10 @@
 import {useSyncExternalStore} from "react";
 
-import {type Area, AREAS, type Arrangement, DRAWER, homeOf, type Layout, type Side, standardLayout, type WorkspaceKey} from "./workspaces";
+import {allPanels, type Area, AREAS, type Arrangement, DRAWER, homeOf, type Layout, type Side, standardLayout, type WorkspaceKey} from "./workspaces";
 
 export const STANDARD = "Standard";
 const STORED = "stageforge.layouts";
+const CAME_LATER = ["map", "catalogue", "layers", "markers"];
 
 interface Kept {
   workspace: WorkspaceKey;
@@ -11,6 +12,7 @@ interface Kept {
   layout: Layout;
   saved: Record<string, Layout>;
   drafts: Record<string, Layout>;
+  known: string[];
 }
 
 interface State extends Kept {
@@ -19,10 +21,27 @@ interface State extends Kept {
   finding: boolean;
 }
 
+const areaOf = ({areas}: Arrangement, panel: string) => AREAS.find((area) => areas[area].includes(panel));
+
+function withNew(layout: Layout, known: ReadonlySet<string>): Layout {
+  const out = JSON.parse(JSON.stringify(layout)) as Layout;
+  for (const [key, {areas}] of Object.entries(standardLayout()) as [WorkspaceKey, Arrangement][]) {
+    for (const area of AREAS) {
+      areas[area].forEach((panel, at) => {
+        if (!known.has(panel) && areaOf(out[key], panel) === undefined) out[key].areas[area].splice(at, 0, panel);
+      });
+    }
+  }
+  return out;
+}
+
 function readKept(): Kept {
   const text = localStorage.getItem(STORED);
-  if (text !== null) return JSON.parse(text) as Kept;
-  return {workspace: "mod", name: STANDARD, layout: standardLayout(), saved: {}, drafts: {}};
+  if (text === null) return {workspace: "mod", name: STANDARD, layout: standardLayout(), saved: {}, drafts: {}, known: allPanels};
+  const kept = JSON.parse(text) as Omit<Kept, "known"> & Partial<Kept>;
+  const known = new Set(kept.known ?? allPanels.filter((panel) => !CAME_LATER.includes(panel)));
+  const all = (layouts: Record<string, Layout>) => Object.fromEntries(Object.entries(layouts).map(([name, layout]) => [name, withNew(layout, known)]));
+  return {...kept, layout: withNew(kept.layout, known), saved: all(kept.saved), drafts: all(kept.drafts), known: allPanels};
 }
 
 let state: State = {...readKept(), visits: {}, drawer: null, finding: false};
@@ -37,15 +56,14 @@ function subscribe(listener: () => void) {
 
 function change(next: Partial<State>) {
   state = {...state, ...next};
-  const {workspace, name, layout, saved, drafts} = state;
-  localStorage.setItem(STORED, JSON.stringify({workspace, name, layout, saved, drafts}));
+  const {workspace, name, layout, saved, drafts, known} = state;
+  localStorage.setItem(STORED, JSON.stringify({workspace, name, layout, saved, drafts, known}));
   for (const listener of listeners) listener();
 }
 
 export const useLayouts = () => useSyncExternalStore(subscribe, () => state);
 
 const savedLayout = (name: string) => state.saved[name] ?? standardLayout();
-const areaOf = ({areas}: Arrangement, panel: string) => AREAS.find((area) => areas[area].includes(panel));
 
 function arrange(workspace: WorkspaceKey, next: Partial<Arrangement>) {
   change({layout: {...state.layout, [workspace]: {...state.layout[workspace], ...next}}});

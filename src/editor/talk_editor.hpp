@@ -21,6 +21,7 @@ public:
     void setLines(std::vector<stagekit::SpokenLine> lines);
     void save();
     void show(TalksMade& made);
+    void makeAgain() { make(); }
 
     void edit(const nlohmann::json& talk);
     void remove(unsigned number);

@@ -23,11 +23,11 @@ private:
     using Clock = std::chrono::steady_clock;
 
     [[nodiscard]] bool canCheck() const;
-    [[nodiscard]] stagekit::IScriptGuide& guide();
+    [[nodiscard]] stagekit::IScriptGuide* guide();
 
     const ScriptEditor& editor_;
     const ProjectFiles& files_;
-    const stagekit::IFramework* game_ = nullptr;
+    const stagekit::IGame* game_ = nullptr;
     std::unique_ptr<stagekit::IScriptGuide> guide_;
     std::vector<stagekit::ScriptProblem> problems_;
     Clock::time_point edited_;

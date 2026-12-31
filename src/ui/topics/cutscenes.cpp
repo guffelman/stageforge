@@ -29,17 +29,18 @@ stagekit::Cutscene sceneHere(Editor& editor, unsigned number) {
     return scene;
 }
 
-json clipItems(const Animations::Actor* actor) {
+json clipItems(const Animations& animations, const std::string& key) {
     json out = json::array();
+    const Animations::Actor* actor = animations.find(key);
     if (actor == nullptr) {
         return out;
     }
-    for (const auto& [name, playback, entry] : actor->clips) {
-        if (name.archive.starts_with(kObjects)) {
-            out.push_back({{"archive", name.archive},
-                           {"file", name.file},
-                           {"entry", entry},
-                           {"loops", playback.loops}});
+    for (const ClipInfo& clip : actor->clips) {
+        if (clip.name.archive.starts_with(kObjects)) {
+            out.push_back({{"archive", clip.name.archive},
+                           {"file", clip.name.file},
+                           {"entry", clip.entry},
+                           {"loops", animations.playback(clip).loops}});
         }
     }
     return out;
@@ -75,7 +76,7 @@ json castMessage(Editor& editor) {
         json clips = json::array();
         if (const ActorModel* model = editor.modelOf(*object)) {
             animations.listClips(*model);
-            clips = clipItems(animations.find(model->key));
+            clips = clipItems(animations, model->key);
         }
         members.push_back({{"id", object->id},
                            {"actor", part.actor},

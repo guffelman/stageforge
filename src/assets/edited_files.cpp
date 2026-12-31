@@ -1,6 +1,9 @@
 #include "assets/edited_files.hpp"
 
+#include <algorithm>
 #include <format>
+#include <iterator>
+#include <ranges>
 #include <utility>
 
 #include "assets/model_build.hpp"
@@ -19,9 +22,14 @@ std::vector<stagekit::FileTime> fileTimes(const std::filesystem::path& root,
     return out;
 }
 
-void EditedFiles::set(std::filesystem::path root, ModelEdits edits) {
+void EditedFiles::set(std::filesystem::path root, ModelEdits edits, unsigned request) {
     const std::scoped_lock lock(mutex_);
-    wanted_ = Wanted{std::move(root), std::move(edits)};
+    std::set<GameFile> dropped = wanted_ ? std::move(wanted_->dropped) : std::set<GameFile>{};
+    std::ranges::copy_if(asked_, std::inserter(dropped, dropped.end()),
+                         [&](const GameFile& file) { return !edits.contains(file); });
+    const auto files = std::views::keys(edits);
+    asked_ = {files.begin(), files.end()};
+    wanted_ = Wanted{std::move(root), std::move(edits), std::move(dropped), request};
 }
 
 std::optional<EditedFiles::Wanted> EditedFiles::take() {
@@ -29,12 +37,24 @@ std::optional<EditedFiles::Wanted> EditedFiles::take() {
     return std::exchange(wanted_, std::nullopt);
 }
 
-std::vector<EditedFile> EditedFiles::apply(stagekit::GameData& game, const Report& report) {
+void EditedFiles::startAgain() {
+    ModelEdits edits;
+    for (auto& [file, applied] : std::exchange(applied_, {})) {
+        edits.emplace(file, std::move(applied.edit));
+    }
+    const std::scoped_lock lock(mutex_);
+    if (!wanted_) {
+        wanted_ = Wanted{root_, std::move(edits), {}, request_};
+    }
+}
+
+EditedFilesMade EditedFiles::apply(stagekit::GameData& game, const Report& report) {
     const auto wanted = take();
     if (!wanted) {
         return {};
     }
-    std::vector<EditedFile> out;
+    request_ = wanted->request;
+    EditedFilesMade out{.made = EditsMade{request_}};
     const bool moved = std::exchange(root_, wanted->root) != wanted->root;
     std::erase_if(applied_, [&](const auto& entry) {
         const GameFile& file = entry.first;
@@ -42,23 +62,24 @@ std::vector<EditedFile> EditedFiles::apply(stagekit::GameData& game, const Repor
             return false;
         }
         game.restoreFile(file.archive, nameOf(file));
-        out.push_back({file, std::nullopt});
+        out.files.push_back({file, std::nullopt});
         return true;
     });
     for (const auto& [file, edit] : wanted->edits) {
         Applied next{edit, fileTimes(root_, edit)};
         if (const auto found = applied_.find(file);
-            found != applied_.end() && found->second == next) {
+            found != applied_.end() && found->second == next && !wanted->dropped.contains(file)) {
             continue;
         }
         applied_[file] = std::move(next);
         try {
             stagekit::Bytes data = buildFile(game, file, edit, root_);
             game.replaceFile(file.archive, nameOf(file), data);
-            out.push_back({file, std::move(data)});
+            out.files.push_back({file, std::move(data)});
         } catch (const std::exception& error) {
+            game.restoreFile(file.archive, nameOf(file));
             report(std::format("{}: {}", stemOf(file), error.what()));
-            out.push_back({file, std::nullopt});
+            out.files.push_back({file, std::nullopt});
         }
     }
     return out;

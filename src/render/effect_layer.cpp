@@ -37,8 +37,10 @@ BlendFactor factor(std::uint8_t code) {
 
 EffectLayer::EffectLayer(stratus::Device& device)
     : device_(device),
-      vertexShader_(makeShader(device, k_particle_vert_spv, stratus::ShaderStage::Vertex)),
-      pixelShader_(makeShader(device, k_particle_frag_spv, stratus::ShaderStage::Fragment)),
+      vertexShader_(makeShader(device, std::as_bytes(std::span(k_particle_vert_spv)),
+                               stratus::ShaderStage::Vertex)),
+      pixelShader_(makeShader(device, std::as_bytes(std::span(k_particle_frag_spv)),
+                              stratus::ShaderStage::Fragment)),
       white_{uploadImage(device, stagekit::Image(1, 1, {255, 255, 255, 255})),
              makeSampler(device, 0, 0)} {}
 
@@ -72,10 +74,17 @@ stratus::PipelineHandle EffectLayer::pipeline(const stagekit::ParticleBlend& ble
                                          .cull = stratus::CullMode::None,
                                          .depthFormat = kDepthFormat,
                                          .depthClip = !device_.supportsDepthClamp(),
-                                         .samples = kSamples};
+                                         .samples = samples_};
         pipeline = {device_, device_.createPipeline(desc), "pipeline"};
     }
     return pipeline.get();
+}
+
+void EffectLayer::setSamples(std::uint32_t samples) {
+    if (samples_ != samples) {
+        samples_ = samples;
+        pipelines_.clear();
+    }
 }
 
 EffectLayer::Picture EffectLayer::makePicture(const stagekit::Texture& texture) const {

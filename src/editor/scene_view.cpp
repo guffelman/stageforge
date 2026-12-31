@@ -7,7 +7,9 @@
 #include "courage/level/angles.hpp"
 #include "courage/level/exits.hpp"
 #include "courage/level/stage_light.hpp"
+#include "scene/lamp_grid.hpp"
 #include "scene/level.hpp"
+#include "stagekit/formats/material_effect.hpp"
 
 namespace stageforge {
 namespace {
@@ -18,6 +20,7 @@ constexpr float kMarkerHalf = 35;
 constexpr float kHiddenMarkerHalf = 18;
 constexpr float kPointHalf = 14;
 constexpr float kMinHalf = 8;
+constexpr float kShadowSizes = 60;
 
 constexpr float kBoxExitHalf = 75;
 constexpr float kHoleExitRadius = 100;
@@ -36,13 +39,23 @@ void SceneView::reset() {
     standIns_.clear();
     clearPoses();
     rooms_ = Rooms(scene_);
+    place_.reset();
     setLayer(scene_.firstLayer());
+}
+
+stagekit::Matrix SceneView::enter(std::optional<unsigned> room) {
+    const stagekit::Matrix way = rooms_.enter(room);
+    if (way.cells() != stagekit::Matrix().cells()) {
+        ++looks_;
+    }
+    return way;
 }
 
 void SceneView::addRoom(RoomData room) {
     plants_.setGround(room.room, room.collision.triangles);
     findExitFloors(room.room, room.collision);
     collision_[room.room] = {std::move(room.collision), room.mesh.bounds};
+    ++looks_;
 }
 
 void SceneView::placeRooms() {
@@ -51,14 +64,17 @@ void SceneView::placeRooms() {
         ground[room] = &collision.mesh;
     }
     rooms_.place(scene_, ground);
+    ++looks_;
 }
 
 void SceneView::addActor(const ActorData& actor) {
-    models_[actor.key] = {actor.bounds, actor.scale, nullptr};
+    models_[actor.key] = {actor.bounds, actor.scale, nullptr, actor.shape};
+    ++looks_;
 }
 
 void SceneView::addModel(const std::shared_ptr<const ModelPreview>& model) {
-    models_[model->data.key] = {model->data.bounds, 1, model};
+    models_[model->data.key] = {model->data.bounds, 1, model, nullptr};
+    ++looks_;
 }
 
 void SceneView::setCustomStage(const level::CustomStage& stage, const StagePreview& preview) {
@@ -93,32 +109,45 @@ void SceneView::findExitFloors(unsigned room, const stagekit::Collision& collisi
 void SceneView::setLayer(std::optional<unsigned> layer) {
     layer_ = layer;
     light_.reset();
-    lighting_ = Lighting(scene_, layer.value_or(0));
+    lighting_ = stageLighting();
+    ++looks_;
 }
 
-const Lighting& SceneView::lighting() const {
+void SceneView::setPlace(std::shared_ptr<const OpenPlace> place, const stagekit::Daylight& day) {
+    place_ = std::move(place);
+    day_ = day;
+    weather_ = 0;
+    lighting_ = stageLighting();
+    ++looks_;
+}
+
+Lighting SceneView::stageLighting() const {
+    return place_ != nullptr ? Lighting(day_) : Lighting(scene_, layer_.value_or(0));
+}
+
+const Lighting& SceneView::lighting(std::span<const Object* const> near) const {
     const Object* object = findLight(scene_);
     const auto light = object != nullptr ? object->light : nullptr;
     if (light != light_) {
         light_ = light;
-        lighting_ = light ? Lighting(light->day) : Lighting(scene_, layer_.value_or(0));
+        lighting_ = light ? Lighting(light->day) : stageLighting();
     }
     const stagekit::LiveLight live = light ? light->live() : stagekit::LiveLight{};
-    lighting_.setLamps(lamps(), {.actors = live.lamps, .ground = 1, .live = live});
+    lighting_.setLamps(lamps(near), {.actors = live.lamps, .ground = 1, .live = live});
     return lighting_;
 }
 
-std::vector<stagekit::Lamp> SceneView::lamps() const {
+std::vector<stagekit::Lamp> SceneView::lamps(std::span<const Object* const> near) const {
     std::vector<stagekit::Lamp> out;
-    for (const Object& object : std::views::values(scene_.objects())) {
-        if (hidden_.contains(object.id)) {
+    for (const Object* object : near) {
+        if (hidden_.contains(object->id)) {
             continue;
         }
-        if (object.lamp) {
-            out.push_back(lampOf(object));
+        if (object->lamp) {
+            out.push_back(lampOf(*object));
             continue;
         }
-        std::ranges::copy(modelLamps(object), std::back_inserter(out));
+        std::ranges::copy(modelLamps(*object), std::back_inserter(out));
     }
     return out;
 }
@@ -148,7 +177,8 @@ const stagekit::Bounds* SceneView::roomBounds(unsigned room) const {
 bool SceneView::shows(const Object& object) const {
     const auto layer = level::layerOf(object.tag);
     return !asset_ && !hidden_.contains(object.id) && (!layer || !layer_ || layer == layer_) &&
-           rooms_.shows(roomOf(object)) && hasPlace(object) && (paths_ || !object.isPathPoint());
+           rooms_.shows(roomOf(object)) && hasPlace(object) && (paths_ || !object.isPathPoint()) &&
+           (!object.isProp() || isInSight(object));
 }
 
 void SceneView::hide(std::set<ObjectId> objects) {
@@ -159,7 +189,94 @@ void SceneView::hide(std::set<ObjectId> objects) {
 }
 
 bool SceneView::hasPlace(const Object& object) const {
-    return !object.isFixed() || areaBox(object);
+    return object.isProp() || !object.isFixed() || areaBox(object);
+}
+
+std::vector<const Object*> SceneView::near(const CameraView& camera) const {
+    std::vector<const Object*> out;
+    for (const Object& object : std::views::values(scene_.objects())) {
+        if (!object.isProp() ||
+            (isInSight(object) && (castsIntoView(object) || isInView(object, camera)))) {
+            out.push_back(&object);
+        }
+    }
+    return out;
+}
+
+bool SceneView::isInSight(const Object& prop) const {
+    const float distance = stagekit::length(prop.position - eye_) / (kUnitsPerMeter * sight());
+    if (hasWorld() && prop.isStockProp()) {
+        return world_->isInReach(prop, distance);
+    }
+    return distance >= prop.prop->nearest && distance <= prop.prop->farthest;
+}
+
+const std::vector<stagekit::PlaceLamp>* SceneView::propLamps(const ModelName& model) const {
+    if (hasWorld()) {
+        const ModelTable::Model* known = world_->models().find(keyOf(model));
+        return known != nullptr ? &known->lamps : nullptr;
+    }
+    const auto found = place_->lamps.find(model.id);
+    return found != place_->lamps.end() ? &found->second : nullptr;
+}
+
+const stagekit::Bounds* SceneView::sizeOf(const ModelName& model) const {
+    if (hasWorld()) {
+        const ModelTable::Model* known = world_->models().find(keyOf(model));
+        return known != nullptr && !known->bounds.empty() ? &known->bounds : nullptr;
+    }
+    const auto found = place_->sizes.find(model.id);
+    return found != place_->sizes.end() ? &found->second : nullptr;
+}
+
+std::optional<PlaceLight> SceneView::placeLight(std::span<const Object* const> near,
+                                                float hour) const {
+    if (place_ == nullptr) {
+        return std::nullopt;
+    }
+    PlaceLight out = lightAt(place_->weathers.at(weather_), place_->light, hour, place_->air);
+    out.day.fogHeight -= place_->origin.y;
+    for (const Object* object : near) {
+        const auto* lamps = object->isProp() ? propLamps(modelOf(*object)) : nullptr;
+        if (hidden_.contains(object->id) || lamps == nullptr) {
+            continue;
+        }
+        const stagekit::Matrix place = object->placement().matrix();
+        for (const stagekit::PlaceLamp& lamp : *lamps) {
+            if (lamp.isLit(hour)) {
+                out.lamps.push_back(standing(lamp, place));
+            }
+        }
+    }
+    return out;
+}
+
+float SceneView::reachOf(const Object& prop) const {
+    const auto [center, half] = propBox(prop);
+    const float scale =
+        std::max({std::fabs(prop.scale.x), std::fabs(prop.scale.y), std::fabs(prop.scale.z)});
+    return (stagekit::length(center) + stagekit::length(half)) * scale;
+}
+
+bool SceneView::castsIntoView(const Object& prop) const {
+    const float reach = reachOf(prop);
+    return stagekit::length(prop.position - eye_) - reach <
+           std::min(shadowSight(shadowReach_), reach * kShadowSizes);
+}
+
+bool SceneView::isInView(const Object& prop, const CameraView& camera) const {
+    return camera.sees(prop.position, reachOf(prop));
+}
+
+SceneView::Box SceneView::boxOf(const ModelName& model) const {
+    const stagekit::Bounds* size = sizeOf(model);
+    if (size == nullptr) {
+        return {{}, {kMarkerHalf, kMarkerHalf, kMarkerHalf}};
+    }
+    const Vec3 half = size->size() * 0.5F;
+    return {
+        size->center(),
+        {std::fmax(half.x, kMinHalf), std::fmax(half.y, kMinHalf), std::fmax(half.z, kMinHalf)}};
 }
 
 std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
@@ -185,8 +302,9 @@ std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
 }
 
 std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object) const {
-    if (object.isModel()) {
-        const auto found = models_.find(modelKey(object));
+    if (object.isModel() || object.isProp()) {
+        const auto found =
+            models_.find(object.isProp() ? keyOf(modelOf(object)) : modelKey(object));
         if (found == models_.end()) {
             return std::nullopt;
         }
@@ -207,6 +325,23 @@ std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object)
 
 std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
+}
+
+std::set<std::string> SceneView::ownMaterials(const Object& object) const {
+    std::set<std::string> out;
+    const auto placed = object.isModel() ? findModel(object) : std::nullopt;
+    if (!placed || !placed->model->custom) {
+        return out;
+    }
+    for (const stagekit::SceneObject& part : placed->model->custom->source->scene.objects) {
+        for (const stagekit::Mesh& mesh : part.model.meshes) {
+            const stagekit::Material& material = part.model.materials.at(mesh.material);
+            if (takesEffect(material)) {
+                out.insert(material.name);
+            }
+        }
+    }
+    return out;
 }
 
 const SceneView::StandIn* SceneView::standIn(ObjectId id) const {
@@ -245,6 +380,12 @@ SceneView::Box SceneView::boundingBox(const Object& object) const {
     }
     if (object.isPathPoint() || object.isLamp()) {
         return {object.position, {kPointHalf, kPointHalf, kPointHalf}};
+    }
+    if (object.isProp()) {
+        const Box own = propBox(object);
+        return {object.placement().matrix().point(own.center),
+                {own.half.x * object.scale.x, own.half.y * object.scale.y,
+                 own.half.z * object.scale.z}};
     }
     if (showsPlants(object)) {
         const stagekit::Bounds& bounds = plants(object).bounds;

@@ -7,6 +7,7 @@
 
 #include "render/frame.hpp"
 #include "render/gpu.hpp"
+#include "render/pipeline.hpp"
 #include "scene/camera.hpp"
 #include "scene/playing_effect.hpp"
 #include "stagekit/preview/particle_faces.hpp"
@@ -17,6 +18,7 @@ class EffectLayer {
 public:
     explicit EffectLayer(stratus::Device& device);
 
+    void setSamples(std::uint32_t samples);
     void prepare(const Frame& frame, std::span<const EffectInstance> effects,
                  const CameraView& camera);
     void draw(stratus::CommandList& commands, const stratus::BufferSlice& camera);
@@ -46,6 +48,7 @@ private:
     std::map<stagekit::ParticleBlend, GpuPipeline> pipelines_;
     std::map<std::shared_ptr<const PlayingEffect>, Pictures> pictures_;
     std::vector<Run> runs_;
+    std::uint32_t samples_ = kSamples;
     stratus::BufferSlice corners_;
 };
 

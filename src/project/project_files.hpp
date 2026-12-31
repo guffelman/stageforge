@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "project/texture_packs.hpp"
-#include "stagekit/framework/framework.hpp"
 #include "stagekit/framework/script_info.hpp"
 #include "stagekit/import/file_time.hpp"
+#include "stagekit/plugin/game.hpp"
 #include "stagekit/project/extensions.hpp"
 
 namespace stageforge {
@@ -53,12 +53,13 @@ class ProjectFiles {
 public:
     using ShaderCheck = std::function<std::string(std::string_view)>;
 
-    ProjectFiles(std::filesystem::path root, const stagekit::IFramework& game) : game_(&game) {
+    ProjectFiles(std::filesystem::path root, const stagekit::IGame& game) : game_(&game) {
         open(std::move(root));
     }
 
     void open(std::filesystem::path root);
-    void useGame(const stagekit::IFramework& game);
+    [[nodiscard]] ProjectFiles openedAt(std::filesystem::path root) const;
+    void useGame(const stagekit::IGame& game);
     void setShaderCheck(ShaderCheck check);
     void scan();
     void addFolder(const std::string& parent, const std::string& name);
@@ -80,10 +81,11 @@ public:
     [[nodiscard]] std::vector<std::filesystem::path> packsOn() const;
     [[nodiscard]] const std::filesystem::path& root() const { return extensions_.root(); }
     [[nodiscard]] const stagekit::Extensions& extensions() const { return extensions_; }
-    [[nodiscard]] const stagekit::IFramework& game() const { return *game_; }
+    [[nodiscard]] const stagekit::IGame& game() const { return *game_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
 
 private:
+    void open(std::filesystem::path root, std::filesystem::path features);
     struct Found {
         std::vector<std::string> folders;
         std::vector<AssetFile> files;
@@ -104,7 +106,7 @@ private:
     void findShaders(Found& out) const;
     void findPluginFiles(Found& out) const;
 
-    const stagekit::IFramework* game_;
+    const stagekit::IGame* game_;
     stagekit::Extensions extensions_;
     ShaderCheck shaderCheck_ = [](std::string_view) { return std::string(); };
     Found found_;

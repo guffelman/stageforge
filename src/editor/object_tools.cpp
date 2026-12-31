@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 #include "courage/level/angles.hpp"
@@ -12,6 +13,7 @@
 #include "editor/prefab.hpp"
 #include "scene/hit.hpp"
 #include "scene/level.hpp"
+#include "scene/place.hpp"
 #include "scene/room_plan.hpp"
 #include "scene/switches.hpp"
 #include "scene/weather.hpp"
@@ -24,11 +26,14 @@ namespace {
 
 constexpr float kDropHeight = 60;
 constexpr float kLampHeight = 250;
+constexpr float kExitDepth = 100;
 constexpr float kAddDistance = 600;
 constexpr float kCopyOffset = 105;
 constexpr float kStepBack = 60;
 constexpr float kMinFlat = 0.1F;
 constexpr float kRoomToSee = 1.2F;
+constexpr float kSizesSeen = 60;
+constexpr float kLeastSeen = 150;
 
 std::string fullPath(const std::filesystem::path& file) {
     return stagekit::localPath(std::filesystem::absolute(file).lexically_normal().generic_string());
@@ -38,9 +43,15 @@ Object modelFrom(const std::filesystem::path& file, std::string name, ModelUse u
     Object out;
     out.tag = level::kModelList;
     out.name = std::move(name);
-    out.model = file.string();
+    out.model = file.generic_string();
     out.use = use;
     return out;
+}
+
+void requireNoPaths(const std::vector<const Object*>& objects) {
+    if (std::ranges::any_of(objects, &Object::isPathPoint)) {
+        stagekit::fail("a path keeps its number of points, they can only be moved");
+    }
 }
 
 }  // namespace
@@ -65,7 +76,7 @@ void ObjectTools::turnTo(std::int16_t heading, std::vector<Object>& objects) {
 }
 
 void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
-    const Ray ray{camera_.eye(), camera_.forward()};
+    const Ray ray = aim_.value_or(Ray{camera_.eye(), camera_.forward()});
     auto room = view_.rooms().current();
     float distance = kAddDistance;
     if (const auto hit = picker_.ground(ray)) {
@@ -73,7 +84,8 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
         distance = hit->distance;
     }
     Object first = objects.front();
-    first.position = inView(std::fmax(distance - kStepBack, 0.0F), spot.away);
+    first.position =
+        aim_ ? ray.at(distance) : inView(std::fmax(distance - kStepBack, 0.0F), spot.away);
     first.position.y = floorBelow(first).value_or(first.position.y) + spot.height;
     const stagekit::Vec3 shift = first.position - objects.front().position;
     const std::size_t file = document_.roomFile(room);
@@ -98,12 +110,19 @@ void ObjectTools::place(std::vector<Object> objects, const Spot& spot) {
 
 std::string ObjectTools::modelPath(const std::filesystem::path& file) const {
     const std::filesystem::path full = fullPath(document_.folder() / file);
-    const std::filesystem::path local = full.lexically_relative(fullPath(document_.folder()));
-    const bool inside = !local.empty() && *local.begin() != "..";
-    return (inside ? local : full).generic_string();
+    const std::filesystem::path local =
+        full.lexically_relative(fullPath(document_.project().root()));
+    if (local.empty() || *local.begin() == "..") {
+        return full.generic_string();
+    }
+    return full.lexically_relative(fullPath(document_.folder())).generic_string();
 }
 
 void ObjectTools::addModel(const std::filesystem::path& file) {
+    if (std::filesystem::path(modelPath(file)).is_absolute()) {
+        document_.bringModel(file);
+        return;
+    }
     add(modelFrom(file, file.stem().string(), ModelUse::Solid));
 }
 
@@ -133,6 +152,26 @@ void ObjectTools::addPiece(const PieceMade& piece) {
         object.scale = spot.scale;
     }
     document_.insert(std::move(planted));
+}
+
+void ObjectTools::addProp(const std::string& model) {
+    if (view_.hasWorld()) {
+        const float size = stagekit::length(view_.boxOf({model, {}}).half) * 2 / kUnitsPerMeter;
+        add(facingView(
+            propFrom({.model = model, .farthest = std::fmax(size * kSizesSeen, kLeastSeen)},
+                     *document_.place())));
+        return;
+    }
+    const auto props = std::views::values(document_.scene().objects());
+    const auto found = std::ranges::find_if(
+        props, [&](const Object& object) { return object.isProp() && object.model == model; });
+    if (found == props.end()) {
+        stagekit::fail("this place has no {}", model);
+    }
+    Object prop = ownProp(*found, {});
+    prop.angle = {};
+    prop.scale = {1, 1, 1};
+    add(facingView(std::move(prop)));
 }
 
 void ObjectTools::addShape(const Shape& shape) {
@@ -223,7 +262,7 @@ Object ObjectTools::facingView(Object object) const {
     return object;
 }
 
-std::vector<const Object*> ObjectTools::movable() const {
+std::vector<const Object*> ObjectTools::chosen() const {
     std::vector<const Object*> objects = selection_.objects();
     if (std::ranges::any_of(objects, &Object::isExitRow)) {
         stagekit::fail(
@@ -239,10 +278,8 @@ std::vector<const Object*> ObjectTools::movable() const {
 }
 
 std::vector<const Object*> ObjectTools::replaceable() const {
-    std::vector<const Object*> objects = movable();
-    if (std::ranges::any_of(objects, &Object::isPathPoint)) {
-        stagekit::fail("a path keeps its number of points, they can only be moved");
-    }
+    std::vector<const Object*> objects = chosen();
+    requireNoPaths(objects);
     return objects;
 }
 
@@ -291,6 +328,9 @@ void ObjectTools::placeGroup(ObjectGroup group) {
 }
 
 void ObjectTools::keepPrefab(const std::string& title) {
+    if (document_.place() != nullptr) {
+        stagekit::fail("props cannot be kept as a prefab yet");
+    }
     writePrefab(document_.files().root(), title, selectedGroup());
     document_.files().scan();
 }
@@ -302,7 +342,7 @@ void ObjectTools::addPrefab(const std::string& name) {
 void ObjectTools::selectAll() {
     std::vector<ObjectId> ids;
     for (const auto& [id, object] : document_.scene().objects()) {
-        if (!object.isFixed() && view_.shows(object)) {
+        if (!object.isFixed() && !object.isStockProp() && view_.shows(object)) {
             ids.push_back(id);
         }
     }
@@ -312,12 +352,13 @@ void ObjectTools::selectAll() {
 std::optional<float> ObjectTools::floorBelow(const Object& object) const {
     const Ray down{object.position + stagekit::Vec3{0, kDropHeight, 0}, {0, -1, 0}};
     const auto hit = picker_.ground(down, selection_.ids(), Picker::floorFor(object));
-    return hit ? std::optional(down.origin.y - hit->distance) : std::nullopt;
+    const float depth = stagekit::level::isExitBox(object) ? kExitDepth : 0;
+    return hit ? std::optional(down.origin.y - hit->distance - depth) : std::nullopt;
 }
 
 void ObjectTools::dropToGround() {
     std::vector<Object> dropped;
-    for (const Object* object : movable()) {
+    for (const Object* object : chosen()) {
         const stagekit::Matrix shift = view_.shift(*object);
         Object shown = movedBy(shift, *object);
         if (const auto floor = floorBelow(shown)) {
@@ -379,7 +420,7 @@ void ObjectTools::addReady(const std::string& name) {
 
 bool ObjectTools::placeInWall(std::vector<Object>& objects) {
     const Object* room = selection_.object();
-    if (room == nullptr || !room->plan || !doorSize(objects.front())) {
+    if (aim_ || room == nullptr || !room->plan || !doorSize(objects.front())) {
         return false;
     }
     const auto next = besideRoom(*room, level::kPlainRoom, camera_.forward(), document_.scene());

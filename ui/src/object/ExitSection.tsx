@@ -23,7 +23,7 @@ const count = (length: number) => Array.from({length}, (_, index) => index);
 export default function ExitSection({exit, onChange, send}: Props) {
   const {stage, room} = exit;
   const versionName = (version: number) =>
-    version === USUAL_VERSION ? "The usual one" : `Version ${version}  ${versionTitle(stage, room, version)}`;
+    version === USUAL_VERSION ? "The usual one" : `Layer ${version}  ${versionTitle(stage, room, version)}`;
   return (
     <Section title="Leads to">
       <LeadsTo place={exit} onChange={(place) => onChange({...exit, ...place})} send={send} />
@@ -35,7 +35,7 @@ export default function ExitSection({exit, onChange, send}: Props) {
           onPick={(hour) => onChange({...exit, hour: Number(hour)})}
         />
       </Row>
-      <Row label="Version">
+      <Row label="Layer">
         <Picker
           value={versionName(exit.layer)}
           chosen={String(exit.layer)}

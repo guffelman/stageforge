@@ -6,16 +6,17 @@
 #include <tuple>
 #include <utility>
 
+#include "assets/asset_copy.hpp"
 #include "courage/level/light_json.hpp"
 #include "courage/level/saved_object.hpp"
 #include "courage/level/stage_light.hpp"
-#include "editor/asset_copy.hpp"
 #include "scene/level.hpp"
 #include "scene/room_plan.hpp"
 #include "stagekit/framework/tool_script.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -28,7 +29,7 @@ constexpr std::string_view kModels = "models";
 json sceneToJson(const Scene& scene) {
     json objects = json::array();
     for (const auto& [id, object] : scene.objects()) {
-        if (object.isFixed() || object.isPathPoint() || object.onlyInGame) {
+        if (object.isFixed() || object.isStockProp() || object.isPathPoint() || object.onlyInGame) {
             continue;
         }
         Object shown = object;
@@ -105,7 +106,7 @@ void PluginTools::run(const std::string& plugin, const std::string& tool, const 
     shown["plugins"] = pluginNames(document_.plugins().list());
     shown["items"] = document_.items().held();
     const json arguments = json::array({values, std::move(shown)});
-    const json answer = json::parse(
+    const json answer = stagekit::parseJson(
         stagekit::runTool(script, arguments.dump(), document_.files().extensions().reader()));
 
     std::vector<Object> objects;

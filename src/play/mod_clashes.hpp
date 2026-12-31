@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "stagekit/framework/framework.hpp"
+#include "stagekit/plugin/mod_builder.hpp"
 
 namespace stageforge {
 
@@ -19,7 +19,7 @@ struct ModClash {
     std::vector<std::string> shared;
 };
 
-[[nodiscard]] std::vector<ModClash> findClashes(const stagekit::IFramework& framework,
+[[nodiscard]] std::vector<ModClash> findClashes(const stagekit::IModBuilder& builder,
                                                 const std::vector<NamedMod>& mods);
 
 }  // namespace stageforge

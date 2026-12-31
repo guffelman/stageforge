@@ -8,6 +8,7 @@
 
 #include "assets/loader.hpp"
 #include "courage/level/creature_files.hpp"
+#include "courage/mod/mod.hpp"
 #include "editor/cutscene_editor.hpp"
 #include "editor/item_shapes.hpp"
 #include "editor/mod_parts.hpp"
@@ -18,7 +19,6 @@
 #include "project/part_editor.hpp"
 #include "project/plugins.hpp"
 #include "project/undo_log.hpp"
-#include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
 
@@ -43,6 +43,7 @@ public:
     void watch(const std::filesystem::path& assets, const std::vector<std::string>& gameStages);
     void addTo(stagekit::Mod& mod) const;
     void addSceneParts(stagekit::Mod& mod) const;
+    void makeAgain();
     void requireBuilt() const;
     [[nodiscard]] bool ready() const;
     [[nodiscard]] bool unsaved() const;
@@ -59,6 +60,7 @@ public:
     [[nodiscard]] OwnEffects& effects() { return effects_; }
     [[nodiscard]] const OwnEffects& effects() const { return effects_; }
     [[nodiscard]] Plugins& plugins() { return plugins_; }
+    [[nodiscard]] const Plugins& plugins() const { return plugins_; }
     [[nodiscard]] ItemShapes& itemShapes() { return shapes_; }
 
 private:

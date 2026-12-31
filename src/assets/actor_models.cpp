@@ -7,11 +7,13 @@
 #include "assets/model_build.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
 
 using nlohmann::json;
+using stagekit::Vec3;
 
 ActorModel::Field readField(const std::string& name) {
     if (name == "angleX") {
@@ -76,13 +78,16 @@ std::vector<stagekit::Matrix> skin(const ActorBody& body,
     return out;
 }
 
-ActorBody readBody(stagekit::GameData& game, const GameFile& source, const std::string& stage) {
-    const stagekit::Model model = game.model(source.archive, nameOf(source), stage);
+ActorBody bodyOf(const stagekit::Model& model) {
     ActorBody out;
     out.mesh.add(model, {}, kActorAmbient);
     out.skeleton = model.skeleton;
     out.inverseRest = inverseRest(out.skeleton);
     return out;
+}
+
+ActorBody readBody(stagekit::GameData& game, const GameFile& source, const std::string& stage) {
+    return bodyOf(game.model(source.archive, nameOf(source), stage));
 }
 
 }  // namespace
@@ -114,7 +119,7 @@ bool ActorModel::matches(const Object& object) const {
 
 ActorModels ActorModels::read(const std::filesystem::path& file) {
     ActorModels out;
-    const json table = json::parse(stagekit::readText(file));
+    const json table = stagekit::parseJson(stagekit::readText(file));
     for (const auto& [name, models] : table.items()) {
         std::vector<ActorModel>& list = out.models_[name];
         for (const json& model : models) {
@@ -167,10 +172,34 @@ std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(float seconds
     if (plant) {
         return {swayPoses(*plant, seconds, wind)};
     }
+    return skinMatrices(joints(seconds));
+}
+
+std::vector<stagekit::Matrix> ActorData::joints(float seconds) const {
     const stagekit::Skeleton& skeleton = bodies.front().skeleton;
-    const auto pose = animation ? animation->pose(skeleton, animation->playback.frameAt(seconds))
-                                : skeleton.rest();
-    return skinMatrices(skeleton.jointMatrices(pose));
+    return skeleton.jointMatrices(
+        animation ? animation->pose(skeleton, animation->playback.frameAt(seconds))
+                  : skeleton.rest());
+}
+
+std::vector<std::vector<Vec3>> ActorData::jointPoints(float seconds) const {
+    return jointPoints(joints(seconds));
+}
+
+std::vector<std::vector<Vec3>> ActorData::jointPoints(
+    std::span<const stagekit::Matrix> joints) const {
+    std::vector<std::vector<Vec3>> out;
+    for (const ActorBody& body : bodies) {
+        const bool isFirst = out.empty();
+        std::vector<Vec3>& points = out.emplace_back();
+        const auto rest = isFirst ? std::vector(joints.begin(), joints.end())
+                                  : body.skeleton.jointMatrices(body.skeleton.rest());
+        for (const stagekit::Matrix& joint : rest) {
+            const Vec3 point = joint.point({});
+            points.push_back(body.attachedTo ? joints[*body.attachedTo].point(point) : point);
+        }
+    }
+    return out;
 }
 
 std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(
@@ -190,12 +219,24 @@ std::vector<std::vector<stagekit::Matrix>> ActorData::skinMatrices(
     return out;
 }
 
-ActorData loadAsset(stagekit::GameData& game, const GameFile& file) {
+ActorData actorOf(const std::string& key, const stagekit::Model& model) {
     ActorData out;
-    out.key = kAssetKey;
-    out.bodies.push_back(readBody(game, file, ""));
+    out.key = key;
+    out.bodies.push_back(bodyOf(model));
     out.bounds = out.bodies.front().mesh.bounds;
     return out;
+}
+
+ActorData loadAsset(stagekit::GameData& game, const GameFile& file) {
+    return actorOf(kAssetKey, game.model(file.archive, nameOf(file), ""));
+}
+
+std::string creatureKey(const std::filesystem::path& file) {
+    return "creature:" + file.generic_string();
+}
+
+ActorData loadCreature(const std::string& key, const stagekit::Creature& creature) {
+    return actorOf(key, creature.model);
 }
 
 ActorData loadActor(stagekit::GameData& game, const std::string& stage, const ActorModel& actor) {

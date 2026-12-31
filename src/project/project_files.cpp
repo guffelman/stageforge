@@ -24,10 +24,11 @@ constexpr auto kExtensions = std::to_array<std::pair<std::string_view, AssetKind
     {".usd", AssetKind::Model},    {".usda", AssetKind::Model},  {".usdc", AssetKind::Model},
     {".usdz", AssetKind::Model},   {".png", AssetKind::Picture}, {".jpg", AssetKind::Picture},
     {".jpeg", AssetKind::Picture}, {".tga", AssetKind::Picture}, {".bmp", AssetKind::Picture},
-    {".psd", AssetKind::Picture},  {".fbx", AssetKind::Motion},  {".bvh", AssetKind::Motion},
-    {".bck", AssetKind::Motion},   {".wav", AssetKind::Sound},   {".mp3", AssetKind::Sound},
-    {".flac", AssetKind::Sound},
+    {".fbx", AssetKind::Motion},   {".bvh", AssetKind::Motion},  {".bck", AssetKind::Motion},
+    {".wav", AssetKind::Sound},    {".mp3", AssetKind::Sound},   {".flac", AssetKind::Sound},
 });
+
+bool isHidden(const fs::path& path) { return path.filename().string().starts_with('.'); }
 
 void copyNew(const fs::path& from, const fs::path& to) {
     if (fs::exists(to)) {
@@ -35,6 +36,11 @@ void copyNew(const fs::path& from, const fs::path& to) {
     }
     fs::create_directories(to.parent_path());
     fs::copy_file(from, to);
+}
+
+fs::path featuresOf(const stagekit::IGame& game) {
+    const stagekit::IModBuilder* mods = game.mods();
+    return mods != nullptr ? mods->featuresFolder() : fs::path();
 }
 
 }  // namespace
@@ -66,16 +72,25 @@ std::string_view nameOf(AssetKind kind) {
     return {};
 }
 
-void ProjectFiles::open(fs::path root) {
-    extensions_ = {std::move(root), game_->featuresFolder()};
+void ProjectFiles::open(fs::path root) { open(std::move(root), featuresOf(*game_)); }
+
+ProjectFiles ProjectFiles::openedAt(fs::path root) const {
+    ProjectFiles out = *this;
+    out.open(std::move(root));
+    return out;
+}
+
+void ProjectFiles::open(fs::path root, fs::path features) {
+    extensions_ = {std::move(root), std::move(features)};
     found_ = {};
     ++revision_;
     scan();
 }
 
-void ProjectFiles::useGame(const stagekit::IFramework& game) {
+void ProjectFiles::useGame(const stagekit::IGame& game) {
+    fs::path features = featuresOf(game);
     game_ = &game;
-    open(root());
+    open(root(), std::move(features));
 }
 
 fs::path ProjectFiles::stage(const std::string& name) const {
@@ -116,7 +131,7 @@ void ProjectFiles::findAssets(Found& out) const {
     }
     for (const auto& entry : fs::recursive_directory_iterator(assets())) {
         const std::string path = entry.path().lexically_relative(assets()).generic_string();
-        if (entry.path().filename().string().starts_with('.')) {
+        if (isHidden(entry.path())) {
             continue;
         }
         if (entry.is_directory()) {
@@ -161,7 +176,9 @@ std::set<std::string> ProjectFiles::extensionNames() const {
     std::set<std::string> out;
     if (fs::is_directory(root() / stagekit::kPlugins)) {
         for (const auto& entry : fs::directory_iterator(root() / stagekit::kPlugins)) {
-            out.insert(entry.path().filename().string());
+            if (!isHidden(entry.path())) {
+                out.insert(entry.path().filename().string());
+            }
         }
     }
     for (const std::string& name : extensions_.featureNames()) {
@@ -201,16 +218,26 @@ void ProjectFiles::findPluginFiles(Found& out) const {
     if (!fs::is_directory(root() / stagekit::kPlugins)) {
         return;
     }
+    const auto add = [&](const auto& entries) {
+        for (const auto& entry : entries) {
+            if (entry.is_regular_file()) {
+                out.pluginFiles[entry.path()] = stagekit::fileTime(entry.path());
+            }
+        }
+    };
     for (const auto& plugin : fs::directory_iterator(root() / stagekit::kPlugins)) {
+        if (isHidden(plugin.path())) {
+            continue;
+        }
         for (const fs::path& folder :
              {plugin.path(), plugin.path() / stagekit::kTools, plugin.path() / stagekit::kRigs}) {
-            if (!fs::is_directory(folder)) {
-                continue;
+            if (fs::is_directory(folder)) {
+                add(fs::directory_iterator(folder));
             }
-            for (const auto& entry : fs::directory_iterator(folder)) {
-                if (entry.is_regular_file()) {
-                    out.pluginFiles[entry.path()] = stagekit::fileTime(entry.path());
-                }
+        }
+        for (const char* folder : {"scripts", "shaders"}) {
+            if (fs::is_directory(plugin.path() / folder)) {
+                add(fs::recursive_directory_iterator(plugin.path() / folder));
             }
         }
     }

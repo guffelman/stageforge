@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "assets/loader.hpp"
+#include "courage/mod/mod.hpp"
 #include "courage/stage/cutscene.hpp"
 #include "project/part_editor.hpp"
 #include "scene/level.hpp"
-#include "stagekit/framework/mod.hpp"
 
 namespace stageforge {
 
@@ -39,6 +39,7 @@ public:
 
     void watch(const std::vector<std::string>& gameStages);
     void show(ArchivesRead& read);
+    void makeAgain() { asked_.clear(); }
     void addTo(stagekit::Mod& mod) const;
 
     void add(const std::string& name, unsigned number, const std::string& stage,

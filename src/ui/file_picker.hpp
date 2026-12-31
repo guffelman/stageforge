@@ -21,17 +21,23 @@ struct FileChoice {
 class FilePicker {
 public:
     using Use = std::function<void(const std::filesystem::path&)>;
+    using Failed = std::function<void(const std::string& problem)>;
 
     explicit FilePicker(SDL_Window* window) : window_(window) {}
 
-    void pick(const FileChoice& choice, Use use);
+    void pick(const FileChoice& choice, Use use, Failed failed = {});
     [[nodiscard]] bool take(const SDL_DropEvent& event) const;
 
 private:
+    struct Asked {
+        Use use;
+        Failed failed;
+    };
+
     SDL_Window* window_;
     std::string types_;
     SDL_DialogFileFilter filter_{};
-    std::map<std::string, Use, std::less<>> uses_;
+    std::map<std::string, Asked, std::less<>> asked_;
 };
 
 }  // namespace stageforge

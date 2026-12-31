@@ -10,7 +10,12 @@ const actors: Record<string, string> = table.actors;
 const soundNames: Record<string, string> = music;
 
 export const USES = "uses";
-export const stageTitle = (stage: string) => stages[stage] ?? stage;
+let ownTitles: Record<string, string> = {};
+
+export const nameStages = (titles: Record<string, string>) => {
+  ownTitles = titles;
+};
+export const stageTitle = (stage: string) => ownTitles[stage] ?? stages[stage] ?? stage;
 export const scriptsTitle = (stage: string) =>
   ({"": "Every actor of a kind", [USES]: "Uses of items"})[stage] ?? stageTitle(stage);
 export const actorTitle = (name: string) => actors[name] ?? name;
@@ -21,6 +26,7 @@ export const versionTitle = (stage: string, room: number | null, version: number
 
 export function objectTitle(object: ListedObject): string {
   const {name, tag, arrival, path, exit} = object;
+  if (object.kind === "prop") return `Prop ${name}`;
   if (path !== null) return `Path ${path.path}, point ${path.point + 1} of ${path.count}`;
   if (arrival !== null) return `Arrival point ${arrival}`;
   if (object.ownEffect !== "") return object.ownEffect;
@@ -52,6 +58,8 @@ export const fileTitle = (name: string) => {
     .replace(/([a-z])([A-Z])/g, (_, end: string, start: string) => `${end} ${start.toLowerCase()}`);
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+export const shaderTitle = (name: string) => fileTitle(name.replace(/^materials\//, ""));
 
 export const testTitle = (name: string) => fileTitle(name.replace(/^test_?/, ""));
 

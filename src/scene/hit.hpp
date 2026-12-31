@@ -4,6 +4,7 @@
 #include <limits>
 #include <optional>
 
+#include "assets/solid_shape.hpp"
 #include "scene/camera.hpp"
 #include "stagekit/formats/collision.hpp"
 
@@ -36,5 +37,7 @@ struct Nearest {
 [[nodiscard]] std::optional<float> hitTriangle(const Ray& ray,
                                                const std::array<stagekit::Vec3, 3>& corners,
                                                Faces faces = Faces::Both);
+[[nodiscard]] std::optional<float> hitShape(const Ray& ray, const SolidShape& shape,
+                                            Faces faces = Faces::Both);
 
 }  // namespace stageforge

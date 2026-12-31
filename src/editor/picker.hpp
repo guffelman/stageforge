@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "editor/scene_view.hpp"
+#include "editor/world_objects.hpp"
 #include "scene/camera.hpp"
 
 namespace stageforge {
@@ -16,9 +17,11 @@ public:
         float distance = 0;
         unsigned room = 0;
         std::optional<ObjectId> model;
+        std::optional<StockRef> stock;
     };
 
-    Picker(const Scene& scene, const SceneView& view) : scene_(scene), view_(view) {}
+    Picker(const Scene& scene, const SceneView& view, WorldObjects* world = nullptr)
+        : scene_(scene), view_(view), world_(world) {}
 
     [[nodiscard]] static Layer floorFor(const Object& object);
     [[nodiscard]] std::optional<Hit> ground(const Ray& ray, const std::set<ObjectId>& skipped = {},
@@ -33,6 +36,7 @@ private:
 
     const Scene& scene_;
     const SceneView& view_;
+    WorldObjects* world_;
 };
 
 }  // namespace stageforge

@@ -8,7 +8,7 @@ import Slider from "../controls/Slider";
 import Waveform, {type Marker} from "../controls/Waveform";
 import {gameSoundOf, isMusic, isOwnSound, soundKey, soundTitle} from "../courage";
 import type {OpenSound, Send, SoundEdit} from "../state/protocol";
-import {useLatest} from "../state/store";
+import {useGoTo, useLatest} from "../state/store";
 
 const HEAD = 36;
 const CONTROLS = 36;
@@ -40,7 +40,7 @@ function Amount({title, value, most, shown, onChange}: AmountProps) {
 }
 
 function Editor({sound, width, height, send}: PanelProps & {sound: OpenSound}) {
-  const {seconds, peaks, loudest} = sound;
+  const {seconds, peaks, loudest, evenVolume} = sound;
   const {at: heard} = useLatest("heard");
   const [draft, setDraft] = useState<Partial<SoundEdit>>({});
   useEffect(() => setDraft({}), [sound]);
@@ -98,6 +98,7 @@ function Editor({sound, width, height, send}: PanelProps & {sound: OpenSound}) {
           shown={`${Math.round(volume * 100)}%`}
           onChange={(value, preview) => change({volume: value}, preview)}
         />
+        <button className="action" onClick={() => change({volume: evenVolume}, false)}>Even loudness</button>
         <Amount
           title="Fade in"
           value={fadeIn}
@@ -157,8 +158,15 @@ function noteOf({name, source}: OpenSound) {
 
 export default function SoundPanel({width, height, send}: PanelProps) {
   const {sound} = useLatest("sound");
+  const goTo = useGoTo();
   if (sound === null) {
-    return <Empty icon="sound" text="Open music or a sound effect from Assets, or add a sound of your own" height={height} />;
+    return (
+      <Empty icon="sound" text="Open music or a sound effect of the game, or add a sound of your own" height={height}>
+        <button className="action" onClick={() => goTo("game/music")}>Show music</button>
+        <button className="action" onClick={() => goTo("game/sounds")}>Show sound effects</button>
+        <button className="action" onClick={() => send({type: "addSound"})}>Add a sound</button>
+      </Empty>
+    );
   }
   const {name, source, changed, problem} = sound;
   const effect = gameSoundOf(name);

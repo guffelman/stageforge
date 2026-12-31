@@ -6,9 +6,10 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
-#include "stagekit/utility/angles.hpp"
+#include "play/play_settings.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 
@@ -16,52 +17,11 @@ using nlohmann::json;
 namespace fs = std::filesystem;
 namespace {
 
-constexpr std::string_view kSettings = "play.json";
-constexpr float kEyeHeight = 200;
-constexpr float kLookHeight = 130;
-constexpr float kEyeDistance = 400;
-
-stagekit::StartPlace toPlace(const std::string& stage, const StartPoint& from) {
-    const stagekit::Vec3 up{0, 1, 0};
-    return {.stage = stage,
-            .room = from.room,
-            .layer = from.layer,
-            .position = from.position,
-            .angle = stagekit::headingOf(from.facing),
-            .camera = {.eye = from.position + up * kEyeHeight - from.facing * kEyeDistance,
-                       .target = from.position + up * kLookHeight},
-            .hour = from.hour,
-            .memory = {},
-            .bits = from.bits};
-}
-
-ModFiles filesOf(const stagekit::Mod& mod) {
-    ModFiles out{
-        .overrides = mod.overrides,
-        .sounds = mod.sounds,
-        .gameSounds = mod.gameSounds,
-        .ownSounds = mod.ownSounds,
-        .scripts = {mod.actorScripts, mod.modules, {}, mod.shaders, mod.itemUses, mod.systems},
-        .menu = mod.menu,
-        .items = mod.items,
-        .missions = mod.missions,
-        .itemPictures = mod.itemPictures};
-    for (const stagekit::StageMod& stage : mod.stages) {
-        for (const auto& [path, data] : stage.overrides) {
-            out.overrides.insert_or_assign(path, data);
-        }
-        if (!stage.scripts.empty()) {
-            out.scripts.stages[stage.stage] = {stage.scripts, stage.placed};
-        }
-    }
-    return out;
-}
-
-fs::path defaultProgram(const stagekit::IFramework& framework) {
-    for (const fs::path& path : framework.defaultPaths()) {
+fs::path defaultProgram(const stagekit::ILauncher& launcher) {
+    for (const fs::path& path : launcher.defaultPaths()) {
         try {
             if (fs::exists(path)) {
-                return framework.findProgram(path);
+                return launcher.findProgram(path);
             }
         } catch (const stagekit::Error& error) {
             std::cerr << error.what() << '\n';
@@ -70,19 +30,28 @@ fs::path defaultProgram(const stagekit::IFramework& framework) {
     return {};
 }
 
+const stagekit::IGame* firstOf(const stagekit::Games& games) {
+    if (games.empty()) {
+        stagekit::fail("no plugin brings a game, install stageforge again");
+    }
+    return games.front().get();
+}
+
 void writeSettings(const fs::path& folder, const json& settings) {
     fs::create_directories(folder);
-    stagekit::replaceText(folder / kSettings, settings.dump(2) + "\n");
+    stagekit::replaceText(folder / kPlaySettings, settings.dump(2) + "\n");
 }
 
 }  // namespace
 
-Playtest::Playtest(stagekit::Frameworks frameworks, PlayPaths paths)
-    : frameworks_(std::move(frameworks)),
+Playtest::Playtest(stagekit::Games games, PlayPaths paths, std::function<void()> wake)
+    : games_(std::move(games)),
       paths_(std::move(paths)),
       project_(paths_.data / "play"),
-      framework_(frameworks_.at(0).get()),
-      saves_(paths_.data / "saves.json", paths_.bundledSaves) {
+      chosen_(firstOf(games_)),
+      wanted_(chosen_->id()),
+      saves_(paths_.data / "saves.json", paths_.bundledSaves),
+      running_(std::move(wake)) {
     readSettings();
 }
 
@@ -92,44 +61,83 @@ void Playtest::setProject(const fs::path& folder) {
     ++revision_;
 }
 
+void Playtest::readChoices() {
+    const fs::path file = paths_.data / kPlaySettings;
+    programs_.clear();
+    disc_.clear();
+    if (!fs::is_regular_file(file)) {
+        return;
+    }
+    try {
+        const json in = stagekit::parseJson(stagekit::readText(file));
+        disc_ = in.value("disc", std::string());
+        programs_ = in.at("programs").get<std::map<std::string, std::string>>();
+    } catch (const std::exception& error) {
+        std::cerr << file.string() << ": " << error.what() << '\n';
+    }
+}
+
 void Playtest::readSettings() {
-    const fs::path own = project_ / kSettings;
-    const fs::path file = fs::is_regular_file(own) ? own : paths_.data / kSettings;
+    readChoices();
+    const fs::path own = project_ / kPlaySettings;
+    const fs::path file = fs::is_regular_file(own) ? own : paths_.data / kPlaySettings;
+    const stagekit::IGame* before = chosen_;
     try {
         read(file);
     } catch (const std::exception& error) {
-        programs_.clear();
         std::cerr << file.string() << ": " << error.what() << '\n';
     }
-    saves_.use(*framework_);
-    readOptions();
+    if (chosen_ != before) {
+        running_.disconnect();
+    }
+    readGame();
 }
 
 fs::path Playtest::program() const {
-    if (!paths_.program.empty()) {
-        return framework_->findProgram(paths_.program);
+    const stagekit::ILauncher* launcher = chosen_->launcher();
+    if (launcher == nullptr) {
+        return {};
     }
-    const auto known = programs_.find(framework_->id());
+    if (!paths_.program.empty()) {
+        return launcher->findProgram(paths_.program);
+    }
+    const auto known = programs_.find(chosen_->id());
     if (known != programs_.end() && fs::is_regular_file(known->second)) {
         return known->second;
     }
-    return defaultProgram(*framework_);
+    return defaultProgram(*launcher);
 }
 
-void Playtest::setFramework(const std::string& id) {
-    const auto found = std::ranges::find(frameworks_, id, &stagekit::IFramework::id);
-    if (found == frameworks_.end()) {
-        stagekit::fail("there is no framework called {}", id);
+const stagekit::IGame& Playtest::game(const std::string& id) const {
+    const auto found = std::ranges::find(games_, id, &stagekit::IGame::id);
+    if (found == games_.end()) {
+        stagekit::fail("there is no game called {}", id);
     }
-    framework_ = found->get();
-    saves_.use(*framework_);
-    readOptions();
+    return **found;
+}
+
+bool Playtest::hasGame(const std::string& id) const {
+    return std::ranges::find(games_, id, &stagekit::IGame::id) != games_.end();
+}
+
+void Playtest::chooseGame(const std::string& id) {
+    chosen_ = &game(id);
+    running_.disconnect();
+    wanted_ = id;
+    readGame();
     ++revision_;
+    writeChoice([&](json& choices) { choices["framework"] = id; });
     write();
 }
 
+std::string Playtest::missingGame() const {
+    return wanted_ == chosen_->id()
+               ? std::string()
+               : "This project was played with " + wanted_ + ", and its plugin is not here";
+}
+
 void Playtest::addMod(const fs::path& folder) {
-    static_cast<void>(framework_->readMod(folder));
+    static_cast<void>(stagekit::required(chosen_->mods(), *chosen_).readMod(folder));
     otherMods_.add(fs::absolute(folder).lexically_normal());
     write();
 }
@@ -145,17 +153,18 @@ void Playtest::setModOn(const fs::path& folder, bool on) {
 }
 
 stagekit::GameOptions Playtest::modOptions(const fs::path& folder) const {
-    return framework_->readModOptions(home(), folder);
+    const stagekit::IGameOptions* options = chosen_->options();
+    return options != nullptr ? options->readModOptions(home(), folder) : stagekit::GameOptions();
 }
 
 void Playtest::setModOption(const fs::path& folder, const std::string& id,
                             const stagekit::OptionValue& value) {
-    framework_->setModOption(home(), folder, id, value);
+    stagekit::required(chosen_->options(), *chosen_).setModOption(home(), folder, id, value);
     otherMods_.noteOptions();
 }
 
 void Playtest::resetModOptions(const fs::path& folder) {
-    framework_->resetModOptions(home(), folder);
+    stagekit::required(chosen_->options(), *chosen_).resetModOptions(home(), folder);
     otherMods_.noteOptions();
 }
 
@@ -165,31 +174,56 @@ void Playtest::setRestartOnChange(bool on) {
 }
 
 void Playtest::setProgram(const fs::path& chosen) {
-    programs_[framework_->id()] = framework_->findProgram(chosen).string();
+    const std::string found =
+        stagekit::required(chosen_->launcher(), *chosen_).findProgram(chosen).string();
+    programs_[chosen_->id()] = found;
     paths_.program.clear();
+    readGame();
     ++revision_;
-    write();
+    writeChoice([&](json& choices) { choices["programs"][chosen_->id()] = found; });
 }
 
-void Playtest::start(stagekit::Mod mod, const std::string& stage, const StartPoint& from,
-                     const fs::path& program) {
-    launch(std::move(mod), toPlace(stage, from), program);
+void Playtest::setDisc(const fs::path& chosen) {
+    disc_ = chosen;
+    paths_.disc.clear();
+    ++revision_;
+    writeChoice([&](json& choices) { choices["disc"] = chosen.string(); });
 }
 
-void Playtest::launch(stagekit::Mod mod, stagekit::StartPlace place, const fs::path& program) {
-    mod = flow_.prepare(std::move(mod));
-    held_ = filesOf(mod);
-    packs_ = mod.texturePacks;
-    otherMods_.noteLoaded(*framework_);
-    game_.start(*framework_, {.mod = std::move(mod),
-                              .otherMods = otherMods_.inUse(),
-                              .start = std::move(place),
-                              .program = program,
-                              .disc = paths_.disc,
-                              .home = home(),
-                              .gameFiles = gameFiles(),
-                              .save = saves_.chosen(),
-                              .link = &link_});
+bool Playtest::needsDisc() const {
+    if (!usesDisc()) {
+        return false;
+    }
+    return disc().empty() ? !fs::is_directory(gameFiles()) : !fs::exists(disc());
+}
+
+void Playtest::start(const stagekit::IMod& mod, const std::string& stage, const StartPoint& from,
+                     const fs::path& program, const fs::path& changedMaps) {
+    changedMaps_ = changedMaps;
+    launch(mod, toPlace(stage, from), program);
+}
+
+std::shared_ptr<const stagekit::IMod> Playtest::watched(const stagekit::IMod& mod) {
+    std::shared_ptr<stagekit::IMod> out = mod.copy();
+    flow_.prepare(*out);
+    return out;
+}
+
+void Playtest::launch(const stagekit::IMod& mod, stagekit::StartPlace place,
+                      const fs::path& program) {
+    held_ = watched(mod);
+    otherMods_.noteLoaded(*chosen_);
+    game_.start(*chosen_, {.mod = held_,
+                           .otherMods = otherMods_.inUse(),
+                           .start = std::move(place),
+                           .program = program,
+                           .disc = disc(),
+                           .home = home(),
+                           .gameFiles = gameFiles(),
+                           .projectFiles = changedMaps_,
+                           .save = saves_.chosen(),
+                           .link = &link_});
+    ++launches_;
 }
 
 void Playtest::move(const std::string& stage, const StartPoint& to) {
@@ -205,28 +239,36 @@ void Playtest::requireConnected(std::string_view what) const {
     }
 }
 
-void Playtest::restart(stagekit::Mod mod, const StartPoint& from) {
+void Playtest::restart(const stagekit::IMod& mod, const StartPoint& from,
+                       const fs::path& changedMaps) {
     if (std::exchange(restarting_, true)) {
         return;
     }
+    changedMaps_ = changedMaps;
     stagekit::StartPlace place = toPlace(link_.game().stage, from);
-    link_.readMemory([this, mod = std::move(mod), place = std::move(place)](
-                         bool failed, const std::string& answer) mutable {
+    link_.readMemory([this, mod = std::shared_ptr<const stagekit::IMod>(mod.copy()),
+                      place = std::move(place)](bool failed, const std::string& answer) mutable {
         restarting_ = false;
         if (failed) {
             game_.addProblem("The game was not restarted, it did not hand over its memory");
             return;
         }
         place.memory = answer;
-        launch(std::move(mod), std::move(place), program());
+        launch(*mod, std::move(place), program());
     });
 }
 
 void Playtest::update() {
     game_.update();
     link_.update();
+    const bool isStopped = game_.state() == GameProcess::State::Stopped;
+    if (!std::exchange(wasStopped_, isStopped) && isStopped) {
+        link_.disconnect();
+        running_.disconnect();
+    }
+    updateRunning();
     if (game_.state() == GameProcess::State::Playing) {
-        otherMods_.watch(*framework_);
+        otherMods_.watch(*chosen_);
     }
     if (std::exchange(wasConnected_, link_.connected()) && !wasConnected_) {
         readOptions();
@@ -239,8 +281,33 @@ void Playtest::update() {
     }
 }
 
+void Playtest::updateRunning() {
+    const bool isPlaying = game_.state() == GameProcess::State::Playing;
+    if (!std::exchange(wasPlaying_, isPlaying) && isPlaying && chosen_->running() != nullptr) {
+        connect();
+    }
+    running_.update();
+    for (const std::string& problem : running_.takeProblems()) {
+        game_.addProblem(problem);
+    }
+}
+
+void Playtest::readGame() {
+    gameProblem_.clear();
+    try {
+        saves_.use(*chosen_, program());
+        readOptions();
+    } catch (const std::exception& error) {
+        options_ = {};
+        ++optionReads_;
+        gameProblem_ = chosen_->title() + ": " + error.what();
+    }
+}
+
 void Playtest::readOptions() {
-    options_ = framework_->readOptions(home());
+    const stagekit::IGameOptions* options = chosen_->options();
+    options_ =
+        options != nullptr ? options->readOptions({program(), home()}) : stagekit::GameOptions();
     ++optionReads_;
 }
 
@@ -255,7 +322,7 @@ void Playtest::setOption(const std::string& id, const stagekit::OptionValue& val
         link_.setOption(id, value);
         return;
     }
-    framework_->setOption(home(), id, value);
+    stagekit::required(chosen_->options(), *chosen_).setOption({program(), home()}, id, value);
     readOptions();
 }
 
@@ -277,30 +344,42 @@ void Playtest::runCode(const std::string& code) {
     });
 }
 
+void Playtest::note(const std::string& text) {
+    answers_.push_back({.source = stagekit::LogLine::Source::Engine,
+                        .level = stagekit::LogLine::Level::Warning,
+                        .text = text});
+}
+
 std::vector<stagekit::LogLine> Playtest::takeLines() {
     std::vector<stagekit::LogLine> lines = game_.takeLines();
     std::ranges::move(std::exchange(answers_, {}), std::back_inserter(lines));
     return lines;
 }
 
-void Playtest::refresh(stagekit::Mod mod) {
-    if (game_.state() == GameProcess::State::Playing) {
-        mod = flow_.prepare(std::move(mod));
-        framework_->refresh(mod, home());
-        held_ = filesOf(mod);
-        if (packs_ != mod.texturePacks) {
-            packs_ = mod.texturePacks;
-            link_.reloadTextures();
-        }
+void Playtest::connect() {
+    if (const stagekit::IRunningGames* games = chosen_->running()) {
+        running_.connect(*games, program());
+        return;
+    }
+    stagekit::required(chosen_->launcher(), *chosen_).installLink(link_, program());
+}
+
+void Playtest::refresh(const stagekit::IMod& mod) {
+    if (game_.state() != GameProcess::State::Playing) {
+        return;
+    }
+    const bool newTextures = changeTo(mod).textures;
+    std::shared_ptr<const stagekit::IMod> next = watched(mod);
+    stagekit::required(chosen_->launcher(), *chosen_).refresh(*next, home());
+    held_ = std::move(next);
+    if (newTextures) {
+        link_.reloadTextures();
     }
 }
 
-bool Playtest::holdsOverrides(const stagekit::Mod& mod) const {
-    return held_.overrides == filesOf(mod).overrides;
-}
-
-bool Playtest::holds(const stagekit::Mod& mod) {
-    return held_ == filesOf(flow_.prepare(mod)) && packs_ == mod.texturePacks;
+stagekit::ModChange Playtest::changeTo(const stagekit::IMod& mod) {
+    return held_ ? watched(mod)->changedFrom(*held_)
+                 : stagekit::ModChange{.any = true, .files = true, .textures = true};
 }
 
 void Playtest::read(const fs::path& file) {
@@ -308,13 +387,11 @@ void Playtest::read(const fs::path& file) {
     if (!fs::is_regular_file(file)) {
         return;
     }
-    const json in = json::parse(stagekit::readText(file));
-    programs_ = in.at("programs").get<std::map<std::string, std::string>>();
-    const auto found = std::ranges::find(frameworks_, in.at("framework").get<std::string>(),
-                                         &stagekit::IFramework::id);
-    if (found != frameworks_.end()) {
-        framework_ = found->get();
-    }
+    const json in = stagekit::parseJson(stagekit::readText(file));
+    const auto found =
+        std::ranges::find(games_, in.at("framework").get<std::string>(), &stagekit::IGame::id);
+    wanted_ = in.at("framework").get<std::string>();
+    chosen_ = found != games_.end() ? found->get() : games_.front().get();
     std::vector<OtherMod> mods;
     for (const auto& [key, on] : {std::pair("mods", true), std::pair("modsOff", false)}) {
         for (const auto& folder : in.value(key, std::vector<std::string>())) {
@@ -324,9 +401,22 @@ void Playtest::read(const fs::path& file) {
     otherMods_.set(std::move(mods), in.value("restartOnChange", false));
 }
 
+void Playtest::writeChoice(const std::function<void(json& choices)>& change) const {
+    const fs::path file = paths_.data / kPlaySettings;
+    json choices{{"framework", wanted_}, {"programs", programs_}, {"disc", disc_.string()}};
+    if (fs::is_regular_file(file)) {
+        try {
+            choices.update(stagekit::parseJson(stagekit::readText(file)));
+        } catch (const std::exception& error) {
+            std::cerr << file.string() << ": " << error.what() << '\n';
+        }
+    }
+    change(choices);
+    writeSettings(paths_.data, choices);
+}
+
 void Playtest::write() const {
-    json out{{"framework", framework_->id()}, {"programs", programs_}};
-    writeSettings(paths_.data, out);
+    json out{{"framework", wanted_}};
     out["mods"] = out["modsOff"] = json::array();
     for (const auto& [folder, on] : otherMods_.list()) {
         out[on ? "mods" : "modsOff"].push_back(folder.string());

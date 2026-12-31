@@ -7,6 +7,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "stagekit/utility/project_paths.hpp"
 
 namespace stageforge {
@@ -99,7 +100,7 @@ SoundEdits readSoundEdits(const std::filesystem::path& file) {
         return out;
     }
     try {
-        const json in = json::parse(stagekit::readText(file));
+        const json in = stagekit::parseJson(stagekit::readText(file));
         if (in.at("version").get<int>() > kVersion) {
             stagekit::fail("{} was saved by a newer stageforge, update to open it", file.string());
         }

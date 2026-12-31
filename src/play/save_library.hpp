@@ -1,12 +1,14 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "stagekit/framework/framework.hpp"
+#include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
 
@@ -30,7 +32,7 @@ public:
     [[nodiscard]] std::optional<stagekit::SaveChoice> chosen() const;
     [[nodiscard]] unsigned revision() const { return revision_; }
 
-    void use(const stagekit::IFramework& framework);
+    void use(const stagekit::IGame& game, const std::filesystem::path& program);
     void scan();
     void choose(const std::optional<stagekit::SaveChoice>& choice);
     void chooseFile(const std::filesystem::path& file);
@@ -47,11 +49,12 @@ private:
                                                const std::filesystem::path& root) const;
     void addFound(const std::string& title, const std::filesystem::path& root);
     void read();
-    void write();
+    void write(const std::function<void(nlohmann::json& kept)>& change);
 
     std::filesystem::path settings_;
     std::filesystem::path bundled_;
-    const stagekit::IFramework* framework_ = nullptr;
+    const stagekit::IGame* game_ = nullptr;
+    std::filesystem::path program_;
     std::map<std::string, Kept> kept_;
     std::vector<SaveFolder> folders_;
     unsigned revision_ = 0;

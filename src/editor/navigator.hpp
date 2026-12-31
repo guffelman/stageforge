@@ -20,6 +20,7 @@ public:
         : scene_(scene), view_(view), picker_(picker), selection_(selection) {}
 
     void goToStart();
+    void lookOver(const stagekit::Bounds& bounds);
     void goToArrival(const level::Arrival& arrival);
     void goToRoom(unsigned room);
     void goTo(const StageView& view);

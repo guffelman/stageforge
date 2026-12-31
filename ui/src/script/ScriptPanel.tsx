@@ -4,14 +4,16 @@ import {type Aim, FlowEditor, packOf, useFlowHost, useSimple} from "luauflow/edi
 import Empty from "../controls/Empty";
 import Icon, {COLORS} from "../controls/Icon";
 import type {PanelProps} from "../controls/panel";
-import {endOf, fileTitle, firstBodyEnd, insertEntry, type Role, SCRIPTS, scriptTitle, useOwnNames} from "../courage";
+import SureButton from "../controls/SureButton";
+import {endOf, type Entry, firstBodyEnd, insertEntry, type Role, SCRIPTS, scriptTitle, shaderTitle, useOwnNames} from "../courage";
 import {usesTabs, withSpaces, withTabs} from "../luau/luau";
 import TestResults from "../play/TestResults";
-import {placedProblem, useTests, type Placed} from "../play/tests";
+import {placedProblem, runOf, useTests, type Placed} from "../play/tests";
 import {useFlowRun} from "../play/useFlowRun";
+import {usePlaceWord} from "../stage/placeWord";
 import type {ShownLine} from "../state/log";
 import type {ScriptFile, ShaderFile} from "../state/protocol";
-import {offerFlow, setPointing, setShowsFlow, useLatest} from "../state/store";
+import {offerFlow, setPointing, setShowsFlow, useGoTo, useLatest} from "../state/store";
 import CodeField, {type Caret} from "./CodeField";
 import {POINT_AT, startPointing} from "./pointing";
 import Reference from "./Reference";
@@ -21,6 +23,8 @@ const HEAD = 36;
 const PROBLEM = 26;
 const TESTS = 30;
 const REFERENCE = 360;
+const LEAST_CODE = 320;
+const ROOM_FOR_BOTH = 800;
 
 function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number) {
   const place = `.${stage === "" ? "actors" : stage}.${name}`;
@@ -30,7 +34,7 @@ function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number)
 
 function shaderProblem(shaders: ShaderFile[], name: string) {
   const problem = shaders.find((shader) => shader.name === name)?.problem ?? "";
-  const [, line, text] = /^(\d+): (.*)$/.exec(problem) ?? [];
+  const [, line, text] = /^line (\d+): (.*)$/.exec(problem) ?? [];
   return problem === "" ? null : {line: line === undefined ? null : Number(line), text: text ?? problem};
 }
 
@@ -53,6 +57,9 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const log = useLatest("log");
   const {connected} = useLatest("live");
   const {actors} = useLatest("actors");
+  const {stage} = useLatest("scene");
+  const {one} = usePlaceWord();
+  const goTo = useGoTo();
   const {problems} = useLatest("scriptProblems");
   const {hints} = useLatest("scriptHints");
   const {names: tests, results, failures} = useTests(script);
@@ -63,7 +70,9 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const offer = useLatest("offer");
   const own = useOwnNames();
   const [isSimple, setIsSimple] = useSimple();
-  const [showsReference, setShowsReference] = useState(true);
+  const [wantsReference, setWantsReference] = useState<boolean | null>(null);
+  const showsReference = wantsReference ?? width >= ROOM_FOR_BOTH;
+  const [pointed, setPointed] = useState<Entry | null>(null);
   const flow = useLatest("flow");
   const {host, receive, save} = useFlowHost(
     (asked) => send({type: "askFlow", text: asked}),
@@ -87,7 +96,12 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const isFlow = showsFlow && script !== null && !script.shader;
   const run = useFlowRun(isFlow ? script : null, script === null ? "" : asWritten(text, script.text), send);
   if (script === null) {
-    return <Empty icon="script" text="Open a script from Assets, or select an actor and give it one" height={height} />;
+    return (
+      <Empty icon="script" text="Open one of your scripts, or select an actor and give it one" height={height}>
+        <button className="action" onClick={() => goTo("scripts")}>Show my scripts</button>
+        {stage !== "" && <button className="action" onClick={() => send({type: "stageScript"})}>{`Script of this ${one}`}</button>}
+      </Empty>
+    );
   }
 
   const change = (next: string) => {
@@ -114,7 +128,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
     <div className="column">
       <div className="script-head" style={{height: HEAD}}>
         <Icon name="script" color={COLORS.area} />
-        <span className="strong">{script.shader ? fileTitle(script.name) : scriptTitle(script)}</span>
+        <span className="strong">{script.shader ? shaderTitle(script.name) : scriptTitle(script)}</span>
         <span className="quiet">{`${script.name}.${script.shader ? "hlsl" : "luau"}`}</span>
         {!script.shader && (
           <div className="flow-switch">
@@ -142,13 +156,13 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
           <span>{connected ? "Apply to the game" : saved}</span>
         </button>
         {tests.length > 0 && (
-          <button className="action" disabled={unsaved} onClick={() => send({type: "runTests", script: script.name, names: tests})}>
+          <button className="action" disabled={unsaved} onClick={() => send(runOf(script, tests))}>
             <Icon name="play" size={12} />
             <span>Run tests</span>
           </button>
         )}
         {!isFlow && (
-          <button className={showsReference ? "action on" : "action"} onClick={() => setShowsReference(!showsReference)}>
+          <button className={showsReference ? "action on" : "action"} onClick={() => setWantsReference(!showsReference)}>
             <Icon name="search" size={12} />
             <span>Reference</span>
           </button>
@@ -157,10 +171,17 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
           <Icon name="open" size={12} />
           <span>Open in my editor</span>
         </button>
-        <button className="action" onClick={() => send({type: "closeScript"})}>
-          <Icon name="close" size={11} />
-          <span>{unsaved ? "Discard" : "Close"}</span>
-        </button>
+        {unsaved ? (
+          <SureButton className="action" sure="Discard changes" onSure={() => send({type: "closeScript"})}>
+            <Icon name="close" size={11} />
+            <span>Discard</span>
+          </SureButton>
+        ) : (
+          <button className="action" onClick={() => send({type: "closeScript"})}>
+            <Icon name="close" size={11} />
+            <span>Close</span>
+          </button>
+        )}
       </div>
       <div className="script-body" style={{height: room}}>
         {isFlow && (
@@ -189,12 +210,13 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
           </div>
         )}
         {showsReference && !isFlow && (
-          <div className="script-reference" style={{width: REFERENCE}}>
+          <div className="script-reference" style={{width: Math.min(REFERENCE, Math.max(0, width - LEAST_CODE))}}>
             <Reference
               key={String(script.shader)}
               shader={script.shader}
               actors={actors}
               height={room}
+              onPoint={setPointed}
               onPick={(entry) => {
                 const next = insertEntry(text, caret.current.at, entry);
                 caret.current = {at: next.caret, moved: true};
@@ -208,6 +230,8 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
       <div className={shown === undefined ? "script-problem none" : "script-problem"} style={{height: PROBLEM}}>
         {shown === undefined ? "No problems found" : problemText(shown)}
         {all.length > 1 && <span className="quiet">{`and ${all.length - 1} more`}</span>}
+        <div className="grow" />
+        {pointed !== null && <span className="pointed">{`${pointed.title}   ${pointed.note}`}</span>}
       </div>
     </div>
   );

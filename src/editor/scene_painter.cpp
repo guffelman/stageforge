@@ -9,6 +9,7 @@
 #include <tuple>
 #include <utility>
 
+#include "assets/paint_base.hpp"
 #include "assets/piece_source.hpp"
 #include "courage/game/actor_settings.hpp"
 #include "courage/game/scenery_actors.hpp"
@@ -18,6 +19,7 @@
 #include "editor/gizmo.hpp"
 #include "scene/level.hpp"
 #include "scene/object_kind.hpp"
+#include "scene/own_look.hpp"
 
 namespace stageforge {
 namespace {
@@ -29,6 +31,8 @@ constexpr Tint kSelectedTint{1, 0.55F, 0.12F, 0.4F};
 constexpr float kLineHalf = 3;
 constexpr float kProbeHalf = 12;
 constexpr float kProbeGain = 3;
+constexpr Tint kSwingTint{0.45F, 0.62F, 0.85F, 0.8F};
+constexpr Tint kHitTint{1, 0.2F, 0.12F, 1};
 constexpr Tint kWireTint{1, 0.62F, 0.42F, 0.9F};
 constexpr float kDegrees = 180 / std::numbers::pi_v<float>;
 constexpr Tint kBarrierTint{0.95F, 0.25F, 0.22F, 0.6F};
@@ -44,6 +48,8 @@ constexpr std::array<Tint, kKindNames.size()> kKindTints{{
     {0.96F, 0.83F, 0.37F, 0.9F},
     {0.98F, 0.62F, 0.25F, 0.9F},
     {0.96F, 0.83F, 0.37F, 0.9F},
+    {},
+    {0.42F, 0.50F, 0.58F, 0.9F},
 }};
 
 Tint markerTint(const Object& object) {
@@ -106,12 +112,19 @@ Tint modelTint(const Object& object) {
     return object.use == ModelUse::Barrier ? kBarrierTint : Tint{};
 }
 
+std::array<float, 4> lookOf(const Object& object) {
+    return object.isProp() ? ownLook(*object.prop) : std::array<float, 4>{};
+}
+
 LightKind lightOf(Plant plant) {
     const bool grass = plant == Plant::Grass || plant == Plant::WaterGrass;
     return grass ? LightKind::Grass : LightKind::Actor;
 }
 
 LightKind lightOf(const Object& object) {
+    if (object.isProp()) {
+        return LightKind::Place;
+    }
     if (object.isModel()) {
         return object.isCreature() ? LightKind::Actor : LightKind::Ground;
     }
@@ -157,9 +170,10 @@ void moveInto(std::vector<InstanceGroup>& out, Batches<Key> batches) {
 
 }  // namespace
 
-std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& selected) const {
+std::vector<InstanceGroup> ScenePainter::groups(std::span<const Object* const> near,
+                                                const std::set<ObjectId>& selected) const {
     if (view_.showsAsset()) {
-        return {{.key = kAssetKey, .instances = {Instance{}}}};
+        return {{.key = view_.showsPaint() ? kPaintKey : kAssetKey, .instances = {Instance{}}}};
     }
     Batches<std::string_view> models;
     Batches<Plant> plants;
@@ -182,21 +196,21 @@ std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& select
             placement.scale = placed->scale;
             if (!view_.showsBaked() || !isBaked(object) || selected.contains(object.id)) {
                 models[{placed->key, room, lightOf(object)}].push_back(
-                    {placement.matrix().cells(), tint});
+                    {placement.matrix().cells(), tint, lookOf(object)});
             }
             add(view_.modelLamps(object), room, models);
         }
     };
-    for (const auto& [id, object] : scene_.objects()) {
-        if (!view_.shows(object)) {
+    for (const Object* object : near) {
+        if (!view_.shows(*object)) {
             continue;
         }
-        const Tint tint = selected.contains(id) ? kSelectedTint : modelTint(object);
-        const SceneView::StandIn* acting = view_.standIn(id);
+        const Tint tint = selected.contains(object->id) ? kSelectedTint : modelTint(*object);
+        const SceneView::StandIn* acting = view_.standIn(object->id);
         if (acting == nullptr) {
-            draw(object, tint);
+            draw(*object, tint);
         } else if (!acting->hidden) {
-            draw(posed(object, *acting), tint);
+            draw(posed(*object, *acting), tint);
         }
     }
     moveInto(out, std::move(models));
@@ -211,6 +225,9 @@ std::vector<InstanceGroup> ScenePainter::groups(const std::set<ObjectId>& select
 }
 
 bool ScenePainter::hasMarker(const Object& object) const {
+    if (object.isProp() && !view_.showsBox(object)) {
+        return false;
+    }
     return view_.shows(object) && !view_.showsPlants(object) && !view_.findModel(object);
 }
 
@@ -236,6 +253,12 @@ void ScenePainter::addMarker(const Object& object, const std::array<float, 4>& t
         addLampMarker(object, tint, out);
         return;
     }
+    if (object.isProp()) {
+        const auto [center, half] = view_.propBox(object);
+        const stagekit::Matrix place = object.placement().matrix();
+        out.push_back(shifted(box(center, half, tint, 0, kWireMode), shift * place));
+        return;
+    }
     const float yaw = yawDegrees(object);
     const SceneView::Box marker = view_.boundingBox(object);
     out.push_back(shifted(box(marker.center, marker.half, tint, yaw, kWireMode), shift));
@@ -246,12 +269,12 @@ void ScenePainter::addMarker(const Object& object, const std::array<float, 4>& t
     }
 }
 
-void ScenePainter::addPaths(std::vector<Instance>& out) const {
+void ScenePainter::addPaths(std::span<const Object* const> near, std::vector<Instance>& out) const {
     std::map<std::tuple<std::size_t, std::string_view, std::size_t, std::size_t>, const Object*>
         points;
-    for (const auto& [id, object] : scene_.objects()) {
-        if (object.path && view_.shows(object)) {
-            points[{object.file, object.tag, object.path->path, object.path->point}] = &object;
+    for (const Object* object : near) {
+        if (object->path && view_.shows(*object)) {
+            points[{object->file, object->tag, object->path->path, object->path->point}] = object;
         }
     }
     for (const auto& [place, object] : points) {
@@ -269,6 +292,18 @@ void ScenePainter::addPaths(std::vector<Instance>& out) const {
     }
 }
 
+void ScenePainter::addTrail(std::vector<Instance>& out) const {
+    const auto& [id, lines] = view_.trail();
+    const Object* const object = scene_.find(id);
+    if (object == nullptr || !view_.shows(*object)) {
+        return;
+    }
+    const stagekit::Matrix shift = view_.shift(*object);
+    for (const auto& [from, to, isHit] : lines) {
+        out.push_back(shifted(line(from, to, isHit ? kHitTint : kSwingTint), shift));
+    }
+}
+
 void ScenePainter::addProbes(std::vector<Instance>& out) const {
     if (!view_.showsProbes()) {
         return;
@@ -280,13 +315,14 @@ void ScenePainter::addProbes(std::vector<Instance>& out) const {
     }
 }
 
-std::vector<Instance> ScenePainter::markers() const {
+std::vector<Instance> ScenePainter::markers(std::span<const Object* const> near) const {
     std::vector<Instance> out;
-    addPaths(out);
+    addPaths(near, out);
+    addTrail(out);
     addProbes(out);
-    for (const auto& [id, object] : scene_.objects()) {
-        if (hasMarker(object)) {
-            addMarker(object, markerTint(object), out);
+    for (const Object* object : near) {
+        if (hasMarker(*object)) {
+            addMarker(*object, markerTint(*object), out);
         }
     }
     return out;

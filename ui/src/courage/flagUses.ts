@@ -39,7 +39,7 @@ export function flagsIn(stage: string, objects: ListedObject[]): FlagUses {
       if (known.every((use) => use.title !== title)) found.set(flag, [...known, {title, object}]);
     }
   };
-  add(stages[stage] ?? [], "Picks the version of the stage", null);
+  add(stages[stage] ?? [], "Picks the layer of the stage", null);
   for (const object of objects) {
     const name = objectTitle(object);
     const [reads, sets] = sources[actors[object.name] ?? ""] ?? [[], []];

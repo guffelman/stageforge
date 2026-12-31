@@ -50,7 +50,7 @@ export default function CodeField({text, problemLine, problemLines, hints, heigh
   useEffect(() => {
     if (!caret.current.moved || field.current === null) return;
     const {at} = caret.current;
-    field.current.focus();
+    field.current.focus({preventScroll: true});
     field.current.setSelectionRange(at, at);
     caret.current = {at, moved: false};
   });
@@ -102,7 +102,7 @@ export default function CodeField({text, problemLine, problemLines, hints, heigh
         <textarea
           ref={field}
           className="code-field"
-          style={{left: GUTTER, width: size.width, height: size.height}}
+          style={{left: GUTTER, height: size.height}}
           value={text}
           onChange={(event) => typed(event.target.value)}
           onBlur={() => setWord(null)}

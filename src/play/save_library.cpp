@@ -10,6 +10,7 @@
 
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 
@@ -26,7 +27,7 @@ std::pair<unsigned, std::string> sortKey(const SaveFile& save) {
     return {number, std::move(name)};
 }
 
-std::vector<fs::path> saveFilesIn(const fs::path& root, const stagekit::IFramework& framework) {
+std::vector<fs::path> saveFilesIn(const fs::path& root, const stagekit::ISaves& saves) {
     std::vector<fs::path> files;
     if (!fs::is_directory(root)) {
         return files;
@@ -37,7 +38,7 @@ std::vector<fs::path> saveFilesIn(const fs::path& root, const stagekit::IFramewo
         if (each.depth() == kDeepest) {
             each.disable_recursion_pending();
         }
-        if (each->is_regular_file() && framework.isSave(each->path())) {
+        if (each->is_regular_file() && saves.isSave(each->path())) {
             files.push_back(each->path());
         }
     }
@@ -57,7 +58,7 @@ SaveLibrary::SaveLibrary(fs::path settings, fs::path bundled)
 }
 
 std::optional<stagekit::SaveChoice> SaveLibrary::chosen() const {
-    const auto kept = kept_.find(framework_->id());
+    const auto kept = kept_.find(game_->id());
     if (kept == kept_.end() || !kept->second.choice ||
         !fs::is_regular_file(kept->second.choice->file)) {
         return std::nullopt;
@@ -65,16 +66,21 @@ std::optional<stagekit::SaveChoice> SaveLibrary::chosen() const {
     return kept->second.choice;
 }
 
-void SaveLibrary::use(const stagekit::IFramework& framework) {
-    framework_ = &framework;
+void SaveLibrary::use(const stagekit::IGame& game, const fs::path& program) {
+    game_ = &game;
+    program_ = program;
     scan();
 }
 
 void SaveLibrary::scan() {
     folders_.clear();
-    addFound(framework_->title() + " saves", framework_->savesFolder());
-    addFound("Save database", bundled_ / framework_->id());
-    for (const fs::path& root : kept_[framework_->id()].folders) {
+    if (game_->saves() == nullptr) {
+        ++revision_;
+        return;
+    }
+    addFound(game_->title() + " saves", game_->saves()->savesFolder(program_));
+    addFound("Save database", bundled_ / game_->id());
+    for (const fs::path& root : kept_[game_->id()].folders) {
         std::vector<SaveFolder> found = find(root.filename().string(), root);
         if (found.empty() || found.front().path != root) {
             found.insert(found.begin(), {.title = root.filename().string(), .path = root});
@@ -90,10 +96,11 @@ void SaveLibrary::addFound(const std::string& title, const fs::path& root) {
 }
 
 std::vector<SaveFolder> SaveLibrary::find(const std::string& title, const fs::path& root) const {
+    const stagekit::ISaves& saves = stagekit::required(game_->saves(), *game_);
     std::map<fs::path, SaveFolder> found;
-    for (const fs::path& file : saveFilesIn(root, *framework_)) {
+    for (const fs::path& file : saveFilesIn(root, saves)) {
         try {
-            SaveFile save{file, framework_->savedGames(file)};
+            SaveFile save{file, saves.savedGames(file)};
             const fs::path inside = file.parent_path().lexically_relative(root);
             SaveFolder& folder = found[inside];
             folder.title = inside == "." ? title : title + " / " + inside.generic_string();
@@ -112,12 +119,20 @@ std::vector<SaveFolder> SaveLibrary::find(const std::string& title, const fs::pa
 }
 
 void SaveLibrary::choose(const std::optional<stagekit::SaveChoice>& choice) {
-    kept_[framework_->id()].choice = choice;
-    write();
+    kept_[game_->id()].choice = choice;
+    write([&](json& kept) {
+        kept.erase("file");
+        kept.erase("slot");
+        if (choice) {
+            kept["file"] = choice->file.string();
+            kept["slot"] = choice->slot;
+        }
+    });
 }
 
 void SaveLibrary::chooseFile(const fs::path& file) {
-    const std::vector<stagekit::SavedGame> games = framework_->savedGames(file);
+    const std::vector<stagekit::SavedGame> games =
+        stagekit::required(game_->saves(), *game_).savedGames(file);
     if (games.empty()) {
         stagekit::fail("{} has no saved games", file.filename().string());
     }
@@ -129,23 +144,30 @@ void SaveLibrary::addFolder(const fs::path& folder) {
         stagekit::fail("there are no saves in {}", folder.string());
     }
     if (std::ranges::find(folders_, folder, &SaveFolder::path) == folders_.end()) {
-        kept_[framework_->id()].folders.push_back(folder);
+        kept_[game_->id()].folders.push_back(folder);
         scan();
-        write();
+        write([&](json& kept) {
+            json& folders = kept["folders"];
+            if (std::ranges::find(folders, json(folder.string())) == folders.end()) {
+                folders.push_back(folder.string());
+            }
+        });
     }
 }
 
 void SaveLibrary::removeFolder(const fs::path& folder) {
-    std::erase(kept_[framework_->id()].folders, folder);
+    std::erase(kept_[game_->id()].folders, folder);
     scan();
-    write();
+    write([&](json& kept) {
+        std::erase(kept["folders"].get_ref<json::array_t&>(), folder.string());
+    });
 }
 
 void SaveLibrary::read() {
     if (!fs::is_regular_file(settings_)) {
         return;
     }
-    const json all = json::parse(stagekit::readText(settings_));
+    const json all = stagekit::parseJson(stagekit::readText(settings_));
     for (const auto& [id, in] : all.items()) {
         Kept& kept = kept_[id];
         for (const json& folder : in.at("folders")) {
@@ -157,21 +179,22 @@ void SaveLibrary::read() {
     }
 }
 
-void SaveLibrary::write() {
-    json out = json::object();
-    for (const auto& [id, kept] : kept_) {
-        json& each = out[id];
-        each["folders"] = json::array();
-        for (const fs::path& folder : kept.folders) {
-            each["folders"].push_back(folder.string());
-        }
-        if (kept.choice) {
-            each["file"] = kept.choice->file.string();
-            each["slot"] = kept.choice->slot;
+void SaveLibrary::write(const std::function<void(json& kept)>& change) {
+    json all = json::object();
+    if (fs::is_regular_file(settings_)) {
+        try {
+            all = stagekit::parseJson(stagekit::readText(settings_));
+        } catch (const std::exception& error) {
+            std::cerr << settings_.string() << ": " << error.what() << '\n';
         }
     }
+    json& kept = all[game_->id()];
+    if (!kept.contains("folders")) {
+        kept["folders"] = json::array();
+    }
+    change(kept);
     ++revision_;
-    stagekit::replaceText(settings_, out.dump(2) + "\n");
+    stagekit::replaceText(settings_, all.dump(2) + "\n");
 }
 
 }  // namespace stageforge

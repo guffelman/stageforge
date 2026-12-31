@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <vector>
 
-#include "stagekit/framework/framework.hpp"
+#include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
 
@@ -26,16 +26,16 @@ public:
     void remove(const std::filesystem::path& folder);
     void setOn(const std::filesystem::path& folder, bool on);
     void setRestartsGame(bool on);
-    void noteLoaded(const stagekit::IFramework& framework);
+    void noteLoaded(const stagekit::IGame& game);
     void noteOptions();
-    void watch(const stagekit::IFramework& framework);
+    void watch(const stagekit::IGame& game);
 
 private:
     using Clock = std::chrono::steady_clock;
     using FileTimes =
         std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>>;
 
-    [[nodiscard]] FileTimes readTimes(const stagekit::IFramework& framework) const;
+    [[nodiscard]] FileTimes readTimes(const stagekit::IGame& game) const;
 
     std::vector<OtherMod> mods_;
     bool restartsGame_ = false;

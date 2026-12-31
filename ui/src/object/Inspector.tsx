@@ -1,3 +1,4 @@
+import MaterialSection from "../assets/MaterialSection";
 import ModelFiles from "../assets/ModelFiles";
 import UseSection from "../assets/UseSection";
 import {KIND_NAMES} from "../controls/kinds";
@@ -5,12 +6,12 @@ import Row from "../controls/Row";
 import Section from "../controls/Section";
 import Subject from "../controls/Subject";
 import TextField from "../controls/TextField";
-import {groupOf, GROUPS, objectTitle, roomTitle, versionTitle} from "../courage";
+import {bitsOf, groupOf, GROUPS, isCheck, objectTitle, roomTitle, versionTitle} from "../courage";
+import {useHasRooms} from "../stage/Rooms";
 import LiveScripts from "../script/LiveScripts";
 import type {Edit, SceneObject, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
 import Animations from "./Animations";
-import {bitsOf, isCheck} from "./checks";
 import Connections from "./Connections";
 import ExitSection from "./ExitSection";
 import FlameSection from "./FlameSection";
@@ -20,6 +21,7 @@ import LampSection from "./LampSection";
 import LiveState from "./LiveState";
 import PathSection from "./PathSection";
 import Script from "./Script";
+import PutBack from "./PutBack";
 import SelectionActions from "./SelectionActions";
 import SettingsSection from "./SettingsSection";
 import Transform from "./Transform";
@@ -39,11 +41,7 @@ function Head({object, edit, send}: {object: SceneObject; edit: (change: Edit) =
           <TextField value={name} onCommit={(next) => edit({name: next})} />
         </Row>
         {object.change === "changed" && (
-          <Row label="From the game">
-            <button className="link" onClick={() => send({type: "putBack", ids: [object.id]})}>
-              Put it back as it was
-            </button>
-          </Row>
+          <PutBack ids={[object.id]} send={send} />
         )}
         {isOwnModel(object) && (
           <Row label="Shape">
@@ -72,6 +70,7 @@ const NUMBER_MEANING = "People, events and the story use this exit by its number
 export default function Inspector({object, send}: {object: SceneObject; send: Send}) {
   const {stage} = useLatest("scene");
   const {id, room, exit, layer: version} = object;
+  const hasRooms = useHasRooms();
   const isCreature = object.kind === "creature";
   const isModel = object.kind === "model" || isCreature;
   const isRow = object.row;
@@ -90,6 +89,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {object.flame !== null && <FlameSection flame={object.flame} onChange={(flame, preview) => edit({flame, preview})} />}
       {exit !== null && <ExitSection exit={exit} send={send} onChange={(next) => edit({exit: next})} />}
       {object.modelFiles.length > 0 && <ModelFiles files={object.modelFiles} send={send} />}
+      {object.materials.length > 0 && <MaterialSection materials={object.materials} send={send} />}
       <Animations send={send} />
       {(isActor || isCreature) && <Script object={object} send={send} />}
       {isActor && <LiveScripts send={send} />}
@@ -99,12 +99,11 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {isActor && <LiveState send={send} />}
       {(isModel || isActor) && <KeepPrefab send={send} />}
       <Section title="Details">
-        <Row label={isModel ? "File" : "Room"}>
-          <span className="line-name">{isModel ? object.model.split("/").pop() : roomTitle(stage, room)}</span>
-        </Row>
+        {isModel && <Row label="File"><span className="line-name">{object.model.split("/").pop()}</span></Row>}
+        {!isModel && hasRooms && <Row label="Room"><span className="line-name">{roomTitle(stage, room)}</span></Row>}
         {isActor && (
           <Row label="Shown in">
-            <span>{version === null ? "Every version" : `Version ${version}  ${versionTitle(stage, room, version)}`}</span>
+            <span>{version === null ? "Every layer" : `Layer ${version}  ${versionTitle(stage, room, version)}`}</span>
           </Row>
         )}
       </Section>

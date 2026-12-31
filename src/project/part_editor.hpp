@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@ public:
     void setProject(const std::filesystem::path& root, nlohmann::json held);
     void save();
     void edit(nlohmann::json held);
+    void editSaved(const std::function<void(nlohmann::json& held)>& change);
 
     [[nodiscard]] const std::string& name() const { return part_.name; }
     [[nodiscard]] const nlohmann::json& held() const { return held_; }

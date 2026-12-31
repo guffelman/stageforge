@@ -36,9 +36,10 @@ linux:
       libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl-dev libfontconfig-dev libfreetype-dev libgbm-dev libgl-dev libibus-1.0-dev libpipewire-0.3-dev libpulse-dev libudev-dev libvulkan-dev libwayland-dev libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxkbcommon-dev libxrandr-dev libxss-dev libxtst-dev wayland-protocols > /dev/null
     - curl -fsSL https://bun.sh/install | bash -s "bun-v$BUN_VERSION" > /dev/null
     - export PATH="$HOME/.bun/bin:$PATH"
-    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    - cmake --preset release
       -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-    - cmake --build build -j 6
+    - cmake --build --preset release -j 6
+    - cpack --preset release
   artifacts:
-    paths: [build/stageforge]
+    paths: [build/release/Stageforge-*]
     expire_in: 1 week

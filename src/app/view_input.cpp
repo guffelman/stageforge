@@ -70,7 +70,7 @@ void ViewInput::look(bool on) {
 }
 
 Pointer ViewInput::pointerAt(float x, float y, const Area& view) const {
-    const ScreenPoint point{(x - view.x) / view.width * 2 - 1, 1 - (y - view.y) / view.height * 2};
+    const ScreenPoint point{view.across(x), view.up(y)};
     return {.ray = editor_.navigator().camera().ray(point.x, point.y, view.aspect()),
             .point = point,
             .aspect = view.aspect(),

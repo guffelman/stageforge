@@ -14,7 +14,8 @@ import {
   switchLayout,
   useLayouts,
 } from "../state/layouts";
-import {WORKSPACES} from "../state/workspaces";
+import {panelsOf, WORKSPACES} from "../state/workspaces";
+import {usePanels} from "./panels";
 
 const LONGEST = 30;
 
@@ -68,9 +69,10 @@ function LayoutMenu({onClose}: {onClose: () => void}) {
 export default function Rail({top, bottom}: {top: number; bottom: number}) {
   const {workspace} = useLayouts();
   const [open, setOpen] = useState(false);
+  const panels = usePanels();
   return (
     <div className="rail" style={{top, bottom}}>
-      {WORKSPACES.map(({key, title, icon}) => (
+      {WORKSPACES.filter(({key}) => key === workspace || panelsOf(key).some((panel) => panels.has(panel))).map(({key, title, icon}) => (
         <div key={key} className={key === workspace ? "rail-item on" : "rail-item"} onClick={() => openWorkspace(key)}>
           <Icon name={icon} size={17} color={key === workspace ? COLORS.white : COLORS.quiet} />
           <span>{title}</span>

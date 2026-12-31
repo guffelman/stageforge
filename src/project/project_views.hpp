@@ -25,7 +25,7 @@ public:
 
     void keep(const std::string& stage, const StageView& view);
     void setTab(const std::string& tab) { tab_ = tab; }
-    void write() const;
+    void write();
 
     [[nodiscard]] const StageView* find(const std::string& stage) const;
     [[nodiscard]] const std::string& stage() const { return stage_; }
@@ -40,6 +40,7 @@ private:
     std::string stage_;
     std::string tab_;
     std::string problem_;
+    bool canWrite_ = true;
 };
 
 }  // namespace stageforge

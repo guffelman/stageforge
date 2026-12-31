@@ -100,7 +100,10 @@ void addFiles(const UiPorts& ui, Editor& editor) {
         useFile(editor, files.kindOf(path), files.asset(path));
     });
     ui.commands.add("import", [&](const json&) {
-        ui.picker.pick(kModels, [&](const fs::path& file) { dropFile(ui, editor, file); });
+        ui.picker.pick(kModels, [&](const fs::path& file) {
+            dropFile(ui, editor, file);
+            ui.feed.show("view");
+        });
     });
     ui.feed.watch([&] { return files.revision(); }, [&] { return filesMessage(files); });
 }

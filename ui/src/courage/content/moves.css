@@ -1,0 +1,82 @@
+.move-graph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.move-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--box);
+  border-right: 1px solid var(--error);
+  border-left: 1px solid var(--error);
+  cursor: grab;
+}
+
+.move-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: ew-resize;
+}
+
+.move-numbers {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px 16px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.move-swing {
+  display: flex;
+  gap: 6px;
+}
+
+.move-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.move-number .input {
+  width: 56px;
+}
+
+.moments {
+  box-sizing: border-box;
+  padding: 6px 10px;
+  overflow-y: auto;
+}
+
+.moment {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.moment-name {
+  width: 110px;
+}
+
+.moment-sounds {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.moment .picker {
+  width: 190px;
+}
+
+.played-sound {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -1,7 +1,29 @@
 import {useMemo} from "react";
 
-import {findProblems} from "../courage";
+import {findProblems, type Problem, scriptTitle} from "../courage";
 import {useLatest} from "../state/store";
+import {CHOOSE_DISC, discText} from "./DiscNotice";
+import {useMissingDisc} from "./useMissingDisc";
+import {useMissingGame} from "./useMissingGame";
+
+function useGameProblem(): Problem[] {
+  const missing = useMissingGame();
+  return useMemo(() => (missing === undefined ? [] : [{title: missing.title, text: missing.reason}]), [missing]);
+}
+
+function useDiscProblem(): Problem[] {
+  const disc = useMissingDisc();
+  return useMemo(() => (disc === undefined ? [] : [{title: CHOOSE_DISC, text: discText(disc), place: "overview"}]), [disc]);
+}
+
+function useScriptProblems(): Problem[] {
+  const {script} = useLatest("script");
+  const {problems} = useLatest("scriptProblems");
+  return useMemo(
+    () => (script === null || script.shader ? [] : problems.map(({line, text}) => ({title: scriptTitle(script), text: `Line ${line}: ${text}`, place: "script"}))),
+    [script, problems],
+  );
+}
 
 export function useProblems() {
   const {talks} = useLatest("talks");
@@ -13,12 +35,17 @@ export function useProblems() {
   const {menu} = useLatest("menu");
   const {clashes} = useLatest("clashes");
   const {waters} = useLatest("waters");
+  const {problems: creatures} = useLatest("creatures");
+  const {problems: unbuilt} = useLatest("unbuilt");
   const {own, names} = useLatest("stages");
   const {stage, objects} = useLatest("scene");
   const {changed: sounds} = useLatest("sound");
   const files = useLatest("files");
+  const game = useGameProblem();
+  const disc = useDiscProblem();
+  const script = useScriptProblems();
   return useMemo(
-    () => findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, own, known: [...own, ...names], stage, objects, files, sounds}),
-    [talks, cutscenes, members, missions, effects, items, menu, clashes, waters, own, names, stage, objects, files, sounds],
+    () => [...disc, ...game, ...script, ...findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, known: [...own, ...names], stage, objects, files, sounds})],
+    [disc, game, script, talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, names, stage, objects, files, sounds],
   );
 }

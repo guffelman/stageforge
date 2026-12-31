@@ -2,6 +2,7 @@ import Segments from "../controls/Segments";
 import {HERO, stageTitle} from "../courage";
 import type {CameraMode, Send} from "../state/protocol";
 import {useLatest} from "../state/store";
+import {usePlaceWord} from "../stage/placeWord";
 
 const CAMERAS: {key: CameraMode; title: string}[] = [
   {key: "free", title: "Free"},
@@ -12,15 +13,16 @@ const CAMERAS: {key: CameraMode; title: string}[] = [
 
 export default function LiveBar({send}: {send: Send}) {
   const live = useLatest("live");
+  const {one} = usePlaceWord();
   const {changed} = useLatest("otherMods");
   if (!live.connected) return null;
   const {here, stage, camera, frozen, reason, canKeep} = live;
   return (
-    <>
+    <div className="live-place">
       {reason !== "" && <div className="view-group pause-reason">{`Paused by ${reason}`}</div>}
       <div className="view-group live">
         <div className="dot live-dot" />
-        <span className="strong">{here ? "Live" : `The game is in ${stage === "" ? "no stage" : stageTitle(stage)}`}</span>
+        <span className="strong">{here ? "Live" : `The game is in ${stage === "" ? `no ${one}` : stageTitle(stage)}`}</span>
         <div className="divider" />
         <span className="quiet">Camera</span>
         <Segments options={CAMERAS} value={camera} onPick={(choice) => send({type: "liveCamera", camera: choice})} />
@@ -47,6 +49,6 @@ export default function LiveBar({send}: {send: Send}) {
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }

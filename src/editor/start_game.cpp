@@ -2,23 +2,41 @@
 
 #include <utility>
 
+#include "courage/mod/built_mod.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
+namespace {
+
+struct SavedProject {
+    stagekit::Mod mod;
+    std::filesystem::path changedMaps;
+};
+
+SavedProject saveForGame(Document& document) {
+    SavedProject out{.mod = document.save(), .changedMaps = {}};
+    document.finishWrites();
+    if (document.place() != nullptr) {
+        out.changedMaps = document.mapFolder();
+    }
+    return out;
+}
+
+}  // namespace
 
 void startGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartPoint& start) {
-    const stagekit::IFramework& framework = playtest.framework();
     const std::filesystem::path program = playtest.program();
     if (program.empty()) {
-        stagekit::fail("choose the {} program first", framework.title());
+        stagekit::fail("choose the {} program first", playtest.chosenGame().title());
     }
     Document& document = editor.document();
-    playtest.start(document.save(), document.scene().stage(), start, program);
+    const auto [mod, changedMaps] = saveForGame(document);
+    playtest.start(stagekit::BuiltMod(mod), document.scene().stage(), start, program, changedMaps);
     live.noteLoaded();
 }
 
 void moveGame(Editor& editor, Playtest& playtest, LiveStage& live, const StartPoint& start) {
-    playtest.refresh(editor.document().save());
+    playtest.refresh(stagekit::BuiltMod(saveForGame(editor.document()).mod));
     playtest.move(editor.scene().stage(), start);
     live.noteLoaded();
 }
@@ -41,7 +59,8 @@ void restartHere(Editor& editor, Playtest& playtest, LiveStage& live) {
     if (playtest.game().state() != GameProcess::State::Playing || !player) {
         stagekit::fail("press Play first, then the game can restart where Link stands");
     }
-    playtest.restart(editor.document().draft(), *player);
+    const auto [mod, changedMaps] = saveForGame(editor.document());
+    playtest.restart(stagekit::BuiltMod(mod), *player, changedMaps);
     live.noteLoaded();
 }
 

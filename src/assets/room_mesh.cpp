@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <ranges>
+#include <span>
 
 #include "assets/solid_mesh.hpp"
 #include "courage/stage/hidden_faces.hpp"
 #include "scene/wind.hpp"
+#include "stagekit/formats/material_effect.hpp"
 
 namespace stageforge {
 namespace {
@@ -16,6 +19,7 @@ using stagekit::Vec3;
 
 constexpr unsigned kDistortion = 2;
 constexpr unsigned kReflection = 10;
+constexpr std::array<unsigned, 3> kDrawnLate{3, 9, 17};
 
 MeshVertex convert(const stagekit::Mesh& mesh, std::size_t index, const stagekit::Matrix& place) {
     const stagekit::Vertex& vertex = mesh.vertices[index];
@@ -39,6 +43,22 @@ MeshVertex convert(const stagekit::Mesh& mesh, std::size_t index, const stagekit
 bool needsScreen(const Material& material) {
     const auto effect = effectNumber(material);
     return effect == kDistortion || effect == kReflection;
+}
+
+bool isDrawnLate(const Material& material) {
+    const auto effect = effectNumber(material);
+    return effect && std::ranges::find(kDrawnLate, *effect) != kDrawnLate.end();
+}
+
+void setTurns(std::span<Batch> batches) {
+    std::vector<Batch*> entered;
+    for (Batch& batch : std::views::reverse(batches)) {
+        entered.push_back(&batch);
+    }
+    std::ranges::stable_sort(entered, {}, &Batch::joint);
+    for (std::size_t turn = 0; turn < entered.size(); ++turn) {
+        entered[turn]->turn += turn;
+    }
 }
 
 std::uint8_t ambientIndex(std::string_view file) {
@@ -69,8 +89,11 @@ void addMaterials(const std::vector<Material>& materials, MeshData& out) {
 Batch makeBatch(const stagekit::Model& model, const stagekit::Mesh& mesh, std::size_t firstImage) {
     const Material& material = model.materials.at(mesh.material);
     Batch out{.count = mesh.vertices.size(),
+              .joint = mesh.joint,
+              .isDrawnLate = isDrawnLate(material),
               .state = renderState(material),
-              .translucent = isTranslucent(material)};
+              .translucent = isTranslucent(material),
+              .effect = shownEffect(model, mesh)};
     for (std::size_t slot = 0; slot < out.textures.size(); ++slot) {
         if (const auto texture = material.textures[slot]) {
             const auto& header = model.textures.at(*texture).header;
@@ -104,6 +127,7 @@ void MeshData::add(const stagekit::Model& model, const stagekit::Matrix& place,
         count += mesh.vertices.size();
     }
     vertices.reserve(count);
+    const std::size_t firstBatch = batches.size();
     for (const stagekit::Mesh& mesh : model.meshes) {
         if (needsScreen(model.materials.at(mesh.material))) {
             continue;
@@ -113,11 +137,13 @@ void MeshData::add(const stagekit::Model& model, const stagekit::Matrix& place,
         batch.material = firstMaterial + mesh.material;
         batch.shape = mesh.shape;
         batch.ambient = ambient;
+        batch.turn = firstBatch;
         for (std::size_t index = 0; index < mesh.vertices.size(); ++index) {
             const auto& [x, y, z] = vertices.emplace_back(convert(mesh, index, place)).position;
             bounds.add({x, y, z});
         }
     }
+    setTurns(std::span(batches).subspan(firstBatch));
 }
 
 void MeshData::addUvAnimation(const stagekit::TextureAnimation& animation,

@@ -6,11 +6,13 @@
 #include "courage/level/exits.hpp"
 #include "courage/level/layout_patch.hpp"
 #include "courage/level/light_json.hpp"
+#include "project/shaders.hpp"
 #include "scene/level.hpp"
 #include "scene/object_kind.hpp"
 #include "scene/switches.hpp"
 #include "stagekit/framework/option_json.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "ui/topics/world_json.hpp"
 
 namespace stageforge {
 
@@ -22,17 +24,6 @@ ObjectKind shownKind(const Object& object, const Editor& editor) {
     const ObjectKind kind = kindOf(object);
     const bool onGround = kind == ObjectKind::NumberedExit && editor.view().hasPlace(object);
     return onGround ? ObjectKind::Exit : kind;
-}
-
-std::string_view changeOf(const Object& object, const Document& document) {
-    if (document.isCustom() || object.onlyInGame) {
-        return "";
-    }
-    const Object* before = document.original().find(object.id);
-    if (before == nullptr) {
-        return "added";
-    }
-    return *before == object ? "" : "changed";
 }
 
 json pathToJson(const level::PathSpot& spot) {
@@ -49,7 +40,32 @@ std::string ownEffectOf(const Object& object, const Document& document) {
     return document.effects().nameOf(object.params & stagekit::kEffectNumber);
 }
 
+json scriptSwitches(const Object& object) {
+    json out = json::array();
+    for (const std::string_view name : {"switch", "gate"}) {
+        const auto found = object.scriptValues.find(std::string(name));
+        if (found == object.scriptValues.end()) {
+            continue;
+        }
+        if (const double* const number = std::get_if<double>(&found->second)) {
+            out.push_back(static_cast<int>(*number));
+        }
+    }
+    return out;
+}
+
 }  // namespace
+
+std::string_view changeOf(const Object& object, const Document& document) {
+    if (document.isCustom() || object.onlyInGame) {
+        return "";
+    }
+    const Object* before = document.original().find(object.id);
+    if (before == nullptr) {
+        return "added";
+    }
+    return *before == object ? "" : "changed";
+}
 
 json listFiles(const std::vector<GameFile>& files) {
     json out = json::array();
@@ -60,28 +76,64 @@ json listFiles(const std::vector<GameFile>& files) {
 }
 
 json listItem(const Object& object, const Editor& editor) {
-    return {{"id", object.id},
-            {"kind", nameOf(shownKind(object, editor))},
-            {"layer", stagekit::orNull(level::layerOf(object.tag))},
-            {"name", object.name},
-            {"tag", object.tag},
-            {"row", object.isExitRow()},
-            {"room", stagekit::orNull(editor.view().roomOf(object))},
-            {"params", std::format("{:08X}", object.params)},
-            {"angle", object.angle},
-            {"script", object.script},
-            {"ownEffect", ownEffectOf(object, editor.document())},
-            {"live", object.onlyInGame},
-            {"change", changeOf(object, editor.document())},
-            {"placed", editor.view().hasPlace(object)},
-            {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
-            {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
-            {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
+    return {
+        {"id", object.id},
+        {"kind", nameOf(shownKind(object, editor))},
+        {"layer", stagekit::orNull(level::layerOf(object.tag))},
+        {"name", object.name},
+        {"tag", object.tag},
+        {"row", object.isExitRow()},
+        {"room", object.isProp() ? json(nullptr) : stagekit::orNull(editor.view().roomOf(object))},
+        {"params", std::format("{:08X}", object.params)},
+        {"angle", object.angle},
+        {"script", object.script},
+        {"scriptSwitches", scriptSwitches(object)},
+        {"ownEffect", ownEffectOf(object, editor.document())},
+        {"live", object.onlyInGame},
+        {"change", changeOf(object, editor.document())},
+        {"placed", editor.view().hasPlace(object)},
+        {"arrival", object.isSpawn() ? json(arrivalNumber(object)) : json(nullptr)},
+        {"path", object.path ? pathToJson(*object.path) : json(nullptr)},
+        {"exit", object.exit ? level::exitToJson(*object.exit) : json(nullptr)}};
+}
+
+json listMaterials(const std::set<std::string>& names) {
+    json out = json::array();
+    for (const std::string& name : names) {
+        out.push_back({{"name", name}, {"effect", shaderOf(name)}});
+    }
+    return out;
 }
 
 json details(const Object& object, const Editor& editor) {
     json out = listItem(object, editor);
-    out["position"] = {object.position.x, object.position.y, object.position.z};
+    const auto& place = editor.document().place();
+    const stagekit::Vec3 position = place ? place->inGame(object.position) : object.position;
+    const PlaceAxes axes = place ? place->axes : PlaceAxes();
+    const stagekit::Vec3 numbers = axes.written(position);
+    out["position"] = {numbers.x, numbers.y, numbers.z};
+    out["axes"] = json::array();
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        out["axes"].push_back(
+            {{"name", axes.name(axis)}, {"line", std::string(1, axes.line(axis))}});
+    }
+    out["facts"] = object.isProp() ? json(object.prop->facts) : json::array();
+    out["area"] = "";
+    if (object.isProp() && place && place->world) {
+        const AreaBook& areas = place->world->areas;
+        if (const auto area = areas.around(position.x, position.z)) {
+            out["area"] = areas.pathOf(*area);
+        }
+    }
+    out["prop"] = nullptr;
+    out["asset"] = nullptr;
+    if (object.isProp()) {
+        out["prop"] = {{"id", object.prop->id},
+                       {"region", object.prop->region},
+                       {"whole", object.prop->whole},
+                       {"split", editor.objects().hasOtherPieces(object.id)}};
+        out["asset"] = modelToJson(editor, object.model);
+    }
     const stagekit::Vec3 spot = editor.view().shift(object).point(object.position);
     out["spot"] = {spot.x, spot.y, spot.z};
     out["scale"] = nullptr;
@@ -104,6 +156,7 @@ json details(const Object& object, const Editor& editor) {
     }
     out["isRoom"] = object.plan.has_value();
     out["modelFiles"] = listFiles(editor.view().modelFiles(object));
+    out["materials"] = listMaterials(editor.view().ownMaterials(object));
     out["use"] = nameOf(object.use);
     out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
     out["lamp"] = object.lamp ? lampToJson(*object.lamp) : json(nullptr);

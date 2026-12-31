@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "courage/mod/built_mod.hpp"
 #include "editor/start_game.hpp"
 
 namespace stageforge {
@@ -10,16 +11,22 @@ namespace {
 using namespace std::chrono_literals;
 
 constexpr auto kSettled = 300ms;
+constexpr auto kRetry = 5s;
 
 }  // namespace
 
 void LiveMod::update() {
     const OtherMods& others = playtest_.otherMods();
-    if (playing() && others.restartsGame() && others.changed() && live_.playerPoint()) {
+    if (playing() && others.restartsGame() && others.changed() && live_.playerPoint() &&
+        restartedAt_ != others.revision()) {
+        restartedAt_ = others.revision();
         restartHere(editor_, playtest_, live_);
         return;
     }
     Document& document = editor_.document();
+    if (playing() && live_.active()) {
+        document.remakeStage();
+    }
     Seen now{document.animations().revision(),
              document.models().revision(),
              document.sounds().revision(),
@@ -32,38 +39,48 @@ void LiveMod::update() {
              document.itemShapes().revision(),
              document.files().revision(),
              document.plugins().part().revision(),
+             document.stageRemakes(),
              document.scriptPlaces(),
              playtest_.flow().script()};
     if (now != seen_) {
         seen_ = std::move(now);
-        changed_ = Clock::now();
+        due_ = Clock::now() + kSettled;
         pending_ = true;
     }
     if (!pending_ || !playing() || !live_.active() || !document.filesReady() ||
-        Clock::now() - changed_ < kSettled) {
+        Clock::now() < due_) {
         return;
     }
     pending_ = false;
-    const stagekit::Mod draft = document.draft();
-    if (playtest_.holds(draft)) {
+    const stagekit::BuiltMod draft(document.draft());
+    const stagekit::ModChange change = playtest_.changeTo(draft);
+    if (!change.any) {
         return;
     }
-    const bool reload = !playtest_.holdsOverrides(draft);
-    playtest_.refresh(draft);
-    if (reload) {
+    publish(draft);
+    if (document.isStageRemade()) {
+        live_.noteLoaded();
+    }
+    if (change.files) {
         live_.reload();
     }
 }
 
+void LiveMod::publish(const stagekit::IMod& mod) {
+    pending_ = true;
+    due_ = Clock::now() + kRetry;
+    playtest_.refresh(mod);
+    pending_ = false;
+}
+
 void LiveMod::save() {
-    const stagekit::Mod mod = editor_.document().save();
+    const stagekit::BuiltMod mod(editor_.document().save());
     if (!playing()) {
         return;
     }
-    const bool reload = live_.needsReload() || (pending_ && !playtest_.holdsOverrides(mod));
-    playtest_.refresh(mod);
+    const bool reload = live_.needsReload() || (pending_ && playtest_.changeTo(mod).files);
+    publish(mod);
     live_.noteLoaded();
-    pending_ = false;
     if (reload && live_.active()) {
         live_.reload();
     }

@@ -3,6 +3,7 @@
 #include <format>
 #include <utility>
 
+#include "project/shaders.hpp"
 #include "scene/material_json.hpp"
 #include "ui/open_file.hpp"
 #include "ui/topics/object_json.hpp"
@@ -45,6 +46,7 @@ json modelMessage(const ModelEditor& models) {
     for (const MaterialInfo& material : details->materials) {
         json item = lookToJson(material.look);
         item["name"] = material.name;
+        item["effect"] = shaderOf(material.name);
         item["pictures"] = material.pictures;
         item["changed"] = edit.materials.contains(material.name);
         materials.push_back(std::move(item));
@@ -54,6 +56,7 @@ json modelMessage(const ModelEditor& models) {
                     {"triangles", details->triangles},
                     {"joints", details->joints},
                     {"source", edit.source},
+                    {"painted", edit.paint != nullptr},
                     {"pictures", std::move(pictures)},
                     {"materials", std::move(materials)}};
     return out;

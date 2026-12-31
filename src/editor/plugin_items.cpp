@@ -9,6 +9,7 @@
 #include "project/project_files.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
+#include "stagekit/utility/json_text.hpp"
 
 namespace stageforge {
 namespace {
@@ -36,10 +37,10 @@ void copyAsset(const std::string& name, const fs::path& plugin, const fs::path& 
     if (name.empty()) {
         return;
     }
-    const fs::path target = root / kAssets / name;
+    const fs::path from = stagekit::safePath(plugin / kAssets, name);
+    const fs::path target = stagekit::safePath(root / kAssets, name);
     fs::create_directories(target.parent_path());
-    fs::copy_file(stagekit::safePath(plugin / kAssets, name), target,
-                  fs::copy_options::skip_existing);
+    fs::copy_file(from, target, fs::copy_options::skip_existing);
 }
 
 }  // namespace
@@ -49,7 +50,7 @@ void addPluginItems(const fs::path& plugin, const fs::path& root, PartEditor& it
     if (!fs::is_regular_file(file)) {
         return;
     }
-    const json offered = json::parse(stagekit::readText(file)).at("items");
+    const json offered = stagekit::parseJson(stagekit::readText(file)).at("items");
     json held = items.held();
     for (json item : offered) {
         if (holds(held, "key", item.at("key"))) {

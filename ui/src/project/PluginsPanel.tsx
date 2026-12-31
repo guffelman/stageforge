@@ -8,6 +8,7 @@ import {fileTitle} from "../courage";
 import type {OptionValue, Plugin, PluginAbout, PluginTool, Send} from "../state/protocol";
 import {useGoTo, useLatest, usePlace} from "../state/store";
 import {behaviorKey, behaviorsOf, pluginPlace, systemOf} from "./plugins";
+import {keyOf, ModuleReason} from "./ModuleCard";
 import PropertyRows from "./PropertyRows";
 
 interface PageProps {
@@ -82,7 +83,10 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
         {about.builtIn ? (
           <button className="link" onClick={() => send({type: "copyFeature", name})}>Copy to my project</button>
         ) : (
-          <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
+          <>
+            {(about.outdated || about.fromGit) && <button className="link" onClick={() => send({type: "updatePlugin", name})}>Update</button>}
+            <button className="link" onClick={() => send({type: "removePlugin", name})}>Remove</button>
+          </>
         )}
         {(!about.builtIn || system !== undefined) && (
           <>
@@ -103,6 +107,25 @@ function PluginPage({plugin, about, onChange, send}: PageProps) {
   );
 }
 
+function UnusedModules({send}: {send: Send}) {
+  const unused = useLatest("modules").filter(({state}) => state !== "ready" && state !== "missing");
+  if (unused.length === 0) return null;
+  return (
+    <div className="unused-modules">
+      <span className="form-title">Games not used</span>
+      {unused.map((module) => (
+        <div key={keyOf(module)} className="value">
+          <span className="strong">{module.title}</span>
+          <div className="module-about">
+            <ModuleReason module={module} />
+          </div>
+          {module.state === "needsConsent" && <button className="action" onClick={() => send({type: "chooseModule"})}>Look at it</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function PluginsPanel({height, send}: PanelProps) {
   const {plugins, about} = useLatest("plugins");
   const place = usePlace("plugins");
@@ -115,20 +138,25 @@ export default function PluginsPanel({height, send}: PanelProps) {
         <div key={name} className={index === at ? "page on" : "page"} onClick={() => goTo(pluginPlace(name))}>
           <Icon name="add" size={13} color={on ? COLORS.actor : COLORS.quiet} />
           <span className="line-name">{about[index].title}</span>
+          {about[index].outdated && <span className="quiet">Update</span>}
         </div>
       ),
     );
   return (
-    <div className="settings" style={{height}}>
+    <div className="plugins-panel" style={{height}}>
+    <UnusedModules send={send} />
+    <div className="settings grow">
       <div className="settings-pages">
         {pagesOf(false)}
-        <button className="action" onClick={() => send({type: "addPlugin"})}>
-          <Icon name="add" size={12} />
-          <span>Add from a folder</span>
-        </button>
-        <NameButton icon="open" title="Add from Git" hint="Address of the repository" onName={(address) => send({type: "downloadPlugin", address})} />
         <span className="form-title">Built in</span>
         {pagesOf(true)}
+        <div className="plugin-adds">
+          <button className="action" onClick={() => send({type: "addPlugin"})}>
+            <Icon name="add" size={12} />
+            <span>Add from a folder</span>
+          </button>
+          <NameButton icon="open" title="Add from Git" hint="Address of the repository" onName={(address) => send({type: "downloadPlugin", address})} />
+        </div>
       </div>
       {shown === undefined ? (
         <Empty icon="add" text="Plugins add systems and behaviors to your mod, such as grass that bends and lanterns that swing" height={height} />
@@ -141,6 +169,7 @@ export default function PluginsPanel({height, send}: PanelProps) {
           onChange={(part) => send({type: "editPlugins", plugins: plugins.with(at, {...shown, ...part})})}
         />
       )}
+    </div>
     </div>
   );
 }

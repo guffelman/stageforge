@@ -1,13 +1,17 @@
 import Dialog from "../controls/Dialog";
+import NameStage from "../stage/NameStage";
 import {COLORS} from "../controls/Icon";
 import {stageTitle} from "../courage";
-import type {Command, GameCommand, Live, Question, Send} from "../state/protocol";
+import {PICK_DISC} from "../project/DiscNotice";
+import type {Command, GameCommand, Live, Play, Question, Send} from "../state/protocol";
 import {closeQuestion, useLatest} from "../state/store";
 
 interface Choice {
   title: string;
   command: Command | null;
 }
+
+type Asked = Exclude<Question, {reason: "stageName"}>;
 
 interface Prompt {
   title: string;
@@ -48,6 +52,13 @@ function askRunning(command: GameCommand, live: Live): Prompt {
         note: `Changing project closes it first. ${LOST}`,
         choices: [{title: "Close the game", command: sure}, {title: "Stay here", command: null}],
       };
+    case "goBackTo":
+    case "bringBack":
+      return {
+        title: "The game is still running",
+        note: `Going back closes it first. ${LOST}`,
+        choices: [{title: "Close the game", command: sure}, {title: "Stay here", command: null}],
+      };
     case "quit":
       return {
         title: "The game is still running",
@@ -57,7 +68,9 @@ function askRunning(command: GameCommand, live: Live): Prompt {
   }
 }
 
-function promptFor(question: Question, stage: string, live: Live): Prompt {
+const titleOf = ({framework, frameworks}: Play) => frameworks.find(({id}) => id === framework)?.title ?? "the game";
+
+function promptFor(question: Asked, stage: string, hasLastSave: boolean, live: Live, play: Play): Prompt {
   switch (question.reason) {
     case "unsaved":
       if (question.command.type === "exportMod") {
@@ -66,7 +79,7 @@ function promptFor(question: Question, stage: string, live: Live): Prompt {
           note: "The mod only holds what you have saved",
           choices: [
             {title: "Save and export", command: {...question.command, save: true}},
-            {title: "Export the last save", command: {...question.command, save: false}},
+            ...(hasLastSave ? [{title: "Export the last save", command: {...question.command, save: false}}] : []),
             {title: "Not now", command: null},
           ],
         };
@@ -82,15 +95,30 @@ function promptFor(question: Question, stage: string, live: Live): Prompt {
       };
     case "running":
       return askRunning(question.command, live);
+    case "disc":
+      return {
+        title: "Play needs your game disc",
+        note: "Choose the file of your disc. Stageforge remembers it",
+        choices: [{title: PICK_DISC, command: {type: "chooseDisc"}}, {title: "Not now", command: null}],
+      };
+    case "program":
+      return {
+        title: `Play needs ${titleOf(play)}`,
+        note: "Choose where it is installed. Stageforge remembers it",
+        choices: [{title: "Choose", command: {...question.command, choose: true}}, {title: "Not now", command: null}],
+      };
   }
 }
 
 export default function Confirm({send}: {send: Send}) {
   const question = useLatest("question");
   const {stage} = useLatest("scene");
+  const {saved, outdated} = useLatest("project");
   const live = useLatest("live");
+  const play = useLatest("play");
   if (question === null) return null;
-  const {title, note, choices} = promptFor(question, stage, live);
+  if (question.reason === "stageName") return <NameStage command={question.command} send={send} />;
+  const {title, note, choices} = promptFor(question, stage, saved && !outdated, live, play);
   const choose = (command: Command | null) => {
     closeQuestion();
     if (command !== null) send(command);

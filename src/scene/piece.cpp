@@ -9,6 +9,7 @@
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/json_numbers.hpp"
+#include "stagekit/utility/json_text.hpp"
 #include "stagekit/utility/project_paths.hpp"
 #include "utility/hash.hpp"
 
@@ -34,7 +35,7 @@ std::vector<Piece> readPieces(const fs::path& file) {
     if (!fs::exists(file)) {
         return out;
     }
-    for (const json& item : json::parse(stagekit::readText(file))) {
+    for (const json& item : stagekit::parseJson(stagekit::readText(file))) {
         Piece& piece = out.emplace_back();
         piece.title = item.at("title").get<std::string>();
         piece.stage = item.at("stage").get<std::string>();

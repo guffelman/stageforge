@@ -12,6 +12,7 @@ using stagekit::Vec3;
 constexpr float kLookSpeed = 0.0035F;
 constexpr float kMaxPitch = 1.55F;
 constexpr float kNear = 5;
+constexpr float kLeastSeen = 0.001F;
 constexpr float kResponse = 14;
 constexpr float kFastFactor = 4;
 constexpr float kStopSpeed = 1;
@@ -73,6 +74,8 @@ void Camera::aim(const Vec3& eye, const Vec3& target) {
     place(eye, std::atan2(-ahead.x, -ahead.z), std::asin(std::clamp(ahead.y, -1.0F, 1.0F)));
 }
 
+float Camera::finest(float lines) const { return 2 / (focal() * lines); }
+
 float Camera::focal() const { return 1 / std::tan(lens_ * std::numbers::pi_v<float> / 360); }
 
 void Camera::move(const stagekit::Matrix& by) {
@@ -124,15 +127,28 @@ CameraView CameraView::within(const stagekit::Matrix& place) const {
 }
 
 std::optional<ScreenPoint> CameraView::project(const Vec3& point) const {
-    const auto row = [&](std::size_t index) {
-        return projection[index] * point.x + projection[4 + index] * point.y +
-               projection[8 + index] * point.z + projection[12 + index];
-    };
-    const float depth = row(3);
+    const float depth = along(3, point);
     if (depth < kNear) {
         return std::nullopt;
     }
-    return ScreenPoint{row(0) / depth, row(1) / depth};
+    return ScreenPoint{along(0, point) / depth, along(1, point) / depth};
+}
+
+Vec3 CameraView::axis(std::size_t row) const {
+    return {projection[row], projection[4 + row], projection[8 + row]};
+}
+
+float CameraView::along(std::size_t row, const Vec3& point) const {
+    return stagekit::dot(axis(row), point) + projection[12 + row];
+}
+
+bool CameraView::sees(const Vec3& center, float radius) const {
+    const float depth = along(3, center);
+    const auto isInside = [&](std::size_t row) {
+        const float reach = radius * std::hypot(1.0F, stagekit::length(axis(row)));
+        return std::fabs(along(row, center)) <= depth + reach;
+    };
+    return isInside(0) && isInside(1) && radius * stagekit::length(axis(1)) >= depth * kLeastSeen;
 }
 
 Ray Camera::ray(float x, float y, float aspect) const {

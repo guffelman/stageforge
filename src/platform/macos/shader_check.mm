@@ -14,7 +14,7 @@ std::string firstError(const std::string& message) {
     static const std::regex kError(R"(program_source:(\d+):\d+: error: ([^\n]*))");
     std::smatch found;
     return std::regex_search(message, found, kError)
-               ? std::format("{}: {}", found.str(1), found.str(2))
+               ? std::format("line {}: {}", found.str(1), found.str(2))
                : "The graphics card does not accept this shader";
 }
 

@@ -107,6 +107,19 @@
   object-fit: cover;
 }
 
+.tile.tall {
+  height: 136px;
+}
+
+.tall .tile-view,
+.tall .tile-picture {
+  height: 94px;
+}
+
+.tall .tile-picture {
+  object-fit: contain;
+}
+
 .tile-strip {
   height: 2px;
   flex-shrink: 0;

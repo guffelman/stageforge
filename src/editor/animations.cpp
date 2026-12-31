@@ -35,6 +35,12 @@ void Animations::open(fs::path folder, Swaps swaps) {
     }
 }
 
+void Animations::makeAgain() {
+    for (const auto& [clip, swap] : swaps_) {
+        load(clip);
+    }
+}
+
 void Animations::load(const GameFile& clip) {
     const Swap& swap = swaps_.at(clip);
     if (!swap.source.starts_with(kGameSource)) {
@@ -135,12 +141,18 @@ void Animations::setSwap(const Actor& actor, const GameFile& clip, const std::st
 }
 
 void Animations::replace(const std::string& key, const fs::path& file) {
-    const GameFile& clip = at(key).clip;
-    if (clip.empty()) {
+    const Actor& actor = at(key);
+    if (actor.clip.empty()) {
         stagekit::fail("pick the animation to replace first");
     }
-    loader_.ask(kClips, [key, clip, file, folder = folder_](const GameWork& work) {
-        work.send(ClipImported{key, clip, importFile(file, folder), {}});
+    loader_.ask(kClips, [model = actor.model, clip = actor.clip, file,
+                         folder = folder_](const GameWork& work) {
+        const GameFile body = bodyFile(model, work.stage);
+        const auto check = [&](const fs::path& motion) {
+            static_cast<void>(
+                readSwap(work.game, clip, {body, motion.string(), {}}, work.stage, folder));
+        };
+        work.send(ClipImported{model.key, clip, importFile(file, folder, check), {}});
     });
 }
 
@@ -160,6 +172,11 @@ void Animations::chooseMotion(const std::string& key, const std::string& motion)
 std::vector<std::string> Animations::motions(const GameFile& clip) const {
     const auto found = motions_.find(clip);
     return found != motions_.end() ? found->second : std::vector<std::string>();
+}
+
+stagekit::Playback Animations::playback(const ClipInfo& clip) const {
+    const auto found = loaded_.find(clip.name);
+    return found != loaded_.end() ? found->second.playback : clip.playback;
 }
 
 void Animations::makeDefault(const std::string& key) {

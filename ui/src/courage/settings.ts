@@ -4,7 +4,7 @@ import type {Command, Edit, ListedObject, LiveFields, Triple} from "../state/pro
 import {FIRST_ROOM_SWITCH, LAST_SWITCH} from "./gameFlags";
 
 type Word = "params" | "angleX" | "angleZ";
-type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice" | "talk" | "effect" | "size";
+type Kind = "story" | "chest" | "taken" | "number" | "item" | "switch" | "path" | "event" | "distance" | "flag" | "choice" | "talk" | "effect" | "size" | "camera";
 type Values = Pick<ListedObject, "name" | "params" | "angle">;
 
 export interface Setting {
@@ -57,6 +57,8 @@ export const awaitedSwitch = (object: Values) => switchIn(waits, object);
 export const triggeredSwitch = (object: Values) => switchIn(triggers, object);
 
 export const unsetOf = ({bits}: Setting) => 2 ** bits - 1;
+
+export const isSet = (setting: Setting, value: number) => value !== unsetOf(setting) || setting.kind === "chest";
 
 const bitsIn = ({shift, bits}: Setting, whole: number) => (whole >>> shift) & (2 ** bits - 1);
 

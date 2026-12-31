@@ -1,9 +1,10 @@
 import table from "../../../game/missions.json";
 import {freeName, nameOf} from "../../luau/scriptNames";
-import type {Actor, Mission, MissionGoal, MissionStep, OptionValue} from "../../state/protocol";
+import type {Actor, Mission, MissionStep, OptionValue} from "../../state/protocol";
 import {groupOf} from "../groups";
 import {STORY_OPTIONS} from "../modActions";
 import {actorTitle} from "../names";
+import type {MissionGoal} from "../kinds";
 
 export const MISSIONS = "missions";
 export const missionPlace = (number: number) => `${MISSIONS}/${number}`;

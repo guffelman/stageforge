@@ -35,6 +35,7 @@ public:
     Gpu& operator=(const Gpu&) = delete;
 
     [[nodiscard]] Handle get() const { return handle_; }
+    void release() { handle_ = Handle{}; }
     explicit operator bool() const { return static_cast<bool>(handle_); }
 
 private:
@@ -48,11 +49,25 @@ using GpuSampler = Gpu<stratus::SamplerHandle>;
 using GpuShader = Gpu<stratus::ShaderHandle>;
 using GpuPipeline = Gpu<stratus::PipelineHandle>;
 
+class DrawGroup {
+public:
+    DrawGroup(stratus::CommandList& commands, const char* name) : commands_(commands) {
+        commands_.pushGroup(name);
+    }
+    ~DrawGroup() { commands_.popGroup(); }
+    DrawGroup(const DrawGroup&) = delete;
+    DrawGroup& operator=(const DrawGroup&) = delete;
+
+private:
+    stratus::CommandList& commands_;
+};
+
 inline constexpr stratus::TextureFormat kColorFormat = stratus::TextureFormat::RGBA8;
+inline constexpr stratus::TextureFormat kOpenFormat = stratus::TextureFormat::RGBA16F;
 
 [[nodiscard]] GpuTexture renderTarget(stratus::Device& device, stratus::TextureFormat format,
                                       std::uint32_t width, std::uint32_t height,
-                                      std::uint32_t samples = 1);
+                                      std::uint32_t samples = 1, bool isPassing = false);
 
 template <typename T>
 [[nodiscard]] GpuBuffer makeBuffer(stratus::Device& device, std::span<const T> data,

@@ -1,4 +1,4 @@
-import {Fragment, useMemo, useState} from "react";
+import {Fragment, useEffect, useMemo, useState} from "react";
 
 import Empty from "../controls/Empty";
 import {useFilter, type Choice} from "../controls/filter";
@@ -12,7 +12,9 @@ import {parentsOf} from "../controls/treeNodes";
 import {useGoTo, useLatest} from "../state/store";
 import AssetDetails from "./AssetDetails";
 import {allAssets, findFolder, folderNodes, type Asset, type AssetKind, type Folder} from "./assets";
+import {useAssetDrag} from "./useAssetDrag";
 import {useAssets} from "./useAssets";
+import {usePlaceWord} from "../stage/placeWord";
 
 const TREE_WIDTH = 240;
 const DETAILS_WIDTH = 250;
@@ -49,22 +51,25 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
   const place = useLatest("folder");
   const roots = useAssets();
   const goTo = useGoTo();
+  const {one} = usePlaceWord();
   const {stage, objects} = useLatest("scene");
   const placed = useMemo(() => new Set(objects.map(({name}) => name)), [objects]);
   const [picked, setPicked] = useState<string | null>(null);
   const bar = useFilterBar(CHOICES_HEIGHT);
+  const {held, grab} = useAssetDrag(send);
   const nodes = useMemo(() => folderNodes(roots), [roots]);
   const folder = useMemo(() => findFolder(roots, place) ?? roots[0], [roots, place]);
   const inside = useMemo(() => (folder === undefined ? [] : allAssets(folder)), [folder]);
   const choices = useMemo(
     (): Choice<Asset>[] => [
       ...(Object.keys(KINDS) as AssetKind[]).map((kind) => ({key: kind, ...KINDS[kind], test: (asset: Asset) => asset.kind === kind})),
-      {key: "placed", title: "In this stage", color: COLORS.white, test: ({kind, code}) => kind === "actor" && placed.has(code)},
+      {key: "placed", title: `In this ${one}`, color: COLORS.white, test: ({kind, code}) => kind === "actor" && placed.has(code)},
       {key: "own", title: "Changed or yours", color: COLORS.path, test: ({own}) => own === true},
     ],
-    [placed],
+    [placed, one],
   );
   const filter = useFilter(inside, choices, textOf);
+  useEffect(filter.clear, [stage]);
   const asset = useMemo(() => inside.find(({key}) => key === picked) ?? null, [inside, picked]);
   if (folder === undefined) return null;
 
@@ -128,9 +133,11 @@ export default function AssetBrowser({width, height, send}: PanelProps) {
             />
           }
           onPick={(entry) => (entry.folder ? goTo(entry.folder.key) : setPicked(entry.key))}
+          onGrab={({asset: grabbed}, event) => grabbed && grab(grabbed, event)}
           onUse={({asset: used}) => used?.actions[0] && send(used.actions[0].command)}
         />
       </div>
+      {held !== null && <div className="tip" style={{left: held.x, top: held.y}}>{held.title}</div>}
       {asset !== null && <AssetDetails asset={asset} height={height} send={send} />}
     </div>
   );

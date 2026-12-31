@@ -22,7 +22,8 @@ constexpr std::uint64_t kScriptMemory = 512ULL * 1024 * 1024;
 }  // namespace
 
 Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& playtest,
-       LiveStage& live, LiveMod& liveMod, RecentProjects& recent, FramePace& pace,
+       LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
+       Modules& modules, ProjectLock& lock, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
        const std::filesystem::path& shaders, const std::filesystem::path& storage)
     : window_(window),
@@ -30,32 +31,50 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
       assets_(interface, pictures),
       feed_([this](const std::string& event) { host_->pushEvent(event); }),
       commands_([this](const std::string& problem) { feed_.say(problem, true); }),
+      pages_(commands_, feed_),
       picker_(window),
       scriptCheck_(editor.document().script(), editor.document().files()),
-      session_(editor, playtest, liveMod, feed_, recent),
-      menus_(makeMenus(editor, playtest, pace)),
-      menuBar_(makeMenuBar(window, menus_, [this](const MenuItem& item) { run(item); })) {
-    addTopics(playtest, live, pace);
+      session_(editor, playtest, liveMod, feed_, recent, modules, lock),
+      playtest_(playtest),
+      pace_(pace) {
+    showMenus();
+    addTopics(playtest, live, liveWorld, pace, quality);
     const std::u8string cache = shaders.u8string();
     creact_stratus::configure({.shaderCacheDirectory = {cache.begin(), cache.end()}});
     openHost(device, interface, storage);
 }
 
-void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
+void Ui::addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, FramePace& pace,
+                   ViewQuality& quality) {
     commands_.add("ready", [this](const nlohmann::json&) { session_.start(); });
-    commands_.add("ui/fatal-error",
-                  [](const nlohmann::json& in) { SDL_Log("interface: %s", in.dump().c_str()); });
+    commands_.add("ui/fatal-error", [this](const nlohmann::json& in) {
+        SDL_Log("interface: %s", in.dump().c_str());
+        typing_ = false;
+        runWaiting();
+    });
+    commands_.add("typingFinished", [this](const nlohmann::json&) { runWaiting(); });
     addProjects(ports_, editor_, playtest, session_);
-    addView(ports_, editor_, pace, area_);
+    addView(ports_, editor_, pace, quality, area_);
     addObjects(ports_, editor_);
     addStages(ports_, editor_, session_);
+    addWorld(ports_, editor_);
+    addAreas(ports_, editor_);
+    addMap(ports_, editor_);
+    addMarkers(ports_, editor_);
+    addViewMarkers(ports_, editor_, area_);
+    addViewThings(ports_, editor_, area_);
+    addLayers(ports_, editor_);
+    addWorldAssets(ports_, editor_);
+    addOutline(ports_, editor_, area_);
     addBuilding(ports_, editor_);
     addPieces(ports_, editor_);
     addAnimations(ports_, editor_);
     addModels(ports_, editor_);
+    addPaint(ports_, editor_);
     addSounds(ports_, editor_, player_);
     addTalks(ports_, editor_);
     addCutscenes(ports_, editor_, live);
+    addMoves(ports_, editor_);
     addProjectParts(ports_, editor_);
     addPlugins(ports_, editor_);
     addScripts(ports_, editor_, playtest);
@@ -68,7 +87,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     addOtherMods(ports_, editor_, playtest, live);
     addSaves(ports_, playtest.saves());
     addOptions(ports_, playtest);
-    addLive(ports_, playtest, live);
+    addLive(ports_, playtest, live, liveWorld);
     addFlowRun(ports_, editor_, playtest);
     addVersions(ports_, editor_, playtest, session_);
     addTests(ports_, editor_, playtest);
@@ -78,8 +97,19 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, FramePace& pace) {
     }
 }
 
+std::string Ui::shownGame() const {
+    return session_.asking() ? std::string() : playtest_.chosenGame().id();
+}
+
+void Ui::showMenus() {
+    menuGame_ = shownGame();
+    menus_ = makeMenus(editor_, playtest_, session_, pace_);
+    menuBar_.reset();
+    menuBar_ = makeMenuBar(window_, menus_, [this](const MenuItem& item) { run(item); });
+}
+
 void Ui::drop(const SDL_DropEvent& event) {
-    if (!picker_.take(event)) {
+    if (!picker_.take(event) && event.type == SDL_EVENT_DROP_FILE) {
         dropFile(ports_, editor_, event.data);
     }
 }
@@ -132,8 +162,26 @@ void Ui::runShortcut(const SDL_KeyboardEvent& key) {
 }
 
 void Ui::run(const MenuItem& item) {
-    if (item.isEnabled()) {
-        commands_.perform(item.command);
+    afterTyping([this, item] {
+        if (item.isEnabled()) {
+            commands_.perform(item.command);
+        }
+    });
+}
+
+void Ui::afterTyping(std::function<void()> action) {
+    if (!typing_) {
+        return action();
+    }
+    waiting_.push_back(std::move(action));
+    if (waiting_.size() == 1) {
+        feed_.send({{"type", "finishTyping"}});
+    }
+}
+
+void Ui::runWaiting() {
+    for (const auto& action : std::exchange(waiting_, {})) {
+        action();
     }
 }
 
@@ -153,6 +201,9 @@ bool Ui::handle(const SDL_Event& event) {
 }
 
 void Ui::tick(float seconds) {
+    if (menuGame_ != shownGame()) {
+        showMenus();
+    }
     feed_.sync();
     host_->tick(seconds);
 }

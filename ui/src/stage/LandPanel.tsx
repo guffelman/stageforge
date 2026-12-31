@@ -7,6 +7,7 @@ import Subject from "../controls/Subject";
 import {HERO} from "../courage";
 import type {LandBrush, Paint, Send} from "../state/protocol";
 import {PlantSection, ShapeSection} from "./Landscape";
+import {usePlaceWord} from "./placeWord";
 
 const BRUSHES: {key: LandBrush["kind"]; title: string; meaning: string}[] = [
   {key: "raise", title: "Raise", meaning: "Hold the button down to pull the land up"},
@@ -63,6 +64,7 @@ function BrushSettings({brush, send}: {brush: LandBrush; send: Send}) {
 }
 
 export default function LandPanel({brush, send}: {brush: LandBrush; send: Send}) {
+  const {one} = usePlaceWord();
   return (
     <div className="inspector">
       <Subject icon="stage" color={COLORS.stage} title="Shape the land" />
@@ -71,7 +73,7 @@ export default function LandPanel({brush, send}: {brush: LandBrush; send: Send})
       {brush.placed && <PlantSection send={send} />}
       <Section title="Land">
         <span className="quiet">
-          {brush.placed ? "Another piece is put beside the last one" : "This stage has no land yet"}
+          {brush.placed ? "Another piece is put beside the last one" : `This ${one} has no land yet`}
         </span>
         <div className="actions">
           <button className={brush.placed ? "action" : "action primary"} onClick={() => send({type: "addLand"})}>

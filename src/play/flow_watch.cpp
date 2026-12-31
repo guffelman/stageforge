@@ -41,30 +41,11 @@ void FlowWatch::read() {
     copy_ = watchedCopy(text_, stagekit::flowRecorder(script_.stem().string(), ++version_));
 }
 
-stagekit::Mod FlowWatch::prepare(stagekit::Mod mod) {
-    if (!std::filesystem::is_regular_file(script_)) {
-        return mod;
+void FlowWatch::prepare(stagekit::IMod& mod) {
+    if (std::filesystem::is_regular_file(script_)) {
+        read();
+        mod.replaceScript(text_, copy_);
     }
-    read();
-    const auto replace = [&](std::string& code) {
-        if (code == text_) {
-            code = copy_;
-        }
-    };
-    const auto replaceAll = [&](std::map<std::string, std::string>& scripts) {
-        for (auto& [name, code] : scripts) {
-            replace(code);
-        }
-    };
-    replaceAll(mod.actorScripts);
-    replaceAll(mod.itemUses);
-    for (stagekit::StageMod& stage : mod.stages) {
-        replaceAll(stage.scripts);
-    }
-    for (auto& [name, system] : mod.systems) {
-        replace(system.script);
-    }
-    return mod;
 }
 
 }  // namespace stageforge

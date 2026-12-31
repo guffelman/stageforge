@@ -8,6 +8,7 @@ export interface Action {
   title: string;
   icon: IconName;
   command: Command;
+  places?: boolean;
 }
 
 export interface Asset {
@@ -39,7 +40,9 @@ export interface Folder {
   path?: string;
 }
 
-export const allAssets = ({folders, assets}: Folder): Asset[] => [...assets, ...folders.flatMap(allAssets)];
+const everyAsset = ({folders, assets}: Folder): Asset[] => [...assets, ...folders.flatMap(everyAsset)];
+
+export const allAssets = (folder: Folder): Asset[] => [...new Map(everyAsset(folder).map((asset) => [asset.key, asset])).values()];
 
 export function findFolder(folders: Folder[], key: string): Folder | null {
   for (const folder of folders) {

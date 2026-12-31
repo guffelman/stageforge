@@ -18,7 +18,7 @@ void addPluginRigs(const fs::path& folder, const std::string& plugin, level::Cre
         const std::string model =
             (fs::path(stagekit::kRigs) / entry.path().filename()).generic_string();
         const std::string name = std::format("{}/{}", plugin, entry.path().stem().string());
-        mod.rigs[name] = stagekit::creatureArchive(model);
+        mod.rigs[name] = stagekit::creatureArchive(folder, model);
         mod.overrides.merge(cache.load(folder, model));
     }
 }

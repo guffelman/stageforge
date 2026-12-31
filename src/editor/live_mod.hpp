@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 #include "editor/editor.hpp"
@@ -34,11 +35,13 @@ private:
         unsigned itemShapes = 0;
         unsigned files = 0;
         unsigned plugins = 0;
+        unsigned stage = 0;
         std::vector<stagekit::ScriptPlace> scripts;
         std::filesystem::path watched;
         bool operator==(const Seen&) const = default;
     };
 
+    void publish(const stagekit::IMod& mod);
     [[nodiscard]] bool playing() const {
         return playtest_.game().state() == GameProcess::State::Playing;
     }
@@ -47,7 +50,8 @@ private:
     Playtest& playtest_;
     LiveStage& live_;
     Seen seen_;
-    Clock::time_point changed_;
+    Clock::time_point due_;
+    std::optional<unsigned> restartedAt_;
     bool pending_ = false;
 };
 

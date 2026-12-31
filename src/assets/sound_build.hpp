@@ -18,6 +18,7 @@ struct SoundMade {
     std::optional<SoundEdit> edit;
     SoundEdit usual;
     double seconds = 0;
+    double evenVolume = 1;
     std::vector<std::uint8_t> peaks;
     std::shared_ptr<const stagekit::Sound> result;
     stagekit::Bytes file;

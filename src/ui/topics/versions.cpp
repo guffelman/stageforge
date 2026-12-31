@@ -1,5 +1,14 @@
+#include <filesystem>
+#include <functional>
+#include <set>
+#include <string>
+#include <string_view>
+
+#include "courage/level/stage_edits.hpp"
+#include "courage/level/stage_file.hpp"
 #include "scene/level.hpp"
 #include "stagekit/project/project_versions.hpp"
+#include "stagekit/utility/error.hpp"
 #include "ui/session.hpp"
 #include "ui/topics/topics.hpp"
 
@@ -12,6 +21,8 @@ using stagekit::FileChanges;
 using stagekit::KeptFiles;
 using stagekit::ProjectVersion;
 using stagekit::ProjectVersions;
+
+constexpr std::string_view kBuilt = "built";
 
 ProjectVersions versionsOf(const Editor& editor) {
     return ProjectVersions(editor.document().project().root());
@@ -39,13 +50,77 @@ json versionsMessage(const ProjectVersions& versions) {
             {"now", changesJson(changesBetween(last, versions.filesNow()))}};
 }
 
+struct StillBuilt {
+    std::set<std::string> stages;
+    std::string problem;
+};
+
+StillBuilt dropBuilt(const level::Project& project, const FileChanges& changes) {
+    StillBuilt out;
+    std::set<std::string> stages;
+    for (const auto* paths : {&changes.added, &changes.changed, &changes.removed}) {
+        for (const std::string& path : *paths) {
+            stages.insert(std::filesystem::path(path).begin()->string());
+        }
+    }
+    for (const std::string& stage : stages) {
+        const std::filesystem::path folder = project.root() / stage;
+        if (level::isCustomStage(folder) ||
+            std::filesystem::is_regular_file(folder / level::kStageEditsFile)) {
+            try {
+                std::filesystem::remove_all(folder / kBuilt);
+            } catch (const std::filesystem::filesystem_error& error) {
+                out.stages.insert(stage);
+                out.problem = error.what();
+            }
+        }
+    }
+    return out;
+}
+
+json noVersions() {
+    return {{"type", "versions"}, {"versions", json::array()}, {"now", changesJson({})}};
+}
+
 }  // namespace
 
 void addVersions(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session) {
-    const auto show = [&] { ui.feed.send(versionsMessage(versionsOf(editor))); };
-    const auto reopen = [&, show] {
+    const auto show = [&] {
+        const bool isSaved = editor.document().project().isSaved();
+        ui.feed.send(isSaved ? versionsMessage(versionsOf(editor)) : noVersions());
+    };
+    const auto restore = [&, show](const std::function<void(const ProjectVersions&)>& change) {
+        const ProjectVersions versions = versionsOf(editor);
+        const KeptFiles before = versions.filesNow();
+        editor.document().noteOutdated();
+        std::string problem;
+        try {
+            change(versions);
+        } catch (const std::exception& error) {
+            problem = error.what();
+        }
+        const KeptFiles now = versions.filesNow();
+        if (now == before && !problem.empty()) {
+            stagekit::fail("{}", problem);
+        }
+        const StillBuilt still =
+            dropBuilt(editor.document().project(), changesBetween(before, now));
         session.openProject(editor.document().project().file());
+        for (const std::string& stage : still.stages) {
+            if (editor.document().project().has(stage)) {
+                editor.document().noteUnbuilt(stage);
+            }
+        }
         show();
+        if (!problem.empty()) {
+            stagekit::fail("{}", problem);
+        }
+        if (!still.problem.empty()) {
+            stagekit::fail(
+                "The version is back, but the files made from it before could not be removed. "
+                "Save to make them again: {}",
+                still.problem);
+        }
     };
     const auto mayGoBack = [&](const json& in) {
         if (!session.mayLeave(in) || !session.mayStopGame(in)) {
@@ -57,25 +132,34 @@ void addVersions(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     ui.commands.add("showVersions", [show](const json&) { show(); });
     ui.commands.add("keepVersion", [&, show](const json& in) {
         const auto title = in.at("title").get<std::string>();
-        if (editor.document().unsaved()) {
-            session.save();
+        const auto tell = [&](bool isKept) {
+            ui.feed.send({{"type", "versionKept"}, {"kept", isKept}});
+        };
+        try {
+            if (editor.document().unsaved()) {
+                session.save();
+            }
+            versionsOf(editor).keep(title);
+        } catch (const std::exception&) {
+            tell(false);
+            throw;
         }
-        versionsOf(editor).keep(title);
+        tell(true);
         show();
         ui.feed.say("Kept the version \"" + title + "\"");
     });
-    ui.commands.add("goBackTo", [&, mayGoBack, reopen](const json& in) {
+    ui.commands.add("goBackTo", [&, mayGoBack, restore](const json& in) {
         if (mayGoBack(in)) {
-            versionsOf(editor).goBack(in.at("id").get<int>());
-            reopen();
+            const int id = in.at("id").get<int>();
+            restore([id](const ProjectVersions& versions) { versions.goBack(id); });
             ui.feed.say("Went back. What you had is kept at the top of the list");
         }
     });
-    ui.commands.add("bringBack", [&, mayGoBack, reopen](const json& in) {
+    ui.commands.add("bringBack", [&, mayGoBack, restore](const json& in) {
         if (mayGoBack(in)) {
             const auto file = in.at("file").get<std::string>();
-            versionsOf(editor).bringBack(in.at("id").get<int>(), file);
-            reopen();
+            const int id = in.at("id").get<int>();
+            restore([&](const ProjectVersions& versions) { versions.bringBack(id, file); });
             ui.feed.say("Brought back " + file);
         }
     });

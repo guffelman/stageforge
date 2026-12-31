@@ -4,10 +4,11 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "assets/loader.hpp"
-#include "stagekit/framework/mod.hpp"
+#include "courage/mod/mod.hpp"
 #include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
@@ -23,6 +24,7 @@ public:
     void open(const std::string& name);
     void close();
     void show(SoundMade& made);
+    void makeAgain();
     void useSource(const SoundCopied& copied);
 
     void setEdit(const SoundEdit& edit);
@@ -37,6 +39,7 @@ public:
     [[nodiscard]] const SoundMade* shown() const { return shown_ ? &*shown_ : nullptr; }
     [[nodiscard]] SoundEdit current() const;
     [[nodiscard]] const SoundEdits& edits() const { return edits_; }
+    [[nodiscard]] std::set<std::string> ownNames() const;
     [[nodiscard]] bool unsaved() const { return saved_ != edits_; }
     [[nodiscard]] bool ready() const;
     void requireBuilt() const;

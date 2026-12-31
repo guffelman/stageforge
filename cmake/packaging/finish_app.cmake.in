@@ -1,0 +1,16 @@
+set(_app "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/Stageforge.app")
+foreach(_folder bundled features)
+    file(CREATE_LINK "../Resources/${_folder}" "${_app}/Contents/MacOS/${_folder}" SYMBOLIC)
+endforeach()
+
+set(_sign codesign --force --sign "@STAGEFORGE_SIGN_IDENTITY@" --options runtime)
+if(NOT "@STAGEFORGE_SIGN_IDENTITY@" STREQUAL "-")
+    list(APPEND _sign --timestamp)
+endif()
+file(GLOB_RECURSE _libraries "${_app}/Contents/*.dylib")
+foreach(_library IN LISTS _libraries)
+    execute_process(COMMAND ${_sign} "${_library}" COMMAND_ERROR_IS_FATAL ANY)
+endforeach()
+execute_process(COMMAND ${_sign} --entitlements "@_entitlements@" "${_app}"
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND codesign --verify --deep --strict "${_app}" COMMAND_ERROR_IS_FATAL ANY)

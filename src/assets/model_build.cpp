@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <format>
 
+#include "assets/painted_model.hpp"
 #include "stagekit/export/character.hpp"
 #include "stagekit/formats/image.hpp"
+#include "stagekit/formats/material_effect.hpp"
 #include "stagekit/import/blender.hpp"
 #include "stagekit/import/character.hpp"
 #include "stagekit/utility/error.hpp"
@@ -74,20 +76,19 @@ void leaveOutside(Model& model, const Model& original, const Model& complete) {
     }
 }
 
-stagekit::Bytes buildModel(GameData& game, const GameFile& file, const ModelEdit& edit,
-                           const fs::path& root) {
-    const stagekit::Bytes& data = game.originalFile(file.archive, nameOf(file));
-    if (edit.source.ends_with(".bmd") && edit.pictures.empty() && edit.materials.empty()) {
-        return stagekit::readFile(root / edit.source);
-    }
-    const Model original = Model::read(data);
-    Model complete = original;
-    game.findTextures(complete, file.archive);
+Model completeModel(GameData& game, const GameFile& file, const stagekit::Bytes& data) {
+    Model out = Model::read(data);
+    game.findTextures(out, file.archive);
+    return out;
+}
+
+bool isGameFile(const ModelEdit& edit) { return edit.source.ends_with(".bmd"); }
+
+Model changedModel(const Model& complete, const ModelEdit& edit, const fs::path& root) {
     Model model = complete;
-    const bool reshaped = !edit.source.empty();
-    if (edit.source.ends_with(".bmd")) {
+    if (isGameFile(edit)) {
         model = Model::read(stagekit::readFile(root / edit.source));
-    } else if (reshaped) {
+    } else if (!edit.source.empty()) {
         model = readCharacter(root / edit.source, complete);
     }
     repaint(model.textures, edit, root);
@@ -96,10 +97,26 @@ stagekit::Bytes buildModel(GameData& game, const GameFile& file, const ModelEdit
             change(material, found->second);
         }
     }
-    if (!edit.source.ends_with(".bmd")) {
-        leaveOutside(model, original, complete);
+    return model;
+}
+
+stagekit::Bytes buildModel(GameData& game, const GameFile& file, const ModelEdit& edit,
+                           const fs::path& root) {
+    const stagekit::Bytes& data = game.originalFile(file.archive, nameOf(file));
+    if (edit == ModelEdit{.source = edit.source} && isGameFile(edit)) {
+        return stagekit::readFile(root / edit.source);
     }
-    return reshaped ? model.writeSkinned() : model.writeOver(data);
+    const Model complete = completeModel(game, file, data);
+    Model model = changedModel(complete, edit, root);
+    if (!isGameFile(edit)) {
+        leaveOutside(model, Model::read(data), complete);
+    }
+    if (edit.paint != nullptr) {
+        applyPaint(model, *edit.paint, changesTo(game.archive(file.archive), nameOf(file)));
+    }
+    const bool marked = addMarks(model, edit);
+    const bool reshaped = !edit.source.empty() || edit.paint != nullptr;
+    return reshaped || marked ? model.writeSkinned() : model.writeOver(data);
 }
 
 Texture readPicture(const stagekit::Bytes& data, const GameFile& file) {
@@ -127,6 +144,29 @@ GameFile withFolder(GameData& game, const GameFile& file) {
     stagekit::fail("{} has no {}", file.archive, file.file);
 }
 
+Model unpaintedModel(GameData& game, const GameFile& file, const ModelEdit& edit,
+                     const fs::path& root) {
+    const stagekit::Bytes& data = game.originalFile(file.archive, nameOf(file));
+    return changedModel(completeModel(game, file, data), edit, root);
+}
+
+bool addMarks(Model& model, const ModelEdit& edit) {
+    bool marked = false;
+    for (std::size_t index = 0; index < model.materials.size(); ++index) {
+        const std::string& name = model.materials[index].name;
+        const auto found = edit.materials.find(name);
+        if (found == edit.materials.end() || !found->second.hasEffect) {
+            continue;
+        }
+        if (!takesEffect(model.materials[index])) {
+            stagekit::fail("{} already uses both of its colors, so it cannot have an effect", name);
+        }
+        addEffectMark(model, index);
+        marked = true;
+    }
+    return marked;
+}
+
 stagekit::Bytes buildFile(GameData& game, const GameFile& file, const ModelEdit& edit,
                           const fs::path& root) {
     if (!isPicture(file)) {
@@ -149,7 +189,10 @@ ModelDetails readDetails(GameData& game, const GameFile& file, const fs::path& p
     out.triangles = model.triangleCount();
     out.joints = model.skeleton.joints.size();
     for (const Texture& texture : model.textures) {
-        out.pictures.push_back(describe(texture, previews));
+        PictureInfo picture = describe(texture, previews);
+        if (std::ranges::find(out.pictures, picture) == out.pictures.end()) {
+            out.pictures.push_back(std::move(picture));
+        }
     }
     for (const stagekit::Material& material : model.materials) {
         MaterialInfo& info = out.materials.emplace_back(material.name, lookOf(material));

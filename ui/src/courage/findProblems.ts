@@ -1,5 +1,5 @@
 import ownItems from "../../game/own_items.json";
-import type {CastMember, Cutscene, ListedObject, Mission, ModClash, ModItem, ModMenu, OptionValue, OwnEffect, ProjectFiles, Talk, TalkStep, Water} from "../state/protocol";
+import type {CastMember, CreatureProblem, Cutscene, ListedObject, Mission, ModClash, ModItem, ModMenu, OptionValue, OwnEffect, ProjectFiles, Talk, TalkStep, Water} from "../state/protocol";
 import {itemPlace} from "./content/modItems";
 import {effectPlace, isOwnEffect} from "./effects";
 import {objectTitle, stageTitle} from "./names";
@@ -27,6 +27,8 @@ export interface Work {
   files: ProjectFiles;
   clashes: ModClash[];
   waters: Water[];
+  creatures: CreatureProblem[];
+  unbuilt: string[];
   own: string[];
   known: string[];
   sounds: string[];
@@ -169,6 +171,7 @@ function switchesOn({objects, cutscenes, talks, stage}: Work): Set<number> {
   const steps = talks.flatMap((talk) => allSteps(talk.steps)).filter(({name}) => name === "switch_on");
   return new Set([
     ...objects.flatMap((object) => triggeredSwitch(object) ?? []),
+    ...objects.flatMap((object) => object.scriptSwitches),
     ...shots.flatMap((shot) => shot.switch ?? []),
     ...steps.map(({value = 0}) => value),
   ]);
@@ -214,6 +217,14 @@ const waterProblems = ({waters, objects}: Work): Problem[] =>
     ].flatMap((text) => (text === false ? [] : [{title: objectTitle(water), text, object}]));
   });
 
+const creatureProblems = ({creatures, objects}: Work): Problem[] =>
+  creatures.flatMap(({object, text}) => {
+    const creature = objects.find(({id}) => id === object);
+    return creature === undefined ? [] : [{title: objectTitle(creature), text, object}];
+  });
+
+const stageProblems = ({unbuilt, stage}: Work): Problem[] => unbuilt.map((text) => ({title: stageTitle(stage), text}));
+
 const bankProblems = ({own}: Work): Problem[] =>
   own.length > SWITCH_BANKS
     ? [{title: "Many stages", text: `The game keeps switches and chests for ${SWITCH_BANKS} own stages, so some of these ${own.length} share theirs`}]
@@ -228,6 +239,6 @@ const clashProblems = ({clashes}: Work): Problem[] =>
     return {title: `${first} and ${second}`, text: `Both change ${shared.slice(0, NAMED_CLASHES).join(", ")}${more}`};
   });
 
-const CHECKS = [arrivalProblems, objectProblems, waterProblems, bankProblems, talkProblems, cutsceneProblems, missionProblems, itemProblems, effectProblems, actProblems, shaderProblems, clashProblems];
+const CHECKS = [arrivalProblems, objectProblems, waterProblems, creatureProblems, stageProblems, bankProblems, talkProblems, cutsceneProblems, missionProblems, itemProblems, effectProblems, actProblems, shaderProblems, clashProblems];
 
 export const findProblems = (work: Work): Problem[] => CHECKS.flatMap((check) => check(work));

@@ -1,0 +1,158 @@
+diff --git a/include/stratus/stratus.h b/include/stratus/stratus.h
+index 9d420c9..dff57b9 100644
+--- a/include/stratus/stratus.h
++++ b/include/stratus/stratus.h
+@@ -92,6 +92,10 @@ enum class TextureFormat {
+     RGBA32F,
+     /// Sampled or storage only.
+     R16Snorm,
++    /// One channel, in red.
++    BC4,
++    /// Two channels, in red and green.
++    BC5,
+ };
+ 
+ /// @brief Source of one channel when a texture is sampled.
+diff --git a/src/d3d12/textures.cpp b/src/d3d12/textures.cpp
+index 68c4d2d..392722a 100644
+--- a/src/d3d12/textures.cpp
++++ b/src/d3d12/textures.cpp
+@@ -106,6 +106,8 @@ DXGI_FORMAT viewFormat(TextureFormat format) {
+         case TextureFormat::BC2Srgb: return DXGI_FORMAT_BC2_UNORM_SRGB;
+         case TextureFormat::BC3: return DXGI_FORMAT_BC3_UNORM;
+         case TextureFormat::BC3Srgb: return DXGI_FORMAT_BC3_UNORM_SRGB;
++        case TextureFormat::BC4: return DXGI_FORMAT_BC4_UNORM;
++        case TextureFormat::BC5: return DXGI_FORMAT_BC5_UNORM;
+         case TextureFormat::BC7: return DXGI_FORMAT_BC7_UNORM;
+         case TextureFormat::BC7Srgb: return DXGI_FORMAT_BC7_UNORM_SRGB;
+         case TextureFormat::ASTC4x4:
+diff --git a/src/metal/textures.cpp b/src/metal/textures.cpp
+index 549b7c1..6ed6cb0 100644
+--- a/src/metal/textures.cpp
++++ b/src/metal/textures.cpp
+@@ -108,6 +108,8 @@ MTL::PixelFormat pixelFormat(TextureFormat format) {
+         case TextureFormat::BC2Srgb: return MTL::PixelFormatBC2_RGBA_sRGB;
+         case TextureFormat::BC3: return MTL::PixelFormatBC3_RGBA;
+         case TextureFormat::BC3Srgb: return MTL::PixelFormatBC3_RGBA_sRGB;
++        case TextureFormat::BC4: return MTL::PixelFormatBC4_RUnorm;
++        case TextureFormat::BC5: return MTL::PixelFormatBC5_RGUnorm;
+         case TextureFormat::BC7: return MTL::PixelFormatBC7_RGBAUnorm;
+         case TextureFormat::BC7Srgb: return MTL::PixelFormatBC7_RGBAUnorm_sRGB;
+         case TextureFormat::ASTC4x4: return MTL::PixelFormatASTC_4x4_LDR;
+diff --git a/src/opengl/device.cpp b/src/opengl/device.cpp
+index 44b58a9..a9a8322 100644
+--- a/src/opengl/device.cpp
++++ b/src/opengl/device.cpp
+@@ -230,6 +230,7 @@ void OpenGLDevice::queryExtensions() {
+     m_gl.GetIntegerv(GL_NUM_EXTENSIONS, &count);
+     bool anisotropy = false;
+     bool viewportArray = !m_es;
++    m_hasRgtc = !m_es;
+     m_hasBptc = !m_es;
+     m_hasAstc = m_es;
+     m_hasDepthClamp = !m_es;
+@@ -241,6 +242,7 @@ void OpenGLDevice::queryExtensions() {
+         if (extension == "GL_EXT_texture_sRGB" ||
+             extension == "GL_EXT_texture_compression_s3tc_srgb")
+             m_hasS3tcSrgb = true;
++        if (extension == "GL_EXT_texture_compression_rgtc") m_hasRgtc = true;
+         if (extension == "GL_EXT_texture_compression_bptc") m_hasBptc = true;
+         if (extension == "GL_KHR_texture_compression_astc_ldr") m_hasAstc = true;
+         if (extension == "GL_EXT_depth_clamp") m_hasDepthClamp = true;
+diff --git a/src/opengl/device.h b/src/opengl/device.h
+index 4fdcb8d..349b782 100644
+--- a/src/opengl/device.h
++++ b/src/opengl/device.h
+@@ -267,6 +267,7 @@ private:
+     bool m_inPass = false;
+     bool m_hasS3tc = false;
+     bool m_hasS3tcSrgb = false;
++    bool m_hasRgtc = false;
+     bool m_hasBptc = false;
+     bool m_hasAstc = false;
+     bool m_hasNorm16 = false;
+diff --git a/src/opengl/resources.cpp b/src/opengl/resources.cpp
+index 0312004..32f14e8 100644
+--- a/src/opengl/resources.cpp
++++ b/src/opengl/resources.cpp
+@@ -16,6 +16,8 @@ constexpr GLbitfield kPersistentWrite = GL_MAP_WRITE_BIT | kMapPersistent | kMap
+ constexpr GLenum kR16Snorm = 0x8F98;
+ constexpr GLenum kCompressedBc1 = 0x83F1;
+ constexpr GLenum kCompressedBc3 = 0x83F3;
++constexpr GLenum kCompressedBc4 = 0x8DBB;
++constexpr GLenum kCompressedBc5 = 0x8DBD;
+ constexpr GLenum kCompressedBc7 = 0x8E8C;
+ constexpr GLenum kCompressedAstc4x4 = 0x93B0;
+ constexpr GLenum kCompressedBc1Srgb = 0x8C4D;
+@@ -97,6 +99,8 @@ GlFormat glFormat(TextureFormat format) {
+         case TextureFormat::RGBA16F: return {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT};
+         case TextureFormat::BC1: return {kCompressedBc1};
+         case TextureFormat::BC3: return {kCompressedBc3};
++        case TextureFormat::BC4: return {kCompressedBc4};
++        case TextureFormat::BC5: return {kCompressedBc5};
+         case TextureFormat::BC7: return {kCompressedBc7};
+         case TextureFormat::ASTC4x4: return {kCompressedAstc4x4};
+         case TextureFormat::DepthStencil: return {GL_DEPTH24_STENCIL8};
+@@ -549,6 +553,8 @@ bool OpenGLDevice::supportsFormat(TextureFormat format) const {
+         case TextureFormat::BC1Srgb:
+         case TextureFormat::BC2Srgb:
+         case TextureFormat::BC3Srgb: return m_hasS3tc && m_hasS3tcSrgb;
++        case TextureFormat::BC4:
++        case TextureFormat::BC5: return m_hasRgtc;
+         case TextureFormat::BC7:
+         case TextureFormat::BC7Srgb: return m_hasBptc;
+         case TextureFormat::ASTC4x4:
+diff --git a/src/texture_format.cpp b/src/texture_format.cpp
+index 9a26f80..80133a0 100644
+--- a/src/texture_format.cpp
++++ b/src/texture_format.cpp
+@@ -33,11 +33,13 @@ FormatBlock formatBlock(TextureFormat format) {
+         case TextureFormat::RG32F: return {1, 8};
+         case TextureFormat::RGBA32F: return {1, 16};
+         case TextureFormat::BC1:
+-        case TextureFormat::BC1Srgb: return {kBlockSize, 8};
++        case TextureFormat::BC1Srgb:
++        case TextureFormat::BC4: return {kBlockSize, 8};
+         case TextureFormat::BC2:
+         case TextureFormat::BC2Srgb:
+         case TextureFormat::BC3:
+         case TextureFormat::BC3Srgb:
++        case TextureFormat::BC5:
+         case TextureFormat::BC7:
+         case TextureFormat::BC7Srgb:
+         case TextureFormat::ASTC4x4:
+diff --git a/src/vulkan/textures.cpp b/src/vulkan/textures.cpp
+index 2f90e91..72d3979 100644
+--- a/src/vulkan/textures.cpp
++++ b/src/vulkan/textures.cpp
+@@ -80,6 +80,8 @@ VkFormat textureFormat(TextureFormat format) {
+         case TextureFormat::BC2Srgb: return VK_FORMAT_BC2_SRGB_BLOCK;
+         case TextureFormat::BC3: return VK_FORMAT_BC3_UNORM_BLOCK;
+         case TextureFormat::BC3Srgb: return VK_FORMAT_BC3_SRGB_BLOCK;
++        case TextureFormat::BC4: return VK_FORMAT_BC4_UNORM_BLOCK;
++        case TextureFormat::BC5: return VK_FORMAT_BC5_UNORM_BLOCK;
+         case TextureFormat::BC7: return VK_FORMAT_BC7_UNORM_BLOCK;
+         case TextureFormat::BC7Srgb: return VK_FORMAT_BC7_SRGB_BLOCK;
+         case TextureFormat::ASTC4x4: return VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+diff --git a/src/webgpu/resources.cpp b/src/webgpu/resources.cpp
+index 8edcd29..f1473f4 100644
+--- a/src/webgpu/resources.cpp
++++ b/src/webgpu/resources.cpp
+@@ -140,6 +140,8 @@ WGPUTextureFormat WebGPUDevice::textureFormat(TextureFormat format) const {
+         case TextureFormat::BC2Srgb: return WGPUTextureFormat_BC2RGBAUnormSrgb;
+         case TextureFormat::BC3: return WGPUTextureFormat_BC3RGBAUnorm;
+         case TextureFormat::BC3Srgb: return WGPUTextureFormat_BC3RGBAUnormSrgb;
++        case TextureFormat::BC4: return WGPUTextureFormat_BC4RUnorm;
++        case TextureFormat::BC5: return WGPUTextureFormat_BC5RGUnorm;
+         case TextureFormat::BC7: return WGPUTextureFormat_BC7RGBAUnorm;
+         case TextureFormat::BC7Srgb: return WGPUTextureFormat_BC7RGBAUnormSrgb;
+         case TextureFormat::ASTC4x4: return WGPUTextureFormat_ASTC4x4Unorm;
+@@ -162,6 +164,8 @@ bool WebGPUDevice::supportsFormat(TextureFormat format) const {
+         case TextureFormat::BC2Srgb:
+         case TextureFormat::BC3:
+         case TextureFormat::BC3Srgb:
++        case TextureFormat::BC4:
++        case TextureFormat::BC5:
+         case TextureFormat::BC7:
+         case TextureFormat::BC7Srgb: return m_hasBc;
+         case TextureFormat::ASTC4x4:

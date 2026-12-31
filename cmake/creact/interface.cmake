@@ -15,7 +15,9 @@ add_custom_command(
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ui.stamp"
     COMMAND "${STAGEFORGE_BUN}" install --frozen-lockfile
     COMMAND "${STAGEFORGE_BUN}" run typecheck
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_ui}/dist"
     COMMAND "${STAGEFORGE_BUN}" run build
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_ui_out}"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${_ui}/dist" "${_ui_out}"
     COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_CURRENT_BINARY_DIR}/ui.stamp"
     DEPENDS ${_ui_sources}

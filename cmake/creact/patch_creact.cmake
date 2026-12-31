@@ -20,3 +20,9 @@ replace_once(runtime/src/host/host_tree.cpp
 replace_once(runtime/src/input/router/pointer_press.cpp
     "        if (!ctx_.alive(hit)) return;\n\n        if (active_ != hit)"
     "        if (!hit) focus_.set(nullptr, text_edit::FocusCause::Pointer);\n        if (!ctx_.alive(hit)) return;\n\n        if (active_ != hit)")
+replace_once(runtime/src/render/backend/text/bitmap_only_font.h
+    "#include <stb_truetype.h>"
+    "#include <cstddef>\n\n#include <stb_truetype.h>")
+replace_once(runtime/src/render/backend/text/glyph_raster.h
+    "#include <stb_truetype.h>"
+    "#include <cstddef>\n\n#include <stb_truetype.h>")

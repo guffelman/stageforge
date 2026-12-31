@@ -32,9 +32,9 @@ function PictureRow({picture, send}: {picture: ModelPicture; send: Send}) {
 }
 
 export default function ModelPanel({model, send}: {model: ModelDetails; send: Send}) {
-  const {archive, file, triangles, joints, source, pictures, materials} = model;
+  const {archive, file, triangles, joints, source, painted, pictures, materials} = model;
   const isPicture = isPictureFile(file);
-  const changed = source !== "" || pictures.some((one) => one.source !== null) || materials.some((one) => one.changed);
+  const changed = source !== "" || painted || pictures.some((one) => one.source !== null) || materials.some((one) => one.changed);
   return (
     <div className="inspector">
       <Subject
@@ -62,6 +62,19 @@ export default function ModelPanel({model, send}: {model: ModelDetails; send: Se
             <button className="action" onClick={() => send({type: "loadModel"})}>Load file</button>
             {changed && (
               <button className="action" onClick={() => send({type: "restoreModel"})}>Use original</button>
+            )}
+          </div>
+        </Section>
+      )}
+      {!isPicture && (
+        <Section title="Paint">
+          <span className="quiet">
+            {painted ? "This model is painted" : "Color the model, or make parts of it see-through, with a brush"}
+          </span>
+          <div className="actions">
+            <button className="action" onClick={() => send({type: "mode", mode: "paint"})}>Paint</button>
+            {painted && (
+              <button className="action" onClick={() => send({type: "clearPaint"})}>Take the paint off</button>
             )}
           </div>
         </Section>

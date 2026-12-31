@@ -12,6 +12,11 @@ void Catalogue::setStages(std::vector<std::string> names) {
     ++revision_;
 }
 
+void Catalogue::setPlaces(std::vector<PlaceEntry> places) {
+    places_ = std::move(places);
+    ++revision_;
+}
+
 void Catalogue::setCustomStages(std::vector<std::string> names) {
     customStages_ = std::move(names);
     ++revision_;

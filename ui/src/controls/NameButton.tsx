@@ -1,5 +1,6 @@
 import {useState} from "react";
 
+import {useFinish} from "../state/typing";
 import Icon, {type IconName} from "./Icon";
 
 interface Props {
@@ -11,6 +12,11 @@ interface Props {
 
 export default function NameButton({icon, title, hint, onName}: Props) {
   const [name, setName] = useState<string | null>(null);
+  const finish = () => {
+    if (name !== null && name.trim() !== "") onName(name.trim());
+    setName(null);
+  };
+  useFinish(finish);
   if (name === null) {
     return (
       <button className="action" onClick={() => setName("")}>
@@ -19,10 +25,6 @@ export default function NameButton({icon, title, hint, onName}: Props) {
       </button>
     );
   }
-  const finish = () => {
-    if (name.trim() !== "") onName(name.trim());
-    setName(null);
-  };
   return (
     <input
       className="input folder-name"

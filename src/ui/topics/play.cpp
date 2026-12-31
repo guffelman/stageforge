@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string_view>
+#include <utility>
 
 #include "editor/start_game.hpp"
 
@@ -49,15 +50,35 @@ json savesMessage(const SaveLibrary& library) {
     return out;
 }
 
+json partsOf(const stagekit::IGame& game) {
+    json out = json::array();
+    for (const auto& [name, has] :
+         {std::pair("mods", game.mods() != nullptr),
+          std::pair("scripting", game.scripting() != nullptr),
+          std::pair("launcher", game.launcher() != nullptr),
+          std::pair("saves", game.saves() != nullptr),
+          std::pair("options", game.options() != nullptr), std::pair("log", game.log() != nullptr),
+          std::pair("worlds", game.worlds() != nullptr)}) {
+        if (has) {
+            out.push_back(name);
+        }
+    }
+    return out;
+}
+
 json playMessage(const Playtest& playtest) {
     json frameworks = json::array();
-    for (const auto& framework : playtest.frameworks()) {
-        frameworks.push_back({{"id", framework->id()}, {"title", framework->title()}});
+    for (const auto& game : playtest.games()) {
+        const stagekit::PlaceWord word = game->placeWord();
+        frameworks.push_back({{"id", game->id()},
+                              {"title", game->title()},
+                              {"place", {{"one", word.one}, {"many", word.many}}}});
     }
     return {{"type", "play"},
             {"state", kGameStates[static_cast<std::size_t>(playtest.game().state())]},
-            {"framework", playtest.framework().id()},
+            {"framework", playtest.chosenGame().id()},
             {"frameworks", std::move(frameworks)},
+            {"parts", partsOf(playtest.chosenGame())},
             {"program", playtest.program().string()},
             {"problems", playtest.game().problems()}};
 }
@@ -75,7 +96,8 @@ json logMessage(const std::vector<stagekit::LogLine>& lines) {
 }
 
 void chooseGame(const UiPorts& ui, Playtest& playtest, FilePicker::Use use) {
-    ui.feed.say("Where is " + playtest.framework().title() + " installed?");
+    (void)stagekit::required(playtest.chosenGame().launcher(), playtest.chosenGame());
+    ui.feed.say("Where is " + playtest.chosenGame().title() + " installed?");
     ui.picker.pick(kGame, std::move(use));
 }
 
@@ -88,6 +110,10 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
             moveGame(editor, playtest, live, live.startPoint());
         } else if (!session.mayStopGame(in)) {
             return;
+        } else if (session.needsDisc()) {
+            ui.feed.confirm(in, "disc");
+        } else if (playtest.program().empty() && !in.value("choose", false)) {
+            ui.feed.confirm(in, "program");
         } else if (playtest.program().empty()) {
             chooseGame(ui, playtest, [&](const fs::path& program) {
                 playtest.setProgram(program);
@@ -126,7 +152,10 @@ void addPlay(const UiPorts& ui, Editor& editor, Playtest& playtest, LiveStage& l
     ui.feed.always([&playtest, &ui, shown = std::size_t{0}]() mutable {
         const std::vector<std::string>& problems = playtest.game().problems();
         if (problems.size() > shown) {
-            ui.feed.say(problems.back(), true);
+            ui.feed.send({{"type", "message"},
+                          {"text", problems.back()},
+                          {"failed", true},
+                          {"hasLog", playtest.chosenGame().log() != nullptr}});
         }
         shown = problems.size();
     });

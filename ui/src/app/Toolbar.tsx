@@ -6,8 +6,10 @@ import PlayMenu from "../play/PlayMenu";
 import Versions from "../project/Versions";
 import {numbersOf} from "../stage/sceneItems";
 import StagePicker from "../stage/StagePicker";
+import Weathers from "../stage/Weathers";
 import type {Send} from "../state/protocol";
 import {useGoTo, useLatest} from "../state/store";
+import JumpPicker from "../world/JumpPicker";
 
 export default function Toolbar({send}: {send: Send}) {
   const {name} = useLatest("project");
@@ -24,6 +26,7 @@ export default function Toolbar({send}: {send: Send}) {
         </button>
         <div className="divider" />
         <StagePicker send={send} />
+        <JumpPicker send={send} />
         <button className={unsaved ? "tool-text primary" : "tool-text"} onClick={() => send({type: "save"})}>
           <Icon name="save" color={unsaved ? COLORS.white : COLORS.quiet} />
           <span>{unsaved ? "Save changes" : "Saved"}</span>
@@ -32,6 +35,7 @@ export default function Toolbar({send}: {send: Send}) {
       <PlayMenu disabled={stage === ""} send={send} />
       <div className="toolbar-side end">
         <Versions stage={stage} room={room} layers={layers} shown={layer} send={send} />
+        <Weathers send={send} />
         <TimeSlider hour={hour} onChange={(next) => send({type: "hour", hour: next})} />
       </div>
     </div>

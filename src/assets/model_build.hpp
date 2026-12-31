@@ -14,6 +14,8 @@ struct PictureInfo {
     int width = 0;
     int height = 0;
     std::string preview;
+
+    bool operator==(const PictureInfo&) const = default;
 };
 
 struct MaterialInfo {
@@ -35,6 +37,10 @@ struct ModelDetails {
 [[nodiscard]] bool isPicture(const GameFile& file);
 [[nodiscard]] GameFile withFolder(stagekit::GameData& game, const GameFile& file);
 
+[[nodiscard]] stagekit::Model unpaintedModel(stagekit::GameData& game, const GameFile& file,
+                                             const ModelEdit& edit,
+                                             const std::filesystem::path& root);
+bool addMarks(stagekit::Model& model, const ModelEdit& edit);
 [[nodiscard]] stagekit::Bytes buildFile(stagekit::GameData& game, const GameFile& file,
                                         const ModelEdit& edit, const std::filesystem::path& root);
 [[nodiscard]] ModelDetails readDetails(stagekit::GameData& game, const GameFile& file,

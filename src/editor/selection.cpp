@@ -6,6 +6,7 @@ void Selection::set(std::optional<ObjectId> id) {
     ids_.clear();
     if (id) {
         ids_.insert(*id);
+        onPick_();
     }
     last_ = id;
 }
@@ -19,13 +20,19 @@ void Selection::add(const std::vector<ObjectId>& ids) {
     ids_.insert(ids.begin(), ids.end());
     if (!ids.empty()) {
         last_ = ids.back();
+        onPick_();
     }
 }
 
-void Selection::toggle(ObjectId id) {
-    if (ids_.erase(id) == 0) {
-        add({id});
-    } else if (last_ == id) {
+void Selection::toggle(const std::vector<ObjectId>& ids) {
+    if (!ids_.contains(ids.back())) {
+        add(ids);
+        return;
+    }
+    for (const ObjectId id : ids) {
+        ids_.erase(id);
+    }
+    if (last_ && !ids_.contains(*last_)) {
         last_ = ids_.empty() ? std::nullopt : std::optional(*ids_.rbegin());
     }
 }
