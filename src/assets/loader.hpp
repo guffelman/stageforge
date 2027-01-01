@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/donor_pictures.hpp"
 #include "assets/edited_files.hpp"
 #include "assets/load_queue.hpp"
 #include "assets/own_blend.hpp"
@@ -111,8 +112,11 @@ private:
     void applyEdits(unsigned request);
     void applyPacks(unsigned request);
     void showAgain(unsigned request);
+    void tellPackProblems(unsigned request);
     void sendRoom(unsigned room, unsigned request);
     void sendSky(unsigned request);
+    void sendBaked(unsigned request);
+    void startStage();
     template <typename Shown>
     void sendPainted(unsigned request, Shown shown);
     void reloadUsers(const GameFile& file, unsigned request);
@@ -131,18 +135,20 @@ private:
     bool actorsListed_ = false;
     EditedFiles edits_;
     PackPictures packs_;
+    DonorPictures donors_{packs_};
     std::string requestedStage_;
 
     std::unique_ptr<stagekit::GameData> game_;
     std::unique_ptr<PieceSource> pieces_;
     std::filesystem::path ownFiles_;
     std::string stage_;
+    std::string baked_;
     std::map<std::string, ActorModel> shown_;
     std::map<unsigned, stagekit::Placement> rooms_;
     GameFile asset_;
     std::filesystem::path previews_;
     level::StageCache cache_;
-    StagePreviews stagePreviews_;
+    StagePreviews stagePreviews_{donors_};
     std::thread thread_;
 };
 

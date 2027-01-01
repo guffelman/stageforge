@@ -81,6 +81,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
   return (
     <div className="inspector">
       <Head object={object} edit={edit} send={send} />
+      {object.modelProblem !== "" && <span className="note problem">{object.modelProblem}</span>}
       <HappenSection object={object} send={send} />
       {isRow && <span className="note">{object.placed ? FLOOR_MEANING : NUMBER_MEANING}</span>}
       {!isRow && <Transform object={object} isModel={isModel} edit={edit} />}

@@ -149,6 +149,7 @@ json details(const Object& object, const Editor& editor) {
         out["scriptLinks"].push_back({{"name", name}, {"method", method}, {"target", target}});
     }
     out["model"] = object.model;
+    out["modelProblem"] = editor.view().modelProblem(object);
     out["triggers"] = canTrigger(object);
     out["sources"] = nullptr;
     if (canWait(object)) {

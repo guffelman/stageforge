@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <vector>
 
 #include "assets/model_preview.hpp"
 #include "assets/room_mesh.hpp"
@@ -24,9 +25,14 @@ struct AddedPreview {
 
 class StagePreviews {
 public:
+    explicit StagePreviews(DonorPictures& donors) : models_(donors) {}
+
     [[nodiscard]] std::shared_ptr<const ModelPreview> model(
         const std::shared_ptr<const stagekit::level::CustomModel>& model) {
         return models_.load(model);
+    }
+    [[nodiscard]] std::vector<std::shared_ptr<const ModelPreview>> remakeDonors() {
+        return models_.remakeDonors();
     }
     [[nodiscard]] StagePreview stage(const stagekit::level::CustomStage& stage);
     [[nodiscard]] AddedPreview added(const stagekit::level::AddedModels& added);

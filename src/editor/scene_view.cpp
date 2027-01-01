@@ -327,6 +327,11 @@ std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
 }
 
+std::string SceneView::modelProblem(const Object& object) const {
+    const auto placed = object.isModel() ? findModel(object) : std::nullopt;
+    return placed && placed->model->custom ? placed->model->custom->problem : "";
+}
+
 std::set<std::string> SceneView::ownMaterials(const Object& object) const {
     std::set<std::string> out;
     const auto placed = object.isModel() ? findModel(object) : std::nullopt;

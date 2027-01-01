@@ -160,6 +160,7 @@ export interface SceneObject extends ListedObject {
   modelFiles: GameFile[];
   materials: OwnMaterial[];
   model: string;
+  modelProblem: string;
   facts: [string, string][];
   area: string;
   prop: {id: string; region: string; whole: string; split: boolean} | null;

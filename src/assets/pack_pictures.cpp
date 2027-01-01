@@ -67,15 +67,19 @@ void PackPictures::apply(MeshData& mesh) {
         return;
     }
     for (std::size_t index = 0; index < mesh.imageKeys.size(); ++index) {
-        const auto file = find(mesh.imageKeys[index]);
-        if (!file || isCompressed(*file)) {
-            continue;
-        }
-        try {
-            mesh.images[index] = fitted(Image::read(*file));
-        } catch (const stagekit::Error& error) {
-            problems_.emplace_back(error.what());
-        }
+        apply(mesh.images[index], mesh.imageKeys[index]);
+    }
+}
+
+void PackPictures::apply(Image& image, const stagekit::TextureKey& key) {
+    const auto file = find(key);
+    if (!file || isCompressed(*file)) {
+        return;
+    }
+    try {
+        image = fitted(Image::read(*file));
+    } catch (const stagekit::Error& error) {
+        problems_.emplace_back(error.what());
     }
 }
 
