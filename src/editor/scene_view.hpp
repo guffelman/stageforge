@@ -177,6 +177,7 @@ public:
     [[nodiscard]] Box propBox(const Object& prop) const { return boxOf(modelOf(prop)); }
     [[nodiscard]] Box boxOf(const ModelName& model) const;
     [[nodiscard]] bool hasPlace(const Object& object) const;
+    [[nodiscard]] bool isArea(const Object& object) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] unsigned looks() const { return looks_ + revision_; }
     [[nodiscard]] Box boundingBox(const Object& object) const;

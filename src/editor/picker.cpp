@@ -109,7 +109,7 @@ std::optional<Picker::Hit> Picker::ground(const Ray& ray, const std::set<ObjectI
 std::optional<ObjectId> Picker::pickArea(const Ray& ray, float reach) const {
     Nearest<ObjectId> nearest{.distance = reach};
     for (const auto& [id, object] : scene_.objects()) {
-        if (!isExitArea(object) || !view_.shows(object)) {
+        if (!view_.isArea(object) || !view_.shows(object)) {
             continue;
         }
         const auto [center, half] = view_.boundingBox(object);
@@ -131,7 +131,7 @@ std::optional<ObjectId> Picker::pick(const Ray& ray) const {
     }
     const float reach = nearest.distance;
     for (const auto& [id, object] : scene_.objects()) {
-        if (!view_.shows(object) || isExitArea(object) || isShownModel(object)) {
+        if (!view_.shows(object) || view_.isArea(object) || isShownModel(object)) {
             continue;
         }
         if (object.isProp()) {

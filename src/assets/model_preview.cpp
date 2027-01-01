@@ -53,9 +53,11 @@ ActorData bakedData(std::vector<stagekit::RoomAssets> rooms, DonorPictures& dono
     for (stagekit::RoomAssets& room : rooms) {
         for (auto& [name, model] : room.models) {
             std::erase_if(model.meshes, stagekit::isFlame);
-            const std::size_t first = mesh.images.size();
+            const std::size_t firstImage = mesh.images.size();
+            const std::size_t firstMaterial = mesh.materials.size();
             mesh.add(model, {}, 0);
-            std::ignore = donors.fill(mesh, first, model);
+            std::ignore = donors.fill(mesh, firstImage, model);
+            mesh.addRoomMoves(room, name, firstMaterial);
         }
     }
     out.bounds = mesh.bounds;

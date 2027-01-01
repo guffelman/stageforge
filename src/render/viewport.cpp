@@ -182,7 +182,8 @@ void Viewport::removeActor(const std::string& key) {
 }
 
 void Viewport::markMoving(const std::string& key) {
-    if (actors_.at(key).data.animated()) {
+    const Actor& actor = actors_.at(key);
+    if (actor.data.animated() || std::ranges::any_of(actor.meshes, &Mesh::animated)) {
         moving_.insert(key);
     } else {
         moving_.erase(key);
@@ -315,6 +316,12 @@ void Viewport::updatePoses(const Frame& frame, const View& view) {
             continue;
         }
         Actor& actor = found->second;
+        for (Mesh& mesh : actor.meshes) {
+            if (mesh.animated()) {
+                mesh.animate(view.seconds);
+                mesh.writeVertexMaterials(*frame.commands);
+            }
+        }
         if (actor.data.fits(group.bones)) {
             firstBody =
                 addPose(actor.data.skinMatrices(group.bones), actor.data.jointPoints(group.bones));

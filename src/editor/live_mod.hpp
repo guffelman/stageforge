@@ -38,6 +38,7 @@ private:
         unsigned stage = 0;
         std::vector<stagekit::ScriptPlace> scripts;
         std::filesystem::path watched;
+        std::vector<stagekit::PlacedCreature> creatures;
         bool operator==(const Seen&) const = default;
     };
 

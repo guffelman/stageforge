@@ -22,13 +22,21 @@ TrackedValue<nlohmann::json> trackedPart(std::string title, PartEditor& part) {
 }  // namespace
 
 ProjectEdits readProjectEdits(const std::filesystem::path& root) {
-    ProjectEdits out{.models = readModelEdits(root / kModelEdits),
-                     .sounds = readSoundEdits(root / kSoundEdits),
-                     .talks = readTalkList(root),
+    return readProjectEdits(root, root);
+}
+
+ProjectEdits readProjectEdits(const std::filesystem::path& root,
+                              const std::filesystem::path& newer) {
+    const auto holder = [&](const std::filesystem::path& file) {
+        return std::filesystem::exists(newer / file) ? newer : root;
+    };
+    ProjectEdits out{.models = readModelEdits(holder(kModelEdits) / kModelEdits),
+                     .sounds = readSoundEdits(holder(kSoundEdits) / kSoundEdits),
+                     .talks = readTalkList(holder(talksPart().file())),
                      .parts = {}};
     for (const auto part :
          {menuPart, itemsPart, missionsPart, cutscenesPart, effectsPart, pluginsPart}) {
-        out.parts[part().name] = readPart(part(), root);
+        out.parts[part().name] = readPart(part(), holder(part().file()));
     }
     return out;
 }
@@ -59,6 +67,16 @@ void ProjectContents::setProject(const stagekit::Extensions& extensions, Project
     for (const TitledPart& part : parts_) {
         part.editor->setProject(root, std::move(edits.parts.at(part.editor->name())));
     }
+    noteSaved();
+}
+
+void ProjectContents::setEdits(ProjectEdits edits) {
+    models_.setEdits(std::move(edits.models));
+    sounds_.setEdits(std::move(edits.sounds));
+    talks_.setTalks(std::move(edits.talks));
+    for (const TitledPart& part : parts_) {
+        part.editor->edit(std::move(edits.parts.at(part.editor->name())));
+    }
 }
 
 void ProjectContents::track(UndoLog& log) {
@@ -86,6 +104,7 @@ void ProjectContents::save() {
     for (const TitledPart& part : parts_) {
         part.editor->save();
     }
+    noteSaved();
 }
 
 void ProjectContents::watch(const std::filesystem::path& assets,
@@ -149,6 +168,40 @@ bool ProjectContents::ready() const {
 bool ProjectContents::unsaved() const {
     return models_.unsaved() || sounds_.unsaved() || talks_.unsaved() ||
            std::ranges::any_of(parts_, &PartEditor::unsaved, &TitledPart::editor);
+}
+
+unsigned ProjectContents::revision() const {
+    unsigned out = models_.revision() + sounds_.revision() + talks_.revision();
+    for (const TitledPart& part : parts_) {
+        out += part.editor->revision();
+    }
+    return out;
+}
+
+std::vector<Writer> ProjectContents::unsavedWriters() const {
+    std::vector<Writer> out;
+    eachEditor([&](const std::string&, const auto& editor) {
+        if (editor.unsaved()) {
+            out.push_back(editor.writer());
+        }
+    });
+    return out;
+}
+
+FileStates ProjectContents::unsavedFiles() const {
+    FileStates out;
+    eachEditor([&](const std::string& file, const auto& editor) {
+        if (editor.unsaved()) {
+            out[file] = saved_.at(file);
+        }
+    });
+    return out;
+}
+
+void ProjectContents::noteSaved() {
+    eachEditor([this](const std::string& file, const auto&) {
+        saved_[file] = stateOf(models_.root() / file);
+    });
 }
 
 }  // namespace stageforge

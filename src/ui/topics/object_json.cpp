@@ -162,6 +162,7 @@ json details(const Object& object, const Editor& editor) {
     out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
     out["lamp"] = object.lamp ? lampToJson(*object.lamp) : json(nullptr);
     out["flame"] = editor.view().burns(object) ? flameToJson(object.flame) : json(nullptr);
+    out["loops"] = object.loops;
     return out;
 }
 

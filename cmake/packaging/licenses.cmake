@@ -51,6 +51,8 @@ while(_licenses)
 endwhile()
 
 stageforge_add_license(stageforge "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+stageforge_add_license(wasynth
+    "${stagekit_SOURCE_DIR}/games/courage_reborn/features/movement/stagekit_movement/body/wasm-license.txt")
 
 get_filename_component(_slang_root "${_slang_folder}" DIRECTORY)
 stageforge_add_license(slang "${_slang_root}/LICENSE")

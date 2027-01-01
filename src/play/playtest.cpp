@@ -51,7 +51,8 @@ Playtest::Playtest(stagekit::Games games, PlayPaths paths, std::function<void()>
       chosen_(firstOf(games_)),
       wanted_(chosen_->id()),
       saves_(paths_.data / "saves.json", paths_.bundledSaves),
-      running_(std::move(wake)) {
+      running_(std::move(wake)),
+      photos_(paths_.testPhotos) {
     readSettings();
 }
 
@@ -261,6 +262,7 @@ void Playtest::restart(const stagekit::IMod& mod, const StartPoint& from,
 void Playtest::update() {
     game_.update();
     link_.update();
+    photos_.update(link_.suite(), game_.id());
     const bool isStopped = game_.state() == GameProcess::State::Stopped;
     if (!std::exchange(wasStopped_, isStopped) && isStopped) {
         link_.disconnect();

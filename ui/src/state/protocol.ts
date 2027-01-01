@@ -172,6 +172,7 @@ export interface SceneObject extends ListedObject {
   light: StageLight | null;
   lamp: LampLook | null;
   flame: FlameLook | null;
+  loops: Record<string, boolean>;
 }
 
 export interface Clip {
@@ -215,6 +216,7 @@ export interface ScriptLink {
 }
 
 export interface ListedScript extends ScriptFile {
+  changed: number;
   properties: ScriptProperty[];
   links: string[];
   events: string[];
@@ -268,6 +270,11 @@ export interface Blade {
 export interface CreatureProblem {
   object: number;
   text: string;
+}
+
+export interface CreatureClips {
+  object: number;
+  names: string[];
 }
 
 export interface PluginAbout {
@@ -744,12 +751,22 @@ export interface Profile {
 
 export type TestState = "waiting" | "running" | "passed" | "failed";
 
+export interface TestPhoto {
+  name: string;
+  taken: string;
+  saved: string;
+  change: string;
+  problem: string;
+}
+
 export interface SuiteTest {
+  number: number;
   file: string;
   name: string;
   state: TestState;
   problem: string;
   said: string;
+  photos: TestPhoto[];
   seconds: number;
 }
 
@@ -819,6 +836,14 @@ export interface Project {
   saved: boolean;
   outdated: boolean;
   stages: string[];
+}
+
+export interface KeptWork {
+  stage: string;
+  script: string;
+  minutes: number;
+  changed: string[];
+  aside: string;
 }
 
 export interface RecentProject {
@@ -1231,6 +1256,7 @@ export type Event =
   | ({type: "project"} & Project)
   | ({type: "start"; open: true} & Start)
   | {type: "start"; open: false}
+  | {type: "recovery"; kept: KeptWork | null}
   | {type: "modules"; modules: Module[]}
   | ({type: "disc"} & Disc)
   | {type: "stages"; names: string[]; own: string[]; titles: Record<string, string>; places: Place[]}
@@ -1253,7 +1279,7 @@ export type Event =
   | {type: "cast"; members: CastMember[]}
   | ({type: "preview"} & Preview)
   | {type: "heard"; at: number | null}
-  | {type: "scene"; stage: string; objects: ListedObject[]; removed: ListedObject[]}
+  | {type: "scene"; stage: string; objects: ListedObject[]; removed: ListedObject[]; gone: ListedObject[]}
   | ({type: "state"} & EditorState)
   | ({type: "clips"} & Clips)
   | ({type: "files"} & ProjectFiles)
@@ -1285,7 +1311,7 @@ export type Event =
   | ({type: "moves"} & CreatureMoves)
   | ({type: "blade"} & Blade)
   | {type: "moveFrame"; frame: number; playing: boolean}
-  | {type: "creatures"; problems: CreatureProblem[]}
+  | {type: "creatures"; problems: CreatureProblem[]; clips: CreatureClips[]}
   | {type: "unbuilt"; problems: string[]}
   | {type: "log"; lines: LogLine[]}
   | {type: "loading"; active: boolean}
@@ -1307,6 +1333,11 @@ export type GameCommand =
   | SwitchCommand
   | VersionCommand;
 
+export interface OpenedPhoto {
+  test: number;
+  photo: number;
+}
+
 export type Question =
   | {reason: "unsaved"; command: LeaveCommand}
   | {reason: "running"; command: GameCommand}
@@ -1324,7 +1355,7 @@ export type Command =
   | {type: "show"; tab: string}
   | {type: "putBack"; ids: number[]}
   | {type: "typingFinished"}
-  | {type: "ready" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
+  | {type: "ready" | "takeBack" | "dropUnsaved" | "import" | "remove" | "duplicate" | "undo" | "redo" | "save" | "ground"}
   | {type: "animate" | "replaceClip" | "makeDefault" | "restoreDefault" | "restoreClip" | "showMod"}
   | {type: "newScript" | "stageScript"; empty?: boolean}
   | {type: "addExit" | "addArrival" | "addLand" | "addLight" | "addLamp" | "addWeather" | "clearPiece"}
@@ -1419,6 +1450,7 @@ export type Command =
   | {type: "runTests"; script: string; names: string[]}
   | {type: "runSuite"; file: string; name: string}
   | {type: "stopSuite"}
+  | {type: "keepPhoto"; test: number; photo: number}
   | {type: "newTest"; title: string}
   | {type: "recordTest"; on: boolean}
   | {type: "setLiveValue"; id: number; script: string; name: string; value: OptionValue}

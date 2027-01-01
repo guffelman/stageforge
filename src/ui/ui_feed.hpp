@@ -35,7 +35,7 @@ public:
     void start();
     void sync();
 
-    void send(const nlohmann::json& event) { push_(toText(event)); }
+    void send(const nlohmann::json& event);
     void say(const std::string& message, bool failed = false);
     void show(std::string_view tab);
     void place(std::string_view tab);

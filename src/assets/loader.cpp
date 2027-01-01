@@ -91,9 +91,11 @@ void Loader::buildAdded(const fs::path& folder, std::vector<Object> models,
         for (const std::string& problem : added.problems) {
             queue_.send(request, LoadFailed{problem});
         }
+        std::vector<std::string> problems = added.problems;
+        problems.insert(problems.end(), added.notes.begin(), added.notes.end());
         queue_.send(request,
                     AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added)),
-                               added.problems});
+                               std::move(problems)});
     });
 }
 

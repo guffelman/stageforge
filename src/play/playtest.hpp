@@ -15,6 +15,7 @@
 #include "play/running_link.hpp"
 #include "play/save_library.hpp"
 #include "play/start_point.hpp"
+#include "play/test_photos.hpp"
 #include "stagekit/link/game_link.hpp"
 #include "stagekit/plugin/game.hpp"
 
@@ -25,6 +26,7 @@ struct PlayPaths {
     std::filesystem::path data;
     std::filesystem::path program;
     std::filesystem::path bundledSaves;
+    std::filesystem::path testPhotos;
 };
 
 class Playtest {
@@ -37,6 +39,7 @@ public:
     [[nodiscard]] const GameProcess& game() const { return game_; }
     [[nodiscard]] SaveLibrary& saves() { return saves_; }
     [[nodiscard]] const SaveLibrary& saves() const { return saves_; }
+    [[nodiscard]] TestPhotos& photos() { return photos_; }
     [[nodiscard]] const OtherMods& otherMods() const { return otherMods_; }
     [[nodiscard]] stagekit::GameLink& link() { return link_; }
     [[nodiscard]] RunningLink& running() { return running_; }
@@ -116,6 +119,7 @@ private:
     GameProcess game_;
     stagekit::GameLink link_;
     RunningLink running_;
+    TestPhotos photos_;
     stagekit::GameOptions options_;
     unsigned optionReads_ = 0;
     bool wasConnected_ = false;

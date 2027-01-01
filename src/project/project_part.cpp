@@ -11,14 +11,10 @@ using nlohmann::json;
 
 constexpr int kVersion = 1;
 
-std::filesystem::path fileOf(const ProjectPart& part, const std::filesystem::path& root) {
-    return root / (part.name + ".json");
-}
-
 }  // namespace
 
 json readPart(const ProjectPart& part, const std::filesystem::path& root) {
-    const std::filesystem::path file = fileOf(part, root);
+    const std::filesystem::path file = root / part.file();
     if (!std::filesystem::exists(file)) {
         return part.empty;
     }
@@ -35,7 +31,7 @@ json readPart(const ProjectPart& part, const std::filesystem::path& root) {
 }
 
 void writePart(const ProjectPart& part, const std::filesystem::path& root, const json& held) {
-    stagekit::replaceText(fileOf(part, root),
+    stagekit::replaceText(root / part.file(),
                           json{{"version", kVersion}, {part.name, held}}.dump(2) + "\n");
 }
 

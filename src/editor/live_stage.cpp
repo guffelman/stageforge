@@ -134,6 +134,12 @@ void LiveStage::noteLoaded() {
     loaded_ = scene.objects();
 }
 
+void LiveStage::noteCreatures() {
+    const Scene saved = editor_.document().savedScene();
+    moveCreatures(loaded_, saved);
+    actors_.noteCreatures(saved);
+}
+
 void LiveStage::showLayer() {
     if (const int layer = link_.game().layer; layer != layer_) {
         layer_ = layer;

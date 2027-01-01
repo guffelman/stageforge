@@ -86,6 +86,16 @@ void addMaterials(const std::vector<Material>& materials, MeshData& out) {
     }
 }
 
+void addMoves(const std::vector<Material>& materials, std::size_t firstMaterial, MeshData& out) {
+    for (std::size_t index = 0; index < materials.size(); ++index) {
+        const Material& material = materials[index];
+        for (const stagekit::PictureMove& move : material.moves) {
+            out.uvAnimations.push_back(
+                {move.playback(), {move.target(material.name)}, {firstMaterial + index}});
+        }
+    }
+}
+
 Batch makeBatch(const stagekit::Model& model, const stagekit::Mesh& mesh, std::size_t firstImage) {
     const Material& material = model.materials.at(mesh.material);
     Batch out{.count = mesh.vertices.size(),
@@ -122,6 +132,7 @@ void MeshData::add(const stagekit::Model& model, const stagekit::Matrix& place,
         imageKeys.push_back(stagekit::keyOf(texture));
     }
     addMaterials(model.materials, *this);
+    addMoves(model.materials, firstMaterial, *this);
     std::size_t count = vertices.size();
     for (const stagekit::Mesh& mesh : model.meshes) {
         count += mesh.vertices.size();
@@ -159,6 +170,14 @@ void MeshData::addUvAnimation(const stagekit::TextureAnimation& animation,
     }
     if (!out.targets.empty()) {
         uvAnimations.push_back(std::move(out));
+    }
+}
+
+void MeshData::addRoomMoves(const stagekit::RoomAssets& room, const std::string& model,
+                            std::size_t firstMaterial) {
+    const auto found = room.animations.find(model.substr(0, model.rfind('.')) + ".btk");
+    if (found != room.animations.end()) {
+        addUvAnimation(stagekit::TextureAnimation::read(found->second), firstMaterial);
     }
 }
 
@@ -209,10 +228,7 @@ RoomData makeRoom(const stagekit::RoomAssets& assets, unsigned room,
         drawn.push_back(&model);
         const std::size_t first = out.mesh.materials.size();
         out.mesh.add(model, matrix, ambientIndex(name));
-        const auto animation = assets.animations.find(name.substr(0, name.rfind('.')) + ".btk");
-        if (animation != assets.animations.end()) {
-            out.mesh.addUvAnimation(stagekit::TextureAnimation::read(animation->second), first);
-        }
+        out.mesh.addRoomMoves(assets, name, first);
     }
     out.collision = assets.collision;
     for (stagekit::Triangle& triangle : out.collision.triangles) {

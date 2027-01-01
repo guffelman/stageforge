@@ -14,7 +14,6 @@
 #include "courage/game/actor_settings.hpp"
 #include "courage/game/scenery_actors.hpp"
 #include "courage/level/angles.hpp"
-#include "courage/level/exits.hpp"
 #include "courage/level/stage_light.hpp"
 #include "editor/gizmo.hpp"
 #include "scene/level.hpp"
@@ -262,7 +261,7 @@ void ScenePainter::addMarker(const Object& object, const std::array<float, 4>& t
     const float yaw = yawDegrees(object);
     const SceneView::Box marker = view_.boundingBox(object);
     out.push_back(shifted(box(marker.center, marker.half, tint, yaw, kWireMode), shift));
-    if (!isExitArea(object) && !object.isPathPoint()) {
+    if (!view_.isArea(object) && !object.isPathPoint()) {
         const Vec3 nose =
             stagekit::Placement{{}, {0, yaw, 0}}.matrix().direction({0, 0, marker.half.z * 1.4F});
         out.push_back(shifted(box(marker.center + nose, marker.half * 0.2F, tint, yaw), shift));

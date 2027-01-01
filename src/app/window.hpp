@@ -19,6 +19,7 @@
 #include "editor/live_mod.hpp"
 #include "editor/live_stage.hpp"
 #include "editor/live_world.hpp"
+#include "editor/recovery.hpp"
 #include "play/playtest.hpp"
 #include "project/modules.hpp"
 #include "project/project_lock.hpp"
@@ -127,6 +128,7 @@ private:
     LivePainting livePainting_;
     bool showsInterface_ = true;
     std::unique_ptr<Editor> editor_;
+    std::unique_ptr<Recovery> recovery_;
     std::unique_ptr<Playtest> playtest_;
     std::unique_ptr<LiveStage> live_;
     std::unique_ptr<LiveWorld> liveWorld_;

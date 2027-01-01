@@ -49,6 +49,17 @@ void write(const ActorSetting& setting, Object& object, unsigned value) {
     setting.write(object.params, object.angle, value);
 }
 
+void matchMode(Object& object, bool isConnected) {
+    const auto& mode = ActorSettings::known().mode(object.name);
+    if (!object.isActor() || !mode) {
+        return;
+    }
+    const auto& changes = isConnected ? mode->connected : mode->alone;
+    if (const auto found = changes.find(read(*mode->setting, object)); found != changes.end()) {
+        write(*mode->setting, object, found->second);
+    }
+}
+
 Watched watchedBy(const Object& group) {
     const unsigned count = read(watchedCount(), group);
     const unsigned first = read(firstWatched(), group);
@@ -306,6 +317,7 @@ Change SwitchBoard::connect(Scene& scene, const Object& target,
     }
     Object& opened = edited.at(target.id);
     write(*waitOf(opened), opened, opens);
+    matchMode(opened, count > 0);
     Change out;
     for (const auto& [id, object] : edited) {
         if (const Object* before = scene.find(id)) {

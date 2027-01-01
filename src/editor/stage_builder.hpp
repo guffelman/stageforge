@@ -11,6 +11,7 @@
 
 #include "assets/loader.hpp"
 #include "courage/level/custom_stage.hpp"
+#include "project/writer.hpp"
 #include "scene/level.hpp"
 
 namespace stageforge {
@@ -32,7 +33,7 @@ public:
     [[nodiscard]] std::shared_ptr<const level::CustomStage> stage() const { return stage_; }
     [[nodiscard]] bool isCustom() const { return stage_ != nullptr; }
     [[nodiscard]] const std::vector<std::string>& problems() const { return problems_; }
-    void save() const;
+    [[nodiscard]] Writer writer() const;
     [[nodiscard]] level::StageFiles files(const Scene& saved);
     [[nodiscard]] level::StageFiles remade(const Scene& saved);
     [[nodiscard]] bool isRemade() const { return isRemade_; }

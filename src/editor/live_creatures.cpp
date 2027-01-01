@@ -4,8 +4,21 @@
 
 namespace stageforge {
 
+void moveCreatures(std::map<ObjectId, Object>& loaded, const Scene& saved) {
+    for (auto& [id, object] : loaded) {
+        const Object* const now = saved.find(id);
+        if (object.isCreature() && now != nullptr && now->isCreature()) {
+            object = *now;
+        }
+    }
+}
+
 void LiveCreatures::begin(const std::map<ObjectId, Object>& loaded) {
     entries_.clear();
+    note(loaded);
+}
+
+void LiveCreatures::note(const std::map<ObjectId, Object>& loaded) {
     for (const auto& [id, object] : loaded) {
         if (object.isCreature()) {
             entries_[id].placed = object;

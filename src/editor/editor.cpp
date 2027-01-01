@@ -194,6 +194,8 @@ void Editor::open(const std::string& stage) {
     setScene({});
 }
 
+void Editor::listOwnStages() { catalogue_.setCustomStages(document_.project().customStages()); }
+
 void Editor::follow(const stagekit::ExitRecord& exit) {
     const level::Arrival arrival{exit.room, exit.spawn};
     if (exit.stage == scene().stage()) {
@@ -209,7 +211,7 @@ std::string Editor::create(const std::string& title) {
     if (!title.empty()) {
         nameStage(document_.project().folder(name), title);
     }
-    catalogue_.setCustomStages(document_.project().customStages());
+    listOwnStages();
     open(name);
     return name;
 }

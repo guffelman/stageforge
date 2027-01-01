@@ -41,9 +41,13 @@ void ModelEditor::setProject(const fs::path& root, ModelEdits edits) {
 
 void ModelEditor::save() {
     if (unsaved()) {
-        writeModelEdits(root_ / kModelEdits, edits_);
+        writer()(root_);
         saved_ = edits_;
     }
+}
+
+Writer ModelEditor::writer() const {
+    return [edits = edits_](const fs::path& root) { writeModelEdits(root / kModelEdits, edits); };
 }
 
 void ModelEditor::send() {

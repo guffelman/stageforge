@@ -44,6 +44,14 @@ void UiFeed::start() {
     }
 }
 
+void UiFeed::send(const json& event) {
+    if (started_) {
+        push_(toText(event));
+    } else {
+        early_.push_back(event);
+    }
+}
+
 void UiFeed::sync() {
     if (!started_) {
         return;
@@ -55,12 +63,7 @@ void UiFeed::sync() {
 }
 
 void UiFeed::say(const std::string& message, bool failed) {
-    const json event{{"type", "message"}, {"text", message}, {"failed", failed}};
-    if (started_) {
-        send(event);
-    } else {
-        early_.push_back(event);
-    }
+    send({{"type", "message"}, {"text", message}, {"failed", failed}});
 }
 
 void UiFeed::show(std::string_view tab) { send({{"type", "show"}, {"tab", tab}}); }

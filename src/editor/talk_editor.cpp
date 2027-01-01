@@ -3,20 +3,12 @@
 #include <algorithm>
 #include <utility>
 
-#include "project/project_part.hpp"
 #include "stagekit/utility/error.hpp"
 
 namespace stageforge {
 namespace {
 
 using nlohmann::json;
-
-const ProjectPart& part() {
-    static const ProjectPart talks{"talks", json::array(),
-                                   [](const json& held) { (void)stagekit::readTalks(held.dump()); },
-                                   [](const json& held) { return held.empty(); }};
-    return talks;
-}
 
 auto findTalk(json& talks, unsigned number) {
     return std::ranges::find(talks, number,
@@ -36,7 +28,14 @@ void renameJumps(json& in, const std::string& before, const std::string& after) 
 
 }  // namespace
 
-json readTalkList(const std::filesystem::path& root) { return readPart(part(), root); }
+const ProjectPart& talksPart() {
+    static const ProjectPart talks{"talks", json::array(),
+                                   [](const json& held) { (void)stagekit::readTalks(held.dump()); },
+                                   [](const json& held) { return held.empty(); }};
+    return talks;
+}
+
+json readTalkList(const std::filesystem::path& root) { return readPart(talksPart(), root); }
 
 void TalkEditor::setProject(const std::filesystem::path& root, json talks) {
     root_ = root;
@@ -62,9 +61,15 @@ void TalkEditor::setLines(std::vector<stagekit::SpokenLine> lines) {
 
 void TalkEditor::save() {
     if (unsaved()) {
-        writePart(part(), root_, talks_);
+        writer()(root_);
         saved_ = talks_;
     }
+}
+
+Writer TalkEditor::writer() const {
+    return [talks = talks_](const std::filesystem::path& root) {
+        writePart(talksPart(), root, talks);
+    };
 }
 
 void TalkEditor::edit(const json& talk) {

@@ -28,6 +28,7 @@ void StageBuilder::setStage(const std::filesystem::path& folder, const StageBuil
     folder_ = folder;
     stage_ = built.stage;
     problems_ = built.stage->problems;
+    problems_.insert(problems_.end(), built.stage->notes.begin(), built.stage->notes.end());
     if (built.scene) {
         built_ = ownObjects(scene_);
         times_ = built.stage->times;
@@ -123,12 +124,15 @@ level::StageFiles StageBuilder::remade(const Scene& saved) {
     return out;
 }
 
-void StageBuilder::save() const {
+Writer StageBuilder::writer() const {
     if (inGameStage_) {
-        writeAddedModels(folder_, ownObjects(scene_), scene_);
-    } else {
-        writeOwnObjects(folder_, ownObjects(scene_));
+        return [scene = scene_](const std::filesystem::path& folder) {
+            writeAddedModels(folder, ownObjects(scene), scene);
+        };
     }
+    return [objects = ownObjects(scene_)](const std::filesystem::path& folder) {
+        writeOwnObjects(folder, objects);
+    };
 }
 
 void StageBuilder::finish() {

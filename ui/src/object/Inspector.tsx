@@ -19,6 +19,7 @@ import HappenSection from "./HappenSection";
 import KeepPrefab from "./KeepPrefab";
 import LampSection from "./LampSection";
 import LiveState from "./LiveState";
+import LoopsSection from "./LoopsSection";
 import PathSection from "./PathSection";
 import Script from "./Script";
 import PutBack from "./PutBack";
@@ -92,6 +93,7 @@ export default function Inspector({object, send}: {object: SceneObject; send: Se
       {object.modelFiles.length > 0 && <ModelFiles files={object.modelFiles} send={send} />}
       {object.materials.length > 0 && <MaterialSection materials={object.materials} send={send} />}
       <Animations send={send} />
+      {isCreature && <LoopsSection object={object} onChange={(loops) => edit({loops})} />}
       {(isActor || isCreature) && <Script object={object} send={send} />}
       {isActor && <LiveScripts send={send} />}
       {isPoint && <PathSection object={object} edit={edit} />}

@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function SettingsSection({object, edit, send}: Props) {
-  const {objects} = useLatest("scene");
+  const {objects, gone} = useLatest("scene");
   return (
     <Section title="Settings">
       {settingsOf(object.name).map((setting) => (
@@ -23,7 +23,7 @@ export default function SettingsSection({object, edit, send}: Props) {
           value={readSetting(setting, object)}
           onChange={(value) => edit(writeSetting(setting, object, value))}
           object={object}
-          objects={objects}
+          objects={[...objects, ...gone]}
           send={send}
         />
       ))}

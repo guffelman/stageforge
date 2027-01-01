@@ -23,7 +23,8 @@ public:
        LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
        Modules& modules, ProjectLock& lock, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
-       const std::filesystem::path& shaders, const std::filesystem::path& storage);
+       const std::filesystem::path& shaders, const std::filesystem::path& storage,
+       Recovery& recovery);
 
     void onDispatch(std::string_view text) override { commands_.run(text); }
     void onQuery(std::string name, std::string payload,
@@ -47,7 +48,7 @@ public:
 
 private:
     void addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, FramePace& pace,
-                   ViewQuality& quality);
+                   ViewQuality& quality, const Recovery& recovery);
     void openHost(stratus::Device& device, const std::filesystem::path& interface,
                   const std::filesystem::path& storage);
     void setTyping(bool active, const SDL_Rect& area);

@@ -24,6 +24,7 @@ public:
     [[nodiscard]] StartPoint startPoint() const;
     void keepPlace();
     void noteLoaded();
+    void noteCreatures();
     void reload();
 
     [[nodiscard]] LiveCamera& camera() { return camera_; }

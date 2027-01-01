@@ -172,7 +172,7 @@
   min-width: 0;
 }
 
-.info {
+.modded .info {
   width: 15px;
   height: 15px;
   flex-shrink: 0;

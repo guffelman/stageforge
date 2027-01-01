@@ -117,6 +117,8 @@ struct MeshData {
 
     void add(const stagekit::Model& model, const stagekit::Matrix& place, std::uint8_t ambient);
     void addUvAnimation(const stagekit::TextureAnimation& animation, std::size_t firstMaterial);
+    void addRoomMoves(const stagekit::RoomAssets& room, const std::string& model,
+                      std::size_t firstMaterial);
 };
 
 struct RoomData {

@@ -54,6 +54,7 @@ Object readEdit(Object object, const json& in, const Document& document) {
     if (in.contains("flame")) {
         object.flame = level::readFlame(in.at("flame"));
     }
+    object.loops = in.value("loops", object.loops);
     if (in.contains("light") && object.light) {
         if (StageLight light = level::readLight(in.at("light")); light != *object.light) {
             object.light = std::make_shared<const StageLight>(std::move(light));
@@ -93,16 +94,19 @@ json sceneMessage(const Editor& editor) {
         return {{"type", "scene"},
                 {"stage", editor.scene().stage()},
                 {"objects", json::array()},
-                {"removed", json::array()}};
+                {"removed", json::array()},
+                {"gone", json::array()}};
     }
     json objects = json::array();
+    json gone = json::array();
     for (const auto& [id, object] : editor.scene().objects()) {
         const Object* before =
             object.isStockProp() ? editor.document().original().find(id) : nullptr;
-        const bool isUntouched = before != nullptr && *before == object;
-        if (!isUntouched && !editor.view().hidden().contains(id)) {
-            objects.push_back(listItem(object, editor));
+        if (before != nullptr && *before == object) {
+            continue;
         }
+        json& list = editor.view().hidden().contains(id) ? gone : objects;
+        list.push_back(listItem(object, editor));
     }
     json removed = json::array();
     if (!editor.document().isCustom()) {
@@ -115,7 +119,8 @@ json sceneMessage(const Editor& editor) {
     return {{"type", "scene"},
             {"stage", editor.scene().stage()},
             {"objects", std::move(objects)},
-            {"removed", std::move(removed)}};
+            {"removed", std::move(removed)},
+            {"gone", std::move(gone)}};
 }
 
 json propsMessage(const std::shared_ptr<const OpenPlace>& place) {
@@ -167,12 +172,14 @@ json watersMessage(const Editor& editor) {
 
 json creaturesMessage(const CreatureChecks& checks) {
     json problems = json::array();
-    for (const auto& [object, texts] : checks.problems()) {
-        for (const std::string& text : texts) {
+    json clips = json::array();
+    for (const auto& [object, report] : checks.reports()) {
+        for (const std::string& text : report.problems) {
             problems.push_back({{"object", object}, {"text", text}});
         }
+        clips.push_back({{"object", object}, {"names", report.clips}});
     }
-    return {{"type", "creatures"}, {"problems", std::move(problems)}};
+    return {{"type", "creatures"}, {"problems", std::move(problems)}, {"clips", std::move(clips)}};
 }
 
 json buildingsMessage(const Document& document) {

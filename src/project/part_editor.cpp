@@ -15,9 +15,15 @@ void PartEditor::setProject(const std::filesystem::path& root, json held) {
 
 void PartEditor::save() {
     if (unsaved()) {
-        writePart(part_, root_, held_);
+        writer()(root_);
         saved_ = held_;
     }
+}
+
+Writer PartEditor::writer() const {
+    return [&part = part_, held = held_](const std::filesystem::path& root) {
+        writePart(part, root, held);
+    };
 }
 
 void PartEditor::edit(json held) {
