@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-#include "scene/place.hpp"
+#include "utility/turn.hpp"
 
 namespace stageforge {
 namespace {

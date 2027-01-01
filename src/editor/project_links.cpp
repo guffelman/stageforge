@@ -1,4 +1,4 @@
-#include "project/project_links.hpp"
+#include "editor/project_links.hpp"
 
 #include <algorithm>
 #include <filesystem>

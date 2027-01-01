@@ -9,10 +9,10 @@
 
 #include "app/world_frame.hpp"
 #include "courage/level/light_json.hpp"
+#include "editor/project_links.hpp"
 #include "editor/project_module.hpp"
 #include "platform/full_speed.hpp"
 #include "platform/shader_check.hpp"
-#include "project/project_links.hpp"
 #include "render/gpu.hpp"
 #include "scene/level.hpp"
 #include "scene/place.hpp"
