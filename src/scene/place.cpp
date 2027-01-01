@@ -116,12 +116,6 @@ std::shared_ptr<const AirTables> airOf(const stagekit::WorldLight& light) {
 
 }  // namespace
 
-Turn normalized(const Turn& turn) {
-    const auto& [x, y, z, w] = turn;
-    const float size = std::sqrt(x * x + y * y + z * z + w * w);
-    return size > 0 ? Turn{x / size, y / size, z / size, w / size} : Turn{0, 0, 0, 1};
-}
-
 std::optional<PlaceName> PlaceName::read(std::string_view stage) {
     const std::size_t split = stage.find('/');
     if (split == stage.npos) {

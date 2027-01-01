@@ -1,4 +1,4 @@
-#include "scene/sound_edit.hpp"
+#include "project/sound_edit.hpp"
 
 #include <algorithm>
 #include <charconv>

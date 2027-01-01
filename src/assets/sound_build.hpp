@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "scene/sound_edit.hpp"
+#include "project/sound_edit.hpp"
 #include "stagekit/game/disc.hpp"
 
 namespace stageforge {

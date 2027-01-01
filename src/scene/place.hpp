@@ -14,6 +14,7 @@
 #include "scene/level.hpp"
 #include "scene/place_axes.hpp"
 #include "stagekit/plugin/worlds.hpp"
+#include "utility/turn.hpp"
 
 namespace stageforge {
 
@@ -72,7 +73,6 @@ struct OpenPlace {
     }
 };
 
-[[nodiscard]] std::array<float, 4> normalized(const std::array<float, 4>& turn);
 [[nodiscard]] OpenPlace openWorld(const PlaceName& name, std::shared_ptr<const WorldInfo> world,
                                   const stagekit::Bounds& bounds,
                                   std::vector<stagekit::Weather> weathers,

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "project/project_files.hpp"
-#include "scene/sound_edit.hpp"
+#include "project/sound_edit.hpp"
 #include "stagekit/import/gltf_file.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/files.hpp"
