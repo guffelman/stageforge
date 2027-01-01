@@ -7,7 +7,8 @@
 
 #include "project/prefab_files.hpp"
 #include "project/shaders.hpp"
-#include "stagekit/import/gltf_file.hpp"
+#include "stagekit/import/file_kinds.hpp"
+#include "stagekit/import/gltf_meshes.hpp"
 #include "stagekit/project/scripts.hpp"
 #include "stagekit/utility/error.hpp"
 #include "stagekit/utility/files.hpp"
@@ -298,6 +299,10 @@ void ProjectFiles::add(const std::string& folder, const fs::path& file) {
     const fs::path target = asset(folder);
     for (const fs::path& part : stagekit::importer::modelParts(file)) {
         copyNew(file.parent_path() / part, stagekit::safePath(target, part));
+    }
+    const fs::path list = stagekit::importer::textureListFile(file);
+    if (stagekit::isModelFile(file) && fs::exists(list)) {
+        copyNew(list, target / list.filename());
     }
     copyNew(file, target / file.filename());
     scan();
