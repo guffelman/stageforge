@@ -86,13 +86,15 @@ Object PluginTools::readAnswer(const json& in, const std::string& tool) const {
     Object out = level::readSavedObject(in);
     out.file = document_.fileOf(0);
     const fs::path file = out.model;
-    if (out.isModel() && !file.has_parent_path()) {
+    const bool isInFolder = file.has_parent_path();
+    if (out.isModel() && (!isInFolder || in.contains("from"))) {
         const std::string plugin = in.value("from", tool);
-        const fs::path folder = document_.files().extensions().folder(plugin);
-        const std::string name =
-            (fs::path(kModels) / (plugin + "_" + file.stem().string())).generic_string();
-        out.model =
-            copyIn(document_.folder(), name, stagekit::safePath(folder / kModels, file.string()));
+        const fs::path root = document_.files().extensions().folder(plugin);
+        const fs::path folder = isInFolder ? root : root / kModels;
+        const fs::path name = isInFolder ? plugin / file.parent_path() / file.stem()
+                                         : fs::path(plugin + "_" + file.stem().string());
+        out.model = copyIn(document_.folder(), (kModels / name).generic_string(),
+                           stagekit::safePath(folder, file.string()));
     }
     return out;
 }
