@@ -7,9 +7,12 @@
 
 #include "assets/loader.hpp"
 #include "courage/stage/talk.hpp"
+#include "project/project_part.hpp"
+#include "project/writer.hpp"
 
 namespace stageforge {
 
+[[nodiscard]] const ProjectPart& talksPart();
 [[nodiscard]] nlohmann::json readTalkList(const std::filesystem::path& root);
 
 class TalkEditor {
@@ -30,6 +33,7 @@ public:
     [[nodiscard]] const nlohmann::json& talks() const { return talks_; }
     [[nodiscard]] const std::string& problem() const { return problem_; }
     [[nodiscard]] bool unsaved() const { return saved_ != talks_; }
+    [[nodiscard]] Writer writer() const;
     [[nodiscard]] bool ready() const { return made_ == request_; }
     void requireBuilt() const;
     [[nodiscard]] stagekit::TalkFiles files() const;

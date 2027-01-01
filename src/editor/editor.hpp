@@ -97,6 +97,7 @@ public:
     [[nodiscard]] StartPoint startPoint() const;
     [[nodiscard]] StartPoint inFrontOf(const Object& object) const;
     void open(const std::string& stage);
+    void listOwnStages();
     void follow(const stagekit::ExitRecord& exit);
     std::string create(const std::string& title = {});
     void receive(LoadEvent event);

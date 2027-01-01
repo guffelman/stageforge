@@ -5,6 +5,7 @@
 #include <chrono>
 #include <format>
 #include <iterator>
+#include <ranges>
 #include <utility>
 #include <variant>
 
@@ -62,22 +63,24 @@ std::vector<stagekit::SoundMoment> creatureSounds(const fs::path& stage,
                                 extensions.reader());
 }
 
-std::vector<std::string> CreatureChecks::check(const Task& task, const Subject& subject) {
+CreatureReport CreatureChecks::check(const Task& task, const Subject& subject) {
     try {
         const stagekit::CreatureMoves moves =
             creatureMoves(task.stage, task.extensions, subject.script, subject.values);
         const auto creature = stagekit::Creature::read(stagekit::newestVersion(subject.model));
-        std::vector<std::string> out = level::creatureProblems(creature, moves, subject.scale);
-        addMissing(creatureSounds(task.stage, task.extensions, subject.script), task.sounds, out);
+        CreatureReport out{level::creatureProblems(creature, moves, subject.scale), {}};
+        addMissing(creatureSounds(task.stage, task.extensions, subject.script), task.sounds,
+                   out.problems);
+        std::ranges::copy(std::views::keys(creature.motions), std::back_inserter(out.clips));
         return out;
     } catch (const std::exception& error) {
-        return {std::format("Could not be checked: {}", error.what())};
+        return {{std::format("Could not be checked: {}", error.what())}, {}};
     }
 }
 
-CreatureProblems CreatureChecks::checkAll(const Task& task) {
-    CreatureProblems out;
-    std::vector<std::pair<Subject, std::vector<std::string>>> done;
+CreatureReports CreatureChecks::checkAll(const Task& task) {
+    CreatureReports out;
+    std::vector<std::pair<Subject, CreatureReport>> done;
     for (const auto& [id, subject] : task.subjects) {
         auto same = std::ranges::find(done, subject, &decltype(done)::value_type::first);
         if (same == done.end()) {
@@ -96,7 +99,7 @@ void CreatureChecks::watch(const Scene& scene, const fs::path& stage,
         if (checking_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
             return;
         }
-        problems_ = checking_.get();
+        reports_ = checking_.get();
         ++revision_;
     }
     Task now{stage, extensions, files, std::move(sounds), {}};

@@ -41,7 +41,8 @@ void LiveMod::update() {
              document.plugins().part().revision(),
              document.stageRemakes(),
              document.scriptPlaces(),
-             playtest_.flow().script()};
+             playtest_.flow().script(),
+             document.placedCreatures()};
     if (now != seen_) {
         seen_ = std::move(now);
         due_ = Clock::now() + kSettled;
@@ -61,6 +62,7 @@ void LiveMod::update() {
     if (document.isStageRemade()) {
         live_.noteLoaded();
     }
+    live_.noteCreatures();
     if (change.files) {
         live_.reload();
     }
@@ -81,6 +83,7 @@ void LiveMod::save() {
     const bool reload = live_.needsReload() || (pending_ && playtest_.changeTo(mod).files);
     publish(mod);
     live_.noteLoaded();
+    live_.noteCreatures();
     if (reload && live_.active()) {
         live_.reload();
     }

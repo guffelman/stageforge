@@ -17,6 +17,7 @@ import type {
   Clips,
   Command,
   Blade,
+  CreatureClips,
   CreatureMoves,
   CreatureProblem,
   Cutscene,
@@ -29,6 +30,7 @@ import type {
   GameFlags,
   ListedObject,
   Live,
+  KeptWork,
   LiveFields,
   LiveScript,
   LiveWorld,
@@ -56,6 +58,7 @@ import type {
   ProjectFiles,
   Building,
   PropKind,
+  OpenedPhoto,
   Question,
   Start,
   Saves,
@@ -87,6 +90,7 @@ import type {
   ViewThing,
 } from "./protocol";
 import {nameStages} from "../courage";
+import {addErrors, isChanged, type ScriptError} from "./scriptErrors";
 import {panelOf, SEARCH, type WorkspaceKey} from "./workspaces";
 
 export interface Pointing {
@@ -168,6 +172,7 @@ interface Latest {
   suite: {running: boolean; tests: SuiteTest[]};
   profiles: Profile[];
   scriptProblems: {problems: ScriptProblem[]};
+  scriptErrors: ScriptError[];
   scriptHints: {hints: ScriptHint[]};
   flow: {text: string; answer: RawAnswer | null};
   flowRun: {text: string; run: FlowRun | null};
@@ -198,14 +203,16 @@ interface Latest {
   player: {status: PlayerStatus | null};
   project: Project;
   question: Question | null;
+  openedPhoto: OpenedPhoto | null;
   start: Start | null;
+  recovery: {kept: KeptWork | null};
   modules: Module[];
   disc: Disc;
   saves: Saves;
   otherMods: OtherMods;
   savesShown: boolean;
   stagesShown: boolean;
-  scene: {stage: string; objects: ListedObject[]; removed: ListedObject[]};
+  scene: {stage: string; objects: ListedObject[]; removed: ListedObject[]; gone: ListedObject[]};
   script: {script: OpenScript | null};
   sound: {sound: OpenSound | null; changed: string[]};
   sounds: {names: string[]};
@@ -222,7 +229,7 @@ interface Latest {
   clashes: {clashes: ModClash[]};
   waters: {waters: Water[]};
   cameras: {cameras: StageCamera[]};
-  creatures: {problems: CreatureProblem[]};
+  creatures: {problems: CreatureProblem[]; clips: CreatureClips[]};
   unbuilt: {problems: string[]};
   moves: CreatureMoves;
   blade: Blade;
@@ -285,6 +292,7 @@ let latest: Latest = {
   suite: {running: false, tests: []},
   profiles: [],
   scriptProblems: {problems: []},
+  scriptErrors: [],
   scriptHints: {hints: []},
   flow: {text: "", answer: null},
   flowRun: {text: "", run: null},
@@ -315,14 +323,16 @@ let latest: Latest = {
   player: {status: null},
   project: {name: "", id: "", author: "", version: "", folder: "", saved: false, outdated: false, stages: []},
   question: null,
+  openedPhoto: null,
   start: null,
+  recovery: {kept: null},
   modules: [],
   disc: {there: true, path: "", problem: "", reading: false},
   saves: {folders: [], chosen: null},
   clashes: {clashes: []},
   waters: {waters: []},
   cameras: {cameras: []},
-  creatures: {problems: []},
+  creatures: {problems: [], clips: []},
   unbuilt: {problems: []},
   moves: {object: null, loading: false, problem: "", reach: 0, moves: [], sounds: [], clips: []},
   blade: {move: "", frames: 0, reach: [], height: []},
@@ -330,7 +340,7 @@ let latest: Latest = {
   otherMods: {mods: [], changed: false, restartsGame: false},
   savesShown: false,
   stagesShown: false,
-  scene: {stage: "", objects: [], removed: []},
+  scene: {stage: "", objects: [], removed: [], gone: []},
   script: {script: null},
   sound: {sound: null, changed: []},
   sounds: {names: []},
@@ -395,6 +405,8 @@ export const clearLog = () => update({log: []});
 export const showSaves = (savesShown: boolean) => update({savesShown});
 export const showStages = (stagesShown: boolean) => update({stagesShown});
 export const closeQuestion = () => update({question: null});
+export const openPhoto = (openedPhoto: OpenedPhoto) => update({openedPhoto});
+export const closePhoto = () => update({openedPhoto: null});
 export const usePlace = (panel: string) => useLatest("places")[panel] ?? panel;
 export const setShowsFlow = (showsFlow: boolean) => update({showsFlow});
 export const forgetPointed = () => update({worldPointed: {point: null, object: null}});
@@ -403,6 +415,12 @@ export const setPointing = (pointing: Pointing | null) => update({pointing});
 export const setPicking = (picking: Picking | null) => update({picking});
 export const dropPage = (list: keyof PageRows) => update({pages: {...latest.pages, [list]: undefined}});
 export const clearMessage = () => update({message: null});
+
+function withoutErrors(isFixed: (error: ScriptError) => boolean): Partial<Latest> {
+  const {scriptErrors, message} = latest;
+  const isTold = message?.failed && scriptErrors.some((error) => isFixed(error) && message.text.endsWith(error.text));
+  return {scriptErrors: scriptErrors.filter((error) => !isFixed(error)), message: isTold ? null : message};
+}
 
 function receive(event: Event) {
   switch (event.type) {
@@ -414,7 +432,13 @@ function receive(event: Event) {
     case "drawn": return update({drawn: new Set([...latest.drawn, ...event.files])});
     case "page": return update({pages: {...latest.pages, [event.list]: event}});
     case "arrivals": return update({arrivals: {...latest.arrivals, [event.stage]: event.arrivals}});
-    case "log": return update({log: addLines(latest.log, event.lines)});
+    case "log":
+      return update({
+        log: addLines(latest.log, event.lines),
+        scriptErrors: addErrors(latest.scriptErrors, event.lines, latest.files.scripts, latest.live.stage),
+      });
+    case "files": return update({files: event, ...withoutErrors((error) => isChanged(error, latest.files.scripts, event.scripts))});
+    case "play": return update(event.state === "starting" ? {play: event, ...withoutErrors(() => true)} : {play: event});
     case "profile": return event.profile && update({profiles: addProfile(latest.profiles, event.profile)});
     case "confirm": return update({question: event});
     case "showSaves": return showSaves(true);

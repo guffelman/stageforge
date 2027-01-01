@@ -11,6 +11,7 @@ namespace stageforge {
 inline constexpr const char* kPiecePictures = "pieces";
 inline constexpr const char* kAssetPictures = "pictures";
 inline constexpr const char* kWorldPictures = "worlds";
+inline constexpr const char* kTestPhotos = "test_photos";
 
 class UiAssets final : public creact::IAssetSource {
 public:

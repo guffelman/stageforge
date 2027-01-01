@@ -18,9 +18,11 @@
 #include "editor/creature_checks.hpp"
 #include "editor/project_contents.hpp"
 #include "editor/stage_builder.hpp"
+#include "project/file_states.hpp"
 #include "project/project_files.hpp"
 #include "project/script_editor.hpp"
 #include "project/undo_log.hpp"
+#include "project/writer.hpp"
 #include "scene/history.hpp"
 #include "scene/level.hpp"
 #include "scene/place.hpp"
@@ -28,6 +30,12 @@
 #include "stagekit/plugin/game.hpp"
 
 namespace stageforge {
+
+struct UnsavedWork {
+    std::string stage;
+    std::string script;
+    FileStates madeFrom;
+};
 
 class Document {
 public:
@@ -50,11 +58,17 @@ public:
     }
     stagekit::Mod save();
     void finishWrites();
+    [[nodiscard]] UnsavedWork unsavedWork() const;
+    [[nodiscard]] Writer unsavedWriter() const;
+    [[nodiscard]] FileStates changedSince(const std::filesystem::path& folder,
+                                          const UnsavedWork& work) const;
+    void takeBack(const std::filesystem::path& folder, const UnsavedWork& work);
     [[nodiscard]] stagekit::Mod draft();
     void remakeStage() { builder_.remake(); }
     [[nodiscard]] bool isStageRemade() const { return builder_.isRemade(); }
     [[nodiscard]] unsigned stageRemakes() const { return builder_.remakes(); }
     [[nodiscard]] std::vector<stagekit::ScriptPlace> scriptPlaces() const;
+    [[nodiscard]] std::vector<stagekit::PlacedCreature> placedCreatures() const;
     [[nodiscard]] std::vector<stagekit::PlaceLink> placeLinks(const Object& object) const;
     [[nodiscard]] bool filesReady() const { return animations_.ready() && contents_.ready(); }
     void watchFiles();
@@ -130,6 +144,9 @@ public:
     [[nodiscard]] const std::shared_ptr<const OpenPlace>& place() const { return place_; }
     [[nodiscard]] std::filesystem::path mapFolder() const;
     [[nodiscard]] bool isOpen() const { return !scene_.stage().empty(); }
+    [[nodiscard]] bool isReady(const std::string& stage) const {
+        return readable_ && scene_.stage() == stage;
+    }
     [[nodiscard]] std::shared_ptr<const level::CustomStage> customStage() const {
         return builder_.stage();
     }
@@ -146,6 +163,9 @@ public:
     void finishBuilds();
     void useNewDisc();
     [[nodiscard]] unsigned revision() const { return revision_; }
+    [[nodiscard]] unsigned editRevision() const {
+        return revision_ + animations_.revision() + contents_.revision() + script_.edits();
+    }
     void requireOpen() const;
     void requireCustom(std::string_view name) const;
     [[nodiscard]] std::size_t fileOf(int room) const;
@@ -167,7 +187,14 @@ private:
     [[nodiscard]] bool othersUnsaved() const { return contents_.unsaved() || script_.unsaved(); }
     [[nodiscard]] std::vector<std::string> gameStages() const;
     [[nodiscard]] stagekit::Mod saveAll(bool savesOthers);
+    [[nodiscard]] Writer stageWriter() const;
+    [[nodiscard]] Writer placeWriter() const;
+    void noteStageSaved();
+    [[nodiscard]] std::string inProject(const std::filesystem::path& file) const;
     void saveStage();
+    void takeBackStage(const std::filesystem::path& from);
+    void takeBackPlace(const std::filesystem::path& file);
+    void showKept(Scene kept);
     void settleWrites();
     void writeOutdated() const;
     void clearOutdated() const;
@@ -177,6 +204,8 @@ private:
     void savePlace();
     void loadPlace();
     void loadStock(const std::vector<stagekit::PlacedObject>& stock);
+    [[nodiscard]] std::vector<Object> addedProps(const stagekit::PlaceEdits& edits,
+                                                 Scene& scene) const;
     [[nodiscard]] bool isWorld() const { return place_ != nullptr && place_->world != nullptr; }
     [[nodiscard]] std::filesystem::path placeFile() const;
     [[nodiscard]] Object standing(const Object& stock, const stagekit::PlacedObject& at) const;
@@ -212,6 +241,7 @@ private:
     bool needsBuild_ = false;
     std::set<std::string> unbuilt_;
     std::map<std::filesystem::path, std::string> unwritten_;
+    FileStates stageSaved_;
     unsigned revision_ = 0;
 };
 

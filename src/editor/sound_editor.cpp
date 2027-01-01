@@ -47,9 +47,13 @@ void SoundEditor::makeAgain() {
 
 void SoundEditor::save() {
     if (unsaved()) {
-        writeSoundEdits(root_ / kSoundEdits, edits_);
+        writer()(root_);
         saved_ = edits_;
     }
+}
+
+Writer SoundEditor::writer() const {
+    return [edits = edits_](const fs::path& root) { writeSoundEdits(root / kSoundEdits, edits); };
 }
 
 void SoundEditor::watch() {

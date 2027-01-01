@@ -25,7 +25,8 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
        LiveStage& live, LiveWorld& liveWorld, LiveMod& liveMod, RecentProjects& recent,
        Modules& modules, ProjectLock& lock, FramePace& pace, ViewQuality& quality,
        const std::filesystem::path& interface, const UiAssets::Folders& pictures,
-       const std::filesystem::path& shaders, const std::filesystem::path& storage)
+       const std::filesystem::path& shaders, const std::filesystem::path& storage,
+       Recovery& recovery)
     : window_(window),
       editor_(editor),
       assets_(interface, pictures),
@@ -34,18 +35,18 @@ Ui::Ui(SDL_Window* window, stratus::Device& device, Editor& editor, Playtest& pl
       pages_(commands_, feed_),
       picker_(window),
       scriptCheck_(editor.document().script(), editor.document().files()),
-      session_(editor, playtest, liveMod, feed_, recent, modules, lock),
+      session_(editor, playtest, liveMod, feed_, recent, modules, lock, recovery),
       playtest_(playtest),
       pace_(pace) {
     showMenus();
-    addTopics(playtest, live, liveWorld, pace, quality);
+    addTopics(playtest, live, liveWorld, pace, quality, recovery);
     const std::u8string cache = shaders.u8string();
     creact_stratus::configure({.shaderCacheDirectory = {cache.begin(), cache.end()}});
     openHost(device, interface, storage);
 }
 
 void Ui::addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, FramePace& pace,
-                   ViewQuality& quality) {
+                   ViewQuality& quality, const Recovery& recovery) {
     commands_.add("ready", [this](const nlohmann::json&) { session_.start(); });
     commands_.add("ui/fatal-error", [this](const nlohmann::json& in) {
         SDL_Log("interface: %s", in.dump().c_str());
@@ -54,6 +55,7 @@ void Ui::addTopics(Playtest& playtest, LiveStage& live, LiveWorld& liveWorld, Fr
     });
     commands_.add("typingFinished", [this](const nlohmann::json&) { runWaiting(); });
     addProjects(ports_, editor_, playtest, session_);
+    addRecovery(ports_, session_, recovery);
     addView(ports_, editor_, pace, quality, area_);
     addObjects(ports_, editor_);
     addStages(ports_, editor_, session_);

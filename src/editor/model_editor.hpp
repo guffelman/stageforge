@@ -6,6 +6,7 @@
 #include <string>
 
 #include "assets/loader.hpp"
+#include "project/writer.hpp"
 
 namespace stageforge {
 
@@ -42,6 +43,7 @@ public:
     [[nodiscard]] const ModelEdit& current() const;
     [[nodiscard]] const ModelEdits& edits() const { return edits_; }
     [[nodiscard]] bool unsaved() const { return saved_ != edits_; }
+    [[nodiscard]] Writer writer() const;
     [[nodiscard]] bool ready() const;
     void requireBuilt() const;
     [[nodiscard]] std::map<std::string, stagekit::Bytes> files() const;

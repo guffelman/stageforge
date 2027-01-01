@@ -7,6 +7,7 @@
 
 #include "editor/editor.hpp"
 #include "editor/live_mod.hpp"
+#include "editor/recovery.hpp"
 #include "play/playtest.hpp"
 #include "project/modules.hpp"
 #include "project/project_lock.hpp"
@@ -21,14 +22,15 @@ public:
     enum class StartStep { Modules, Projects };
 
     Session(Editor& editor, Playtest& playtest, LiveMod& liveMod, UiFeed& feed,
-            RecentProjects& recent, Modules& modules, ProjectLock& lock)
+            RecentProjects& recent, Modules& modules, ProjectLock& lock, Recovery& recovery)
         : editor_(editor),
           playtest_(playtest),
           liveMod_(liveMod),
           feed_(feed),
           recent_(recent),
           modules_(modules),
-          lock_(lock) {}
+          lock_(lock),
+          recovery_(recovery) {}
 
     void useGame(const std::string& id);
     void createProject(const std::filesystem::path& path, const std::string& module);
@@ -40,6 +42,8 @@ public:
     void exportMod(const std::filesystem::path& file);
     void requireBuilt();
     void quit(const nlohmann::json& in);
+    void takeBack();
+    void dropUnsaved() { recovery_.drop(); }
 
     [[nodiscard]] bool mayLeave(const nlohmann::json& in);
     [[nodiscard]] bool mayExport(const nlohmann::json& in);
@@ -86,6 +90,7 @@ private:
     RecentProjects& recent_;
     Modules& modules_;
     ProjectLock& lock_;
+    Recovery& recovery_;
     std::optional<Asked> asked_;
     std::string stage_;
     std::string discProblem_;

@@ -1,8 +1,9 @@
 import ownItems from "../../game/own_items.json";
-import type {CastMember, CreatureProblem, Cutscene, ListedObject, Mission, ModClash, ModItem, ModMenu, OptionValue, OwnEffect, ProjectFiles, Talk, TalkStep, Water} from "../state/protocol";
+import type {CastMember, CreatureProblem, Cutscene, ListedObject, Mission, ModClash, ModItem, ModMenu, OptionValue, OwnEffect, ProjectFiles, ScriptFile, Talk, TalkStep, Water} from "../state/protocol";
+import type {ScriptError} from "../state/scriptErrors";
 import {itemPlace} from "./content/modItems";
 import {effectPlace, isOwnEffect} from "./effects";
-import {objectTitle, stageTitle} from "./names";
+import {objectTitle, scriptTitle, stageTitle} from "./names";
 import {awaitedSwitch, readSetting, settingsOf, triggeredSwitch} from "./settings";
 import {isGameSound, OWN_SOUND} from "./soundEffects";
 import {cutscenePlace, FIRST_CUTSCENE, memberFor} from "./story/cutscenes";
@@ -14,6 +15,7 @@ export interface Problem {
   text: string;
   place?: string;
   object?: number;
+  script?: ScriptFile;
 }
 
 export interface Work {
@@ -29,6 +31,7 @@ export interface Work {
   waters: Water[];
   creatures: CreatureProblem[];
   unbuilt: string[];
+  errors: ScriptError[];
   own: string[];
   known: string[];
   sounds: string[];
@@ -233,12 +236,20 @@ const bankProblems = ({own}: Work): Problem[] =>
 const shaderProblems = ({files}: Work): Problem[] =>
   files.shaders.flatMap(({name, on, problem}) => (on && problem !== "" ? [{title: name, text: `Does not work: ${problem.split("\n")[0]}`, place: "script"}] : []));
 
+const scriptProblems = ({errors}: Work): Problem[] =>
+  errors.map(({stage, name, line, text}) => ({
+    title: scriptTitle({stage, name}),
+    text: line === null ? text : `Line ${line}: ${text}`,
+    place: "script",
+    script: {stage, name},
+  }));
+
 const clashProblems = ({clashes}: Work): Problem[] =>
   clashes.map(({first, second, shared}) => {
     const more = shared.length > NAMED_CLASHES ? ` and ${shared.length - NAMED_CLASHES} more` : "";
     return {title: `${first} and ${second}`, text: `Both change ${shared.slice(0, NAMED_CLASHES).join(", ")}${more}`};
   });
 
-const CHECKS = [arrivalProblems, objectProblems, waterProblems, creatureProblems, stageProblems, bankProblems, talkProblems, cutsceneProblems, missionProblems, itemProblems, effectProblems, actProblems, shaderProblems, clashProblems];
+const CHECKS = [scriptProblems, arrivalProblems, objectProblems, waterProblems, creatureProblems, stageProblems, bankProblems, talkProblems, cutsceneProblems, missionProblems, itemProblems, effectProblems, actProblems, shaderProblems, clashProblems];
 
 export const findProblems = (work: Work): Problem[] => CHECKS.flatMap((check) => check(work));

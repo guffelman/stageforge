@@ -98,7 +98,8 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     lock_ = std::make_unique<ProjectLock>(data / "locks");
     modules_ = std::make_unique<Modules>(plugins_, stagekit::installedPlugins());
     playtest_ = std::make_unique<Playtest>(
-        plugins_->games, PlayPaths{options_.disc, data, options_.game, program / "data/saves"},
+        plugins_->games,
+        PlayPaths{options_.disc, data, options_.game, program / "data/saves", data / "test_photos"},
         wake);
     loader_ = std::make_unique<Loader>(playtest_->disc(), actorModels_, wake, plugins_->formats);
     pace_ = std::make_unique<FramePace>(window_, data / "window.json");
@@ -135,13 +136,18 @@ Window::Window(Options options) : options_(std::move(options)), seconds_(options
     }
     editor_->document().useGame(playtest_->chosenGame());
     liveMod_ = std::make_unique<LiveMod>(*editor_, *playtest_, *live_);
+    recovery_ = std::make_unique<Recovery>(*editor_, data / "unsaved");
+    if (!options_.hidden()) {
+        recovery_->open();
+    }
     ui_ = std::make_unique<Ui>(
         window_, graphics_->device(), *editor_, *playtest_, *live_, *liveWorld_, *liveMod_,
         *recent_, *modules_, *lock_, *pace_, *quality_, program / "ui",
         std::map<std::string, std::filesystem::path>{{kPiecePictures, data / "pieces"},
                                                      {kAssetPictures, data / "pictures"},
-                                                     {kWorldPictures, data / "worlds"}},
-        data / "shaders", data / "interface");
+                                                     {kWorldPictures, data / "worlds"},
+                                                     {kTestPhotos, data / "test_photos"}},
+        data / "shaders", data / "interface", *recovery_);
     input_ = std::make_unique<ViewInput>(window_, *editor_);
     ui_->session().tellProblems();
     if (options_.asksProject()) {
@@ -192,6 +198,7 @@ Window::~Window() {
     liveMod_.reset();
     liveWorld_.reset();
     live_.reset();
+    recovery_.reset();
     editor_.reset();
     graphics_.reset();
     SDL_DestroyWindow(window_);
@@ -323,7 +330,10 @@ void Window::receive(LoadEvent event) {
             }
         },
         [&](ArrivalList& list) { sendArrivals(ui_->feed(), list); },
-        [&](LoadFailed& failure) { showFailure(failure.message); },
+        [&](LoadFailed& failure) {
+            recovery_->stopTaking();
+            showFailure(failure.message);
+        },
         [&](LoadNote& note) { playtest_->note(note.message); },
         [&](StageFinished&) { finishStage(); },
         [](auto&) {},
@@ -578,6 +588,7 @@ bool Window::update() {
     attempt([&] { liveWorld_->update(!covered_); });
     useSpeed();
     attempt([&] { liveMod_->update(); });
+    attempt([&] { recovery_->update(); });
     const Uint64 now = SDL_GetTicksNS();
     const auto passed = static_cast<float>(now - lastUpdate_);
     lastUpdate_ = now;

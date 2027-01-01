@@ -89,6 +89,11 @@ void LiveActors::end() {
     editor_.clearPoses();
 }
 
+void LiveActors::noteCreatures(const Scene& saved) {
+    moveCreatures(loaded_, saved);
+    creatures_.note(loaded_);
+}
+
 void LiveActors::update() {
     const stagekit::LiveGame& game = link_.game();
     const Document& document = editor_.document();

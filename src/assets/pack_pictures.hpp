@@ -21,6 +21,7 @@ public:
     void apply(RoomData& room) { apply(room.mesh); }
     void apply(ActorData& actor);
     void apply(SkyData& sky);
+    void apply(stagekit::Image& image, const stagekit::TextureKey& key);
     [[nodiscard]] std::vector<std::string> takeProblems() { return std::exchange(problems_, {}); }
 
 private:

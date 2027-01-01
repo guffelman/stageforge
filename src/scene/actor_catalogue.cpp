@@ -21,8 +21,10 @@ struct Usage {
     std::map<std::pair<std::uint32_t, std::array<std::int16_t, 3>>, Setup> setups;
 };
 
-Object withoutTalk(Object object) {
-    for (const stagekit::ActorSetting& setting : stagekit::ActorSettings::known().of(object.name)) {
+Object asNew(Object object) {
+    const auto& known = stagekit::ActorSettings::known();
+    known.writeFresh(object.name, object.params, object.angle);
+    for (const stagekit::ActorSetting& setting : known.of(object.name)) {
         if (setting.kind == "talk") {
             setting.write(object.params, object.angle, setting.unset());
         }
@@ -55,7 +57,7 @@ std::optional<std::vector<ActorEntry>> actorCatalogue(stagekit::Disc& disc,
     for (const auto& [name, usage] : usages) {
         const auto common = std::ranges::max_element(
             usage.setups, {}, [](const auto& entry) { return entry.second.uses; });
-        out.push_back({withoutTalk(common->second.sample), usage.uses});
+        out.push_back({asNew(common->second.sample), usage.uses});
     }
     return out;
 }

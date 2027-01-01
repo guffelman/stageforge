@@ -25,7 +25,12 @@ namespace stageforge {
     const std::filesystem::path& stage, const stagekit::Extensions& extensions,
     const std::string& script);
 
-using CreatureProblems = std::map<ObjectId, std::vector<std::string>>;
+struct CreatureReport {
+    std::vector<std::string> problems;
+    std::vector<std::string> clips;
+};
+
+using CreatureReports = std::map<ObjectId, CreatureReport>;
 
 class CreatureChecks {
 public:
@@ -33,7 +38,7 @@ public:
                const stagekit::Extensions& extensions, unsigned files,
                std::set<std::string> sounds);
 
-    [[nodiscard]] const CreatureProblems& problems() const { return problems_; }
+    [[nodiscard]] const CreatureReports& reports() const { return reports_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
 
 private:
@@ -54,12 +59,12 @@ private:
         bool operator==(const Task&) const = default;
     };
 
-    [[nodiscard]] static std::vector<std::string> check(const Task& task, const Subject& subject);
-    [[nodiscard]] static CreatureProblems checkAll(const Task& task);
+    [[nodiscard]] static CreatureReport check(const Task& task, const Subject& subject);
+    [[nodiscard]] static CreatureReports checkAll(const Task& task);
 
     Task task_;
-    std::future<CreatureProblems> checking_;
-    CreatureProblems problems_;
+    std::future<CreatureReports> checking_;
+    CreatureReports reports_;
     unsigned revision_ = 0;
 };
 

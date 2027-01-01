@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 
+#include "courage/level/creature_files.hpp"
 #include "courage/level/exits.hpp"
 #include "courage/level/land_file.hpp"
 #include "courage/level/mod_builder.hpp"
@@ -16,6 +17,7 @@
 #include "courage/level/stage_file.hpp"
 #include "courage/level/stage_files.hpp"
 #include "courage/mod/built_mod.hpp"
+#include "courage/mod/creatures.hpp"
 #include "courage/mod/mod_items.hpp"
 #include "project/place_file.hpp"
 #include "project/project_links.hpp"
@@ -35,6 +37,7 @@ namespace {
 
 constexpr std::string_view kPlaces = "places";
 constexpr std::string_view kMaps = "maps";
+constexpr std::string_view kModels = "models";
 constexpr std::string_view kWorldMap = ".world";
 constexpr std::string_view kOutdated = ".outdated";
 
@@ -66,6 +69,24 @@ std::vector<HomeMove> homeMoves(const Change& change) {
         }
     }
     return out;
+}
+
+std::vector<Object> objectsOf(const Scene& scene) {
+    const auto objects = std::views::values(scene.objects());
+    return {objects.begin(), objects.end()};
+}
+
+std::vector<Object> changedIn(const Scene& scene, const Scene& other) {
+    std::vector<Object> out = objectsOf(scene);
+    std::erase_if(out, [&](const Object& object) {
+        const Object* same = other.find(object.id);
+        return same != nullptr && *same == object;
+    });
+    return out;
+}
+
+Change changeBetween(const Scene& before, const Scene& after) {
+    return {changedIn(before, after), changedIn(after, before)};
 }
 
 std::vector<HomeMove> reversed(std::vector<HomeMove> moves) {
@@ -188,6 +209,7 @@ void Document::setScene(Scene scene, std::shared_ptr<const OpenPlace> place) {
 }
 
 void Document::loadChanges() {
+    noteStageSaved();
     if (place_ != nullptr) {
         loadPlace();
         return;
@@ -229,11 +251,7 @@ void Document::loadPlace() {
     if (const std::filesystem::path file = placeFile(); std::filesystem::exists(file)) {
         const SavedPlace edits = readPlaceFile(file);
         loadStock(edits.originals);
-        std::vector<Object> props;
-        for (const stagekit::PlacedObject& added : edits.added) {
-            props.push_back(propFrom(added, *place_));
-            props.back().id = scene_.nextId();
-        }
+        const std::vector<Object> props = addedProps(edits, scene_);
         loader_.requestModels(props);
         scene_.replace({}, props);
         const StockEdits stock = readStockEdits(original_, edits, *place_);
@@ -251,6 +269,15 @@ void Document::loadPlace() {
     readable_ = true;
 }
 
+std::vector<Object> Document::addedProps(const stagekit::PlaceEdits& edits, Scene& scene) const {
+    std::vector<Object> out;
+    for (const stagekit::PlacedObject& added : edits.added) {
+        out.push_back(propFrom(added, *place_));
+        out.back().id = scene.nextId();
+    }
+    return out;
+}
+
 void Document::savePlace() {
     if (!readable_) {
         stagekit::fail("{} could not be read, and saving would replace it", placeFile().string());
@@ -263,10 +290,12 @@ void Document::savePlace() {
         writePlaceFile(placeFile(), edits, originalsOf(original_, scene_));
         loader_.worlds().writeLater(place_->name, named, mapFolder());
         unwritten_.insert_or_assign(mapFolder(), scene_.stage());
+        noteStageSaved();
         history_.markSaved();
         return;
     }
     writePlaceFile(placeFile(), edits);
+    noteStageSaved();
     loader_.worlds().write(place_->name, named, mapFolder());
     setBuilt(scene_.stage());
     history_.markSaved();
@@ -537,16 +566,169 @@ void Document::requirePlacesWritten() const {
     }
 }
 
+Writer Document::stageWriter() const {
+    return [writeModels = builder_.writer(), original = original_, scene = savedScene(),
+            swaps = animations_.swaps()](const std::filesystem::path& folder) {
+        writeModels(folder);
+        writeStageEdits(original, scene, swaps, folder / level::kStageEditsFile);
+    };
+}
+
+Writer Document::placeWriter() const {
+    return
+        [file = inProject(placeFile()), edits = editsBetween(original_, scene_, *place_),
+         originals =
+             isWorld() ? originalsOf(original_, scene_) : std::vector<stagekit::PlacedObject>()](
+            const std::filesystem::path& root) { writePlaceFile(root / file, edits, originals); };
+}
+
+std::string Document::inProject(const std::filesystem::path& file) const {
+    return file.lexically_relative(project_.root()).generic_string();
+}
+
+void Document::noteStageSaved() {
+    stageSaved_.clear();
+    const auto note = [this](const std::filesystem::path& file) {
+        stageSaved_[inProject(file)] = stateOf(file);
+    };
+    if (place_ != nullptr) {
+        note(placeFile());
+        return;
+    }
+    if (!isOpen()) {
+        return;
+    }
+    for (const std::string_view name :
+         {level::kStageEditsFile, level::kStageSettings, level::kAddedModels}) {
+        note(folder() / name);
+    }
+    if (const std::filesystem::path models = folder() / kModels;
+        std::filesystem::is_directory(models)) {
+        for (const auto& entry : std::filesystem::directory_iterator(models)) {
+            if (entry.path().extension() == level::kLandExtension) {
+                note(entry.path());
+            }
+        }
+    }
+}
+
+UnsavedWork Document::unsavedWork() const {
+    UnsavedWork out{.madeFrom = contents_.unsavedFiles()};
+    if (readable_ && stageUnsaved()) {
+        out.stage = scene_.stage();
+        out.madeFrom.insert(stageSaved_.begin(), stageSaved_.end());
+    }
+    if (script_.unsaved()) {
+        out.script = script_.script()->name;
+        out.madeFrom[inProject(script_.script()->file)] = script_.savedState();
+    }
+    return out;
+}
+
+Writer Document::unsavedWriter() const {
+    std::vector<Writer> writers = contents_.unsavedWriters();
+    const UnsavedWork work = unsavedWork();
+    if (!work.script.empty()) {
+        writers.push_back(script_.writer(project_.root()));
+    }
+    if (!work.stage.empty() && place_ != nullptr) {
+        writers.push_back(placeWriter());
+    } else if (!work.stage.empty()) {
+        writers.push_back([write = stageWriter(), saved = folder(),
+                           stage = work.stage](const std::filesystem::path& root) {
+            std::filesystem::create_directories(root / stage);
+            if (level::isCustomStage(saved)) {
+                std::filesystem::copy_file(saved / level::kStageSettings,
+                                           root / stage / level::kStageSettings);
+            }
+            write(root / stage);
+        });
+    }
+    return [writers = std::move(writers)](const std::filesystem::path& root) {
+        for (const Writer& write : writers) {
+            write(root);
+        }
+    };
+}
+
+FileStates Document::changedSince(const std::filesystem::path& folder,
+                                  const UnsavedWork& work) const {
+    FileStates madeFrom = work.madeFrom;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+        const std::string name = entry.path().lexically_relative(folder).generic_string();
+        if (entry.is_regular_file() && name != kKeptScript) {
+            madeFrom.try_emplace(name, std::nullopt);
+        }
+    }
+    FileStates out;
+    for (const auto& [name, before] : madeFrom) {
+        const FileState now = stateOf(stagekit::safePath(project_.root(), name));
+        if (now != before && now != stateOf(folder / name)) {
+            out[name] = now;
+        }
+    }
+    return out;
+}
+
+void Document::takeBack(const std::filesystem::path& folder, const UnsavedWork& work) {
+    ProjectEdits edits = readProjectEdits(project_.root(), folder);
+    if (!work.stage.empty()) {
+        place_ != nullptr ? takeBackPlace(folder / inProject(placeFile()))
+                          : takeBackStage(folder / work.stage);
+    }
+    contents_.setEdits(std::move(edits));
+    if (!work.script.empty()) {
+        script_.takeBack(folder, project_.root());
+    }
+}
+
+void Document::takeBackPlace(const std::filesystem::path& file) {
+    const SavedPlace edits = readPlaceFile(file);
+    loadStock(edits.originals);
+    const StockEdits stock = readStockEdits(original_, edits, *place_);
+    if (stock.lost > 0) {
+        stagekit::fail("{} of them are to objects this game no longer has", stock.lost);
+    }
+    Scene kept = scene_;
+    kept.replace(objectsOf(kept), objectsOf(original_));
+    kept.replace({}, addedProps(edits, kept));
+    kept.replace(stock.change.before, stock.change.after);
+    showKept(std::move(kept));
+}
+
+void Document::takeBackStage(const std::filesystem::path& from) {
+    Scene kept = scene_;
+    kept.replace(objectsOf(kept), objectsOf(original_));
+    std::vector<Object> models =
+        level::isCustomStage(from) ? level::readOwnObjects(from) : readAddedModels(from, kept);
+    for (Object& model : models) {
+        model.id = kept.nextId();
+    }
+    kept.replace(ownObjects(kept), models);
+    const level::StageEdits edits = readStageEdits(kept, from / level::kStageEditsFile);
+    kept.replace(edits.change.before, edits.change.after);
+    showKept(std::move(kept));
+    animations_.setSwaps(edits.swaps);
+}
+
+void Document::showKept(Scene kept) {
+    Change change = changeBetween(scene_, kept);
+    const std::vector<Object> now = objectsOf(scene_);
+    const std::vector<Object> wanted = objectsOf(kept);
+    scene_ = std::move(kept);
+    scene_.replace(wanted, now);
+    apply(std::move(change));
+}
+
 void Document::saveStage() {
     if (!readable_) {
         stagekit::fail("{} could not be read, and saving would replace it", editsFile().string());
     }
     finishPreview();
     noteUnbuilt(scene_.stage());
-    builder_.save();
-    const Scene scene = savedScene();
-    writeStageEdits(original_, scene, animations_.swaps(), editsFile());
-    auto files = builder_.files(scene);
+    stageWriter()(folder());
+    noteStageSaved();
+    auto files = builder_.files(savedScene());
     files.merge(animations_.files());
     level::writeBuilt(folder(), files);
     project_.add(scene_.stage());
@@ -592,6 +774,10 @@ stagekit::Mod Document::draft() {
         stage->overrides.erase(file);
     }
     level::placeScripts(*stage, folder(), files_.extensions(), scriptPlaces());
+    stage->creatures = placedCreatures();
+    std::erase_if(stage->creatures, [&](const stagekit::PlacedCreature& creature) {
+        return !stagekit::hasCreature(stage->overrides, creature.archive);
+    });
     finish(mod);
     return mod;
 }
@@ -614,6 +800,16 @@ std::vector<stagekit::ScriptPlace> Document::scriptPlaces() const {
     }
     stagekit::sortPlaces(out);
     return out;
+}
+
+std::vector<stagekit::PlacedCreature> Document::placedCreatures() const {
+    std::vector<Object> out;
+    for (const Object& object : std::views::values(scene_.objects())) {
+        if (object.isCreature() && !object.onlyInGame) {
+            out.push_back(object.asSaved());
+        }
+    }
+    return level::placedCreatures(folder(), out);
 }
 
 std::vector<stagekit::PlaceLink> Document::placeLinks(const Object& object) const {

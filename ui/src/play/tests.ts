@@ -1,19 +1,10 @@
 import type {Command, ScriptFile, SuiteTest, TestState} from "../state/protocol";
+import {placedProblem, type Placed} from "../state/scriptErrors";
 import {useLatest} from "../state/store";
 
 export interface TestResult {
   name: string;
   state: TestState;
-}
-
-export interface Placed {
-  line: number | null;
-  text: string;
-}
-
-export function placedProblem(text: string): Placed {
-  const [, line, problem] = /"?\]:(\d+): (.*)$/.exec(text) ?? [];
-  return line === undefined || problem === undefined ? {line: null, text} : {line: Number(line), text: problem};
 }
 
 const stateOf = (problem: string | undefined) => {
@@ -61,7 +52,7 @@ export function useSuite(): SuiteTest[] {
     .flatMap((script) =>
       script.tests.map((name) => {
         const file = fileOf(script);
-        return known.get(`${file} ${name}`) ?? {file, name, state: "waiting", problem: "", said: "", seconds: 0};
+        return known.get(`${file} ${name}`) ?? {number: 0, file, name, state: "waiting", problem: "", said: "", photos: [], seconds: 0};
       }),
     );
 }

@@ -13,7 +13,8 @@ export default function ProblemsPanel({height, send}: PanelProps) {
   const problems = useProblems();
   const goTo = useGoTo();
   const {one} = usePlaceWord();
-  const show = ({place, object}: Problem) => {
+  const show = ({place, object, script}: Problem) => {
+    if (script !== undefined) send({type: "openScript", ...script});
     if (object !== undefined) send({type: "select", id: object, frame: true});
     if (place !== undefined) goTo(place);
   };

@@ -28,6 +28,7 @@ struct UiPorts {
 };
 
 void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session& session);
+void addRecovery(const UiPorts& ui, Session& session, const Recovery& recovery);
 void addStages(const UiPorts& ui, Editor& editor, Session& session);
 void addView(const UiPorts& ui, Editor& editor, FramePace& pace, ViewQuality& quality,
              std::optional<Area>& area);

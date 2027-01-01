@@ -9,6 +9,7 @@
 
 #include "assets/loader.hpp"
 #include "courage/mod/mod.hpp"
+#include "project/writer.hpp"
 #include "stagekit/import/file_time.hpp"
 
 namespace stageforge {
@@ -41,6 +42,7 @@ public:
     [[nodiscard]] const SoundEdits& edits() const { return edits_; }
     [[nodiscard]] std::set<std::string> ownNames() const;
     [[nodiscard]] bool unsaved() const { return saved_ != edits_; }
+    [[nodiscard]] Writer writer() const;
     [[nodiscard]] bool ready() const;
     void requireBuilt() const;
     void addTo(stagekit::Mod& mod) const;

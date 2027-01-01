@@ -149,6 +149,7 @@ json details(const Object& object, const Editor& editor) {
         out["scriptLinks"].push_back({{"name", name}, {"method", method}, {"target", target}});
     }
     out["model"] = object.model;
+    out["modelProblem"] = editor.view().modelProblem(object);
     out["triggers"] = canTrigger(object);
     out["sources"] = nullptr;
     if (canWait(object)) {
@@ -161,6 +162,7 @@ json details(const Object& object, const Editor& editor) {
     out["light"] = object.light ? lightToJson(*object.light) : json(nullptr);
     out["lamp"] = object.lamp ? lampToJson(*object.lamp) : json(nullptr);
     out["flame"] = editor.view().burns(object) ? flameToJson(object.flame) : json(nullptr);
+    out["loops"] = object.loops;
     return out;
 }
 

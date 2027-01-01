@@ -42,6 +42,11 @@ function Choices({value, onChange, options}: Omit<FieldProps, "setting"> & {opti
   return <Picker value={title} chosen={String(value)} options={options} onPick={(key) => onChange(Number(key))} />;
 }
 
+function distinct(choices: Setting["choices"], value: number) {
+  const now = choices.find(([key]) => key === value);
+  return choices.filter(([key, title], at) => (title === now?.[1] ? key === value : choices.findIndex((other) => other[1] === title) === at));
+}
+
 function Value({setting, value, onChange}: FieldProps) {
   const unset = unsetOf(setting);
   const nothing = setting.bits > NOTHING_BITS ? NOTHING[setting.kind as keyof typeof NOTHING] : undefined;
@@ -173,7 +178,7 @@ export default function SettingField(props: Props) {
       case "item":
         return <Item {...props} />;
       case "choice":
-        return <Choices {...props} options={choices.map(([key, title]) => ({key: String(key), title}))} />;
+        return <Choices {...props} options={distinct(choices, props.value).map(([key, title]) => ({key: String(key), title}))} />;
       case "story":
         return <Choices {...props} options={[{key: String(unsetOf(setting)), title: "None"}, ...HELD_FLAGS]} />;
       case "effect":

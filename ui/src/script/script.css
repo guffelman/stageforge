@@ -214,3 +214,44 @@
   gap: 2px;
   margin-left: 8px;
 }
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.photo-sides {
+  display: flex;
+  gap: 8px;
+}
+
+.photo-sides.large {
+  flex-direction: column;
+  align-items: center;
+  padding: 0 18px 12px;
+}
+
+.photo-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.photo-small {
+  width: 152px;
+  height: 96px;
+  object-fit: contain;
+  background: var(--field);
+  border-radius: 3px;
+}
+
+.photo-large {
+  width: 420px;
+  height: 260px;
+  object-fit: contain;
+  background: var(--field);
+}

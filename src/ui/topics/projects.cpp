@@ -48,6 +48,22 @@ json titlesOf(const level::Project& project, const std::vector<std::string>& sta
     return out;
 }
 
+json recoveryMessage(const Recovery::Kept* offer) {
+    json kept = nullptr;
+    if (offer != nullptr) {
+        json changed = json::array();
+        for (const auto& [name, state] : offer->changed) {
+            changed.push_back(state ? name : name + " (removed)");
+        }
+        kept = {{"stage", offer->work.stage},
+                {"script", offer->work.script},
+                {"minutes", offer->age.count()},
+                {"changed", std::move(changed)},
+                {"aside", offer->aside.string()}};
+    }
+    return {{"type", "recovery"}, {"kept", std::move(kept)}};
+}
+
 json stagesMessage(const Editor& editor, UiFeed& feed) {
     const Catalogue& catalogue = editor.catalogue();
     json places = json::array();
@@ -165,6 +181,12 @@ void addProjects(const UiPorts& ui, Editor& editor, Playtest& playtest, Session&
     ui.feed.watch([&] { return session.modulesRevision(); }, [&] { return session.modules(); });
     ui.feed.watch([&] { return projectMessage(editor.document()); });
     ui.feed.watch([&] { return session.disc(); });
+}
+
+void addRecovery(const UiPorts& ui, Session& session, const Recovery& recovery) {
+    ui.commands.add("takeBack", [&](const json&) { session.takeBack(); });
+    ui.commands.add("dropUnsaved", [&](const json&) { session.dropUnsaved(); });
+    ui.feed.watch([&] { return recoveryMessage(recovery.offer()); });
 }
 
 void addStages(const UiPorts& ui, Editor& editor, Session& session) {

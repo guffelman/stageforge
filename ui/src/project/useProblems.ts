@@ -38,14 +38,15 @@ export function useProblems() {
   const {problems: creatures} = useLatest("creatures");
   const {problems: unbuilt} = useLatest("unbuilt");
   const {own, names} = useLatest("stages");
-  const {stage, objects} = useLatest("scene");
+  const errors = useLatest("scriptErrors");
+  const {stage, objects, gone} = useLatest("scene");
   const {changed: sounds} = useLatest("sound");
   const files = useLatest("files");
   const game = useGameProblem();
   const disc = useDiscProblem();
   const script = useScriptProblems();
   return useMemo(
-    () => [...disc, ...game, ...script, ...findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, known: [...own, ...names], stage, objects, files, sounds})],
-    [disc, game, script, talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, own, names, stage, objects, files, sounds],
+    () => [...disc, ...game, ...script, ...findProblems({talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, errors, own, known: [...own, ...names], stage, objects: [...objects, ...gone], files, sounds})],
+    [disc, game, script, talks, cutscenes, members, missions, effects, items, menu, clashes, waters, creatures, unbuilt, errors, own, names, stage, objects, gone, files, sounds],
   );
 }

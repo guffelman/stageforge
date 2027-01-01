@@ -8,11 +8,11 @@ import SureButton from "../controls/SureButton";
 import {endOf, type Entry, firstBodyEnd, insertEntry, type Role, SCRIPTS, scriptTitle, shaderTitle, useOwnNames} from "../courage";
 import {usesTabs, withSpaces, withTabs} from "../luau/luau";
 import TestResults from "../play/TestResults";
-import {placedProblem, runOf, useTests, type Placed} from "../play/tests";
+import {runOf, useTests} from "../play/tests";
 import {useFlowRun} from "../play/useFlowRun";
 import {usePlaceWord} from "../stage/placeWord";
-import type {ShownLine} from "../state/log";
 import type {ScriptFile, ShaderFile} from "../state/protocol";
+import {isSameScript, type Placed} from "../state/scriptErrors";
 import {offerFlow, setPointing, setShowsFlow, useGoTo, useLatest} from "../state/store";
 import CodeField, {type Caret} from "./CodeField";
 import {POINT_AT, startPointing} from "./pointing";
@@ -25,12 +25,6 @@ const TESTS = 30;
 const REFERENCE = 360;
 const LEAST_CODE = 320;
 const ROOM_FOR_BOTH = 800;
-
-function problemOf(lines: ShownLine[], {stage, name}: ScriptFile, after: number) {
-  const place = `.${stage === "" ? "actors" : stage}.${name}`;
-  const found = lines.find(({id, level, text}) => id > after && level === "error" && text.includes(place));
-  return found === undefined ? null : placedProblem(found.text);
-}
 
 function shaderProblem(shaders: ShaderFile[], name: string) {
   const problem = shaders.find((shader) => shader.name === name)?.problem ?? "";
@@ -54,7 +48,7 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const {script} = useLatest("script");
   const {shaders} = useLatest("files");
   const {scriptUnsaved: unsaved} = useLatest("state");
-  const log = useLatest("log");
+  const errors = useLatest("scriptErrors");
   const {connected} = useLatest("live");
   const {actors} = useLatest("actors");
   const {stage} = useLatest("scene");
@@ -64,7 +58,6 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   const {hints} = useLatest("scriptHints");
   const {names: tests, results, failures} = useTests(script);
   const [text, setText] = useState(() => draftOf(script));
-  const [after, setAfter] = useState(0);
   const showsFlow = useLatest("showsFlow");
   const pointing = useLatest("pointing");
   const offer = useLatest("offer");
@@ -86,13 +79,10 @@ export default function ScriptPanel({width, height, send}: PanelProps) {
   useEffect(() => {
     caret.current = {at: firstBodyEnd(withSpaces(script?.text ?? "")), moved: false};
   }, [script?.stage, script?.name]);
-  useEffect(() => {
-    if (!unsaved) setAfter(log[log.length - 1]?.id ?? 0);
-  }, [unsaved]);
   const problem = useMemo(() => {
     if (script === null) return null;
-    return script.shader ? shaderProblem(shaders, script.name) : problemOf(log, script, after);
-  }, [log, shaders, script, after]);
+    return script.shader ? shaderProblem(shaders, script.name) : (errors.find((error) => isSameScript(error, script)) ?? null);
+  }, [errors, shaders, script]);
   const isFlow = showsFlow && script !== null && !script.shader;
   const run = useFlowRun(isFlow ? script : null, script === null ? "" : asWritten(text, script.text), send);
   if (script === null) {

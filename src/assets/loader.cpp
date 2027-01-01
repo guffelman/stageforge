@@ -91,9 +91,11 @@ void Loader::buildAdded(const fs::path& folder, std::vector<Object> models,
         for (const std::string& problem : added.problems) {
             queue_.send(request, LoadFailed{problem});
         }
+        std::vector<std::string> problems = added.problems;
+        problems.insert(problems.end(), added.notes.begin(), added.notes.end());
         queue_.send(request,
                     AddedBuilt{std::make_shared<const AddedPreview>(stagePreviews_.added(added)),
-                               added.problems});
+                               std::move(problems)});
     });
 }
 
@@ -160,19 +162,31 @@ void Loader::setOwnFiles(const fs::path& folder) {
 }
 
 void Loader::requestBaked(const std::string& stage) {
-    ask("rooms with baked light", [stage](const GameWork& work) {
-        std::vector<stagekit::RoomAssets> rooms;
-        for (unsigned room = 0; work.game.hasRoom(stage, room); ++room) {
-            rooms.push_back(work.game.room(stage, room));
-        }
-        const std::string home = stagekit::roomArchive(stage, 0);
-        const stagekit::Bytes* probes =
-            rooms.empty() ? nullptr : work.game.archive(home).find(stagekit::kProbesFile);
-        if (probes != nullptr) {
-            work.send(ProbesRead{stagekit::ProbeGrid::read(*probes)});
-        }
-        work.send(bakedData(std::move(rooms)));
+    ask("rooms with baked light", [this, stage](const GameWork& work) {
+        baked_ = stage;
+        sendBaked(work.request);
     });
+}
+
+void Loader::sendBaked(unsigned request) {
+    std::vector<stagekit::RoomAssets> rooms;
+    for (unsigned room = 0; game_->hasRoom(baked_, room); ++room) {
+        stagekit::RoomAssets& assets = rooms.emplace_back(game_->room(baked_, room));
+        for (auto& [name, model] : assets.models) {
+            const std::string problem =
+                takeDonors(model, game_->archive(stagekit::roomArchive(baked_, room)), name);
+            if (!problem.empty()) {
+                queue_.send(request, LoadFailed{problem});
+            }
+        }
+    }
+    const std::string home = stagekit::roomArchive(baked_, 0);
+    const stagekit::Bytes* probes =
+        rooms.empty() ? nullptr : game_->archive(home).find(stagekit::kProbesFile);
+    if (probes != nullptr) {
+        queue_.send(request, ProbesRead{stagekit::ProbeGrid::read(*probes)});
+    }
+    queue_.send(request, bakedData(std::move(rooms), donors_));
 }
 
 void Loader::requestFile(const std::string& key, const std::string& archive, std::size_t entry) {
@@ -259,12 +273,16 @@ void Loader::copyPack(const fs::path& root, const fs::path& from) {
     });
 }
 
-template <typename Shown>
-void Loader::sendPainted(unsigned request, Shown shown) {
-    packs_.apply(shown);
+void Loader::tellPackProblems(unsigned request) {
     for (const std::string& problem : packs_.takeProblems()) {
         queue_.send(request, LoadFailed{problem});
     }
+}
+
+template <typename Shown>
+void Loader::sendPainted(unsigned request, Shown shown) {
+    packs_.apply(shown);
+    tellPackProblems(request);
     queue_.send(request, std::move(shown));
 }
 
@@ -294,6 +312,13 @@ void Loader::showAgain(unsigned request) {
     if (!rooms_.empty()) {
         attempt(request, "Sky", [&] { sendSky(request); });
     }
+    for (auto& preview : stagePreviews_.remakeDonors()) {
+        queue_.send(request, ModelBuilt{std::move(preview)});
+    }
+    if (!baked_.empty()) {
+        attempt(request, "rooms with baked light", [&] { sendBaked(request); });
+    }
+    tellPackProblems(request);
 }
 
 void Loader::openModel(const GameFile& file, const fs::path& previews) {
@@ -449,9 +474,15 @@ void Loader::loadActors(const Scene& scene, unsigned request) {
     }
 }
 
+void Loader::startStage() {
+    shown_.clear();
+    baked_.clear();
+    donors_.forget();
+}
+
 void Loader::loadStage(const std::string& stage, unsigned request) {
     stage_ = stage;
-    shown_.clear();
+    startStage();
     rooms_.clear();
     const Scene scene = level::openStage(game_->disc(), stage);
     auto offsets = roomOffsets(scene);
@@ -487,7 +518,7 @@ void Loader::loadCustomStage(const fs::path& folder,
     stage_.clear();
     rooms_.clear();
     if (scene) {
-        shown_.clear();
+        startStage();
     }
     queue_.send(request, StageBuilt{stage, preview, scene});
     for (const std::string& problem : stage->problems) {
@@ -560,6 +591,7 @@ Loader::OpenedDisc Loader::readDisc(const fs::path& disc) {
 void Loader::useGame(OpenedDisc opened) {
     pieces_ = std::move(opened.pieces);
     game_ = std::move(opened.game);
+    donors_.useGame(*game_);
     hasGame_ = true;
     queue_.announce(std::move(opened.stages));
     queue_.announce(std::move(opened.sounds));

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "project/project_part.hpp"
+#include "project/writer.hpp"
 
 namespace stageforge {
 
@@ -20,8 +21,10 @@ public:
     void editSaved(const std::function<void(nlohmann::json& held)>& change);
 
     [[nodiscard]] const std::string& name() const { return part_.name; }
+    [[nodiscard]] std::string fileName() const { return part_.file(); }
     [[nodiscard]] const nlohmann::json& held() const { return held_; }
     [[nodiscard]] bool unsaved() const { return saved_ != held_; }
+    [[nodiscard]] Writer writer() const;
     [[nodiscard]] std::string file() const;
     [[nodiscard]] unsigned revision() const { return revision_; }
 

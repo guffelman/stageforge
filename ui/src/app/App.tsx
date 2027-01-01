@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 
 import {PLAYER} from "../courage";
 import {useLinkPicking} from "../object/linking";
+import TestPhotoDialog from "../play/TestPhotoDialog";
 import StartScreen from "../project/StartScreen";
 import {openPanel, revealPanel, turnDrawer, useLayouts} from "../state/layouts";
 import {useEditorMessages, useLatest, useSend} from "../state/store";
@@ -13,6 +14,7 @@ import MenuBar from "./MenuBar";
 import Message from "./Message";
 import {usePanels} from "./panels";
 import Rail from "./Rail";
+import Recovery from "./Recovery";
 import StatusBar from "./StatusBar";
 import Toolbar from "./Toolbar";
 import Workspace from "./Workspace";
@@ -87,6 +89,8 @@ export default function App() {
       )}
       <StatusBar />
       <StartScreen send={send} />
+      <TestPhotoDialog send={send} />
+      <Recovery send={send} />
       <Confirm send={send} />
       {finding && <Finder send={send} />}
     </div>

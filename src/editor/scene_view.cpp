@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "courage/game/actor_settings.hpp"
 #include "courage/level/angles.hpp"
 #include "courage/level/exits.hpp"
 #include "courage/level/stage_light.hpp"
@@ -279,6 +280,8 @@ SceneView::Box SceneView::boxOf(const ModelName& model) const {
         {std::fmax(half.x, kMinHalf), std::fmax(half.y, kMinHalf), std::fmax(half.z, kMinHalf)}};
 }
 
+bool SceneView::isArea(const Object& object) const { return isExitArea(object) || areaBox(object); }
+
 std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
     if (object.isExitRow()) {
         const auto found = exitFloors_.find({roomOf(object).value_or(0), *object.slot});
@@ -297,6 +300,11 @@ std::optional<SceneView::Box> SceneView::areaBox(const Object& object) const {
     if (isExitHole(object)) {
         const float radius = object.scale.x * kHoleExitRadius;
         return Box{object.position + Vec3{0, kMarkerHalf, 0}, {radius, kMarkerHalf, radius}};
+    }
+    if (const auto& area = stagekit::ActorSettings::known().area(object.name);
+        area && object.isActor()) {
+        const Vec3 half = area->size(object.params, object.angle, object.scale) * 0.5F;
+        return Box{object.position + Vec3{0, half.y, 0}, half};
     }
     return std::nullopt;
 }
@@ -325,6 +333,11 @@ std::optional<SceneView::PlacedModel> SceneView::findModel(const Object& object)
 
 std::vector<GameFile> SceneView::modelFiles(const Object& object) const {
     return object.isModel() ? std::vector<GameFile>{} : actorModels_.files(object, scene_.stage());
+}
+
+std::string SceneView::modelProblem(const Object& object) const {
+    const auto placed = object.isModel() ? findModel(object) : std::nullopt;
+    return placed && placed->model->custom ? placed->model->custom->problem : "";
 }
 
 std::set<std::string> SceneView::ownMaterials(const Object& object) const {

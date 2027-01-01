@@ -16,9 +16,11 @@
 #include "editor/own_effects.hpp"
 #include "editor/sound_editor.hpp"
 #include "editor/talk_editor.hpp"
+#include "project/file_states.hpp"
 #include "project/part_editor.hpp"
 #include "project/plugins.hpp"
 #include "project/undo_log.hpp"
+#include "project/writer.hpp"
 
 namespace stageforge {
 
@@ -30,6 +32,8 @@ struct ProjectEdits {
 };
 
 [[nodiscard]] ProjectEdits readProjectEdits(const std::filesystem::path& root);
+[[nodiscard]] ProjectEdits readProjectEdits(const std::filesystem::path& root,
+                                            const std::filesystem::path& newer);
 
 class ProjectContents {
 public:
@@ -38,6 +42,7 @@ public:
     ProjectContents& operator=(const ProjectContents&) = delete;
 
     void setProject(const stagekit::Extensions& extensions, ProjectEdits edits);
+    void setEdits(ProjectEdits edits);
     void track(UndoLog& log);
     void save();
     void watch(const std::filesystem::path& assets, const std::vector<std::string>& gameStages);
@@ -47,6 +52,9 @@ public:
     void requireBuilt() const;
     [[nodiscard]] bool ready() const;
     [[nodiscard]] bool unsaved() const;
+    [[nodiscard]] unsigned revision() const;
+    [[nodiscard]] std::vector<Writer> unsavedWriters() const;
+    [[nodiscard]] FileStates unsavedFiles() const;
 
     [[nodiscard]] ModelEditor& models() { return models_; }
     [[nodiscard]] const ModelEditor& models() const { return models_; }
@@ -64,6 +72,22 @@ public:
     [[nodiscard]] ItemShapes& itemShapes() { return shapes_; }
 
 private:
+    struct TitledPart {
+        std::string title;
+        PartEditor* editor;
+    };
+
+    template <typename Use>
+    void eachEditor(const Use& use) const {
+        use(std::string(kModelEdits), models_);
+        use(std::string(kSoundEdits), sounds_);
+        use(talksPart().file(), talks_);
+        for (const TitledPart& part : parts_) {
+            use(part.editor->fileName(), *part.editor);
+        }
+    }
+    void noteSaved();
+
     ModelEditor models_;
     SoundEditor sounds_;
     TalkEditor talks_;
@@ -75,11 +99,8 @@ private:
     Plugins plugins_;
     mutable level::CreatureCache rigs_;
     ItemShapes shapes_;
-    struct TitledPart {
-        std::string title;
-        PartEditor* editor;
-    };
     std::array<TitledPart, 6> parts_;
+    FileStates saved_;
 };
 
 }  // namespace stageforge

@@ -34,6 +34,7 @@ public:
         return state_ == State::Starting || state_ == State::Playing;
     }
     [[nodiscard]] State state() const { return state_; }
+    [[nodiscard]] long id() const { return process_ ? process_->id() : 0; }
     [[nodiscard]] const std::vector<std::string>& problems() const { return problems_; }
     [[nodiscard]] unsigned revision() const { return revision_; }
 

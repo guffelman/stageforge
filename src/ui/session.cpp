@@ -53,6 +53,7 @@ void Session::use(level::Project project, const std::string& module) {
     noteRecent();
     restoresTab_ = true;
     feed_.setLoading(false);
+    recovery_.open();
     tellProblems();
     if (openLast()) {
         feed_.setLoading(true);
@@ -242,7 +243,13 @@ void Session::quit(const json& in) {
     quitting_ = mayStopGame(in);
     if (quitting_) {
         editor_.keepView();
+        recovery_.leave();
     }
+}
+
+void Session::takeBack() {
+    recovery_.takeBack();
+    feed_.setLoading(!editor_.document().isOpen());
 }
 
 bool Session::mayLeave(const json& in) { return !editor_.document().unsaved() || isSettled(in); }
@@ -377,7 +384,7 @@ void Session::showStage() {
 void Session::tellProblems() {
     for (const std::string& problem :
          {editor_.shelf().library().problem(), editor_.views().problem(), playtest_.missingGame(),
-          playtest_.gameProblem()}) {
+          playtest_.gameProblem(), recovery_.problem()}) {
         if (!problem.empty()) {
             feed_.say(problem, true);
         }

@@ -21,6 +21,7 @@ public:
 
     void begin(const std::map<ObjectId, Object>& loaded);
     void end();
+    void noteCreatures(const Scene& saved);
     void update();
     void show() const;
     [[nodiscard]] std::uint32_t liveId(ObjectId id) const;

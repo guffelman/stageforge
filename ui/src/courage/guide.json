@@ -9,7 +9,8 @@
       "Fly with W A S D while you hold the right mouse button.",
       "Drag something from Assets into the view to place it.",
       "Press Play. The game starts where you are looking and follows most changes while it runs.",
-      "Save writes the mod. Export Mod in the Project menu makes one file to share."
+      "Save writes the mod. Export Mod in the Project menu makes one file to share.",
+      "If Stageforge ever closes before you saved, open the project again and it offers your changes back."
     ]
   },
   {
@@ -381,8 +382,8 @@
       "A test that fails shows the line and what it expected. If the game stops, the test that was running fails.",
       "wander presses random buttons for a while, which finds crashes that nobody thought of.",
       "A plugin can bring its own tests in its tests folder.",
-      "The command stagekit run does the same without the editor. It takes pictures and starts the game again after a crash.",
-      "Add --shots and --saved to stagekit run, and it compares each picture with the one it saved the first time. A test fails when too much of the picture changed."
+      "photo takes a picture of the game. The first one is saved in tests/photos, and the test fails when too much of a later one changed. Click a picture to see both, and to save the new one instead.",
+      "The command stagekit run does the same without the editor, and starts the game again after a crash. Add --shots and --saved for the pictures."
     ]
   },
   {

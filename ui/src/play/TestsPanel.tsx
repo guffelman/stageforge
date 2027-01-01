@@ -7,9 +7,11 @@ import NameButton from "../controls/NameButton";
 import type {PanelProps} from "../controls/panel";
 import {fileTitle, testTitle} from "../courage";
 import type {Send, SuiteTest} from "../state/protocol";
+import {placedProblem} from "../state/scriptErrors";
 import {useLatest} from "../state/store";
+import TestPhotos from "./TestPhotos";
 import {TEST_MARKS} from "./TestResults";
-import {placedProblem, scriptOf, useSuite} from "./tests";
+import {scriptOf, useSuite} from "./tests";
 
 export const TESTS_TAB = "tests";
 
@@ -36,6 +38,7 @@ function Details({test, height, canRun, send}: {test: SuiteTest; height: number;
       </div>
       {problem !== "" && <span className="failure">{problemText(problem)}</span>}
       {said !== "" && <span className="test-said">{said}</span>}
+      <TestPhotos test={test} />
     </div>
   );
 }

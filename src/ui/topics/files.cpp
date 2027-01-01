@@ -1,6 +1,8 @@
 #include "scene/level.hpp"
 #include "ui/topics/topics.hpp"
 
+#include <chrono>
+
 #include "editor/prefab.hpp"
 #include "project/prefab_files.hpp"
 #include "stagekit/framework/option_json.hpp"
@@ -23,6 +25,13 @@ const FileChoice kModelCopy{"modelCopy", Dialog::Save, "Models and pictures",
 const FileChoice kPictureCopy{"pictureCopy", Dialog::Save, "Pictures", "bti;png"};
 const FileChoice kTexturePack{"texturePack", Dialog::OpenFolder};
 
+json timeOf(const stagekit::FileTime& changed) {
+    using std::chrono::milliseconds;
+    return changed
+               ? json(std::chrono::duration_cast<milliseconds>(changed->time_since_epoch()).count())
+               : json(0);
+}
+
 json filesMessage(const ProjectFiles& files) {
     json assets = json::array();
     for (const AssetFile& file : files.files()) {
@@ -32,6 +41,7 @@ json filesMessage(const ProjectFiles& files) {
     for (const ScriptFile& script : files.scripts()) {
         scripts.push_back({{"stage", script.stage},
                            {"name", script.name},
+                           {"changed", timeOf(script.changed)},
                            {"properties", propertiesToJson(script.info.properties)},
                            {"links", script.info.links},
                            {"events", script.info.events},

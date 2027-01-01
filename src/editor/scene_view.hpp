@@ -149,6 +149,7 @@ public:
     [[nodiscard]] stagekit::Vec3 placeOf(const Object& object) const;
     [[nodiscard]] const StandIn* standIn(ObjectId id) const;
     [[nodiscard]] bool previews(ObjectId id) const { return previewed_ == id; }
+    [[nodiscard]] std::string modelProblem(const Object& object) const;
     [[nodiscard]] bool hasModel(const std::string& key) const { return models_.contains(key); }
     [[nodiscard]] const std::set<ObjectId>& hidden() const { return hidden_; }
     [[nodiscard]] bool showsBaked() const { return baked_ && hasModel(kBakedKey); }
@@ -176,6 +177,7 @@ public:
     [[nodiscard]] Box propBox(const Object& prop) const { return boxOf(modelOf(prop)); }
     [[nodiscard]] Box boxOf(const ModelName& model) const;
     [[nodiscard]] bool hasPlace(const Object& object) const;
+    [[nodiscard]] bool isArea(const Object& object) const;
     [[nodiscard]] unsigned revision() const { return revision_; }
     [[nodiscard]] unsigned looks() const { return looks_ + revision_; }
     [[nodiscard]] Box boundingBox(const Object& object) const;

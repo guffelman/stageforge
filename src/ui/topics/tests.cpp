@@ -7,11 +7,14 @@
 #include "stagekit/utility/files.hpp"
 #include "stagekit/utility/text.hpp"
 #include "ui/topics/topics.hpp"
+#include "ui/ui_assets.hpp"
 
 namespace stageforge {
 namespace {
 
 using nlohmann::json;
+
+constexpr std::string_view kSavedPhotos = "photos";
 
 std::string firstTest(const Document& document) {
     std::string start;
@@ -38,14 +41,49 @@ std::string_view nameOf(stagekit::TestState state) {
     return {};
 }
 
-json suiteMessage(const stagekit::LiveSuite& suite) {
+std::string pictureOf(const std::filesystem::path& file, const TestPhotos& photos) {
+    if (file.empty()) {
+        return {};
+    }
+    const std::filesystem::path place = file.lexically_relative(photos.folder());
+    return (std::filesystem::path(kTestPhotos) / place).generic_string();
+}
+
+std::string problemOf(const TestPhoto& photo) {
+    return photo.problem.empty()
+               ? photo.change
+               : std::format("the picture {} was not taken: {}", photo.name, photo.problem);
+}
+
+json suiteMessage(const stagekit::LiveSuite& suite, const TestPhotos& photos) {
     json tests = json::array();
-    for (const stagekit::SuiteTest& test : suite.tests()) {
-        tests.push_back({{"file", test.file},
+    for (std::size_t number = 0; number < suite.tests().size(); ++number) {
+        const stagekit::SuiteTest& test = suite.tests()[number];
+        json pictures = json::array();
+        std::string problem;
+        for (const TestPhoto& photo : photos.of(number)) {
+            pictures.push_back({{"name", photo.name},
+                                {"taken", pictureOf(photo.taken, photos)},
+                                {"saved", pictureOf(photo.saved, photos)},
+                                {"change", photo.change},
+                                {"problem", photo.problem}});
+            problem = problem.empty() ? problemOf(photo) : problem;
+        }
+        stagekit::TestState state = test.state;
+        if (state != stagekit::TestState::Passed) {
+            problem = test.problem;
+        } else if (!problem.empty()) {
+            state = stagekit::TestState::Failed;
+        } else if (photos.of(number).size() < test.photos.size()) {
+            state = stagekit::TestState::Running;
+        }
+        tests.push_back({{"number", number},
+                         {"file", test.file},
                          {"name", test.name},
-                         {"state", nameOf(test.state)},
-                         {"problem", test.problem},
+                         {"state", nameOf(state)},
+                         {"problem", problem},
                          {"said", test.said},
+                         {"photos", std::move(pictures)},
                          {"seconds", test.seconds}});
     }
     return {{"type", "suite"}, {"running", suite.running()}, {"tests", std::move(tests)}};
@@ -59,9 +97,13 @@ void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest) {
         playtest.requireConnected("tests run in the game");
         document.script().save();
         document.files().scan();
-        playtest.link().runSuite(pickTests(document.files(), in.at("file").get<std::string>(),
-                                           in.at("name").get<std::string>()),
-                                 document.files().extensions().reader());
+        const std::vector<stagekit::TestScript> tests = pickTests(
+            document.files(), in.at("file").get<std::string>(), in.at("name").get<std::string>());
+        playtest.photos().begin(document.files().root() / stagekit::kTests / kSavedPhotos);
+        playtest.link().runSuite(tests, document.files().extensions().reader());
+    });
+    ui.commands.add("keepPhoto", [&](const json& in) {
+        playtest.photos().keep(in.at("test").get<std::size_t>(), in.at("photo").get<std::size_t>());
     });
     ui.commands.add("stopSuite", [&](const json&) { playtest.link().stopSuite(); });
     const auto open = [&](const std::string& name) {
@@ -81,7 +123,9 @@ void addTests(const UiPorts& ui, Editor& editor, Playtest& playtest) {
         }
     });
     const stagekit::LiveSuite& suite = playtest.link().suite();
-    ui.feed.watch([&] { return suite.revision(); }, [&] { return suiteMessage(suite); });
+    const TestPhotos& photos = playtest.photos();
+    ui.feed.watch([&] { return std::pair(suite.revision(), photos.revision()); },
+                  [&] { return suiteMessage(suite, photos); });
 }
 
 }  // namespace stageforge
